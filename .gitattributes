@@ -1,0 +1,3 @@
+# Store text with LF in the repository, whatever editor or OS wrote it.
+* text=auto eol=lf
+*.bat text eol=crlf

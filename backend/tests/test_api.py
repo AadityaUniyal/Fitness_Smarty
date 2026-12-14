@@ -1,0 +1,126 @@
+from datetime import date, timedelta
+
+
+def test_health(client):
+    assert client.get("/health").json()["status"] == "ok"
+
+
+def test_register_login_and_duplicate(client):
+    body = {"email": "Ravi@Example.com", "password": "long enough pw", "name": "Ravi"}
+    assert client.post("/api/auth/register", json=body).status_code == 201
+    assert client.post("/api/auth/register", json=body).status_code == 409
+    assert (
+        client.post("/api/auth/login", json={"email": "ravi@example.com", "password": "long enough pw"}).status_code
+        == 200
+    )
+    assert client.post("/api/auth/login", json={"email": "ravi@example.com", "password": "wrong"}).status_code == 401
+
+
+def test_short_password_rejected(client):
+    r = client.post("/api/auth/register", json={"email": "x@example.com", "password": "short", "name": "X"})
+    assert r.status_code == 422
+
+
+def test_user_endpoints_require_a_valid_token(client):
+    for path in ("/api/me", "/api/today", "/api/coach", "/api/weights", "/api/log/day?date=2026-01-01"):
+        assert client.get(path).status_code == 401
+    assert client.get("/api/me", headers={"Authorization": "Bearer not-a-token"}).status_code == 401
+
+
+def test_coach_needs_onboarding(client, auth):
+    assert client.get("/api/me", headers=auth).json()["onboarded"] is False
+    assert client.get("/api/today", headers=auth).status_code == 409
+
+
+def test_onboarding_sets_profile_weight_and_target(client, onboarded):
+    me = client.get("/api/me", headers=onboarded).json()
+    assert me["onboarded"] is True
+    today = client.get("/api/today", headers=onboarded).json()
+    assert today["latest_weight"]["weight_kg"] == 62
+    assert 1200 <= today["target"]["calories"] <= 2500
+    assert today["target"]["confidence"] == "low"  # no history yet: formula only
+    assert today["target"]["explanation"]
+
+
+def test_log_flow_computes_nutrients_on_server(client, onboarded):
+    parsed = client.post("/api/foods/parse", headers=onboarded, json={"text": "1 glass doodh aur 2 kele"}).json()
+    names = [i["food"]["name"] for i in parsed["items"]]
+    assert names == ["Milk (whole)", "Banana"]
+    items = [{"food_code": i["food"]["code"], "grams": i["grams"], "portion_text": i["text"]} for i in parsed["items"]]
+    today = date.today().isoformat()
+    created = client.post("/api/log", headers=onboarded, json={"eaten_on": today, "meal": "breakfast", "items": items})
+    assert created.status_code == 201
+    day = client.get(f"/api/log/day?date={today}", headers=onboarded).json()
+    assert round(day["totals"]["kcal"]) == round(parsed["totals"]["kcal"])
+
+    entry_id = day["entries"][0]["id"]
+    halved = client.patch(f"/api/log/{entry_id}", headers=onboarded, json={"grams": 122}).json()
+    assert abs(halved["kcal"] - day["entries"][0]["kcal"] / 2) < 0.2
+    assert client.delete(f"/api/log/{entry_id}", headers=onboarded).status_code == 204
+
+
+def test_summary_totals_per_day_and_respects_window(client, onboarded):
+    today = date.today()
+    for day, kcal in [(today, 300), (today, 200), (today - timedelta(days=3), 500), (today - timedelta(days=40), 900)]:
+        item = {"grams": 100, "custom_name": "Thali", "custom_kcal": kcal}
+        client.post("/api/log", headers=onboarded, json={"eaten_on": day.isoformat(), "meal": "lunch", "items": [item]})
+    rows = client.get("/api/log/summary?days=30", headers=onboarded).json()
+    assert [(r["date"], r["kcal"], r["entries"]) for r in rows] == [
+        ((today - timedelta(days=3)).isoformat(), 500, 1),
+        (today.isoformat(), 500, 2),
+    ]
+
+
+def test_custom_food_requires_name_and_calories(client, onboarded):
+    today = date.today().isoformat()
+    bad = {"eaten_on": today, "meal": "snack", "items": [{"grams": 100}]}
+    assert client.post("/api/log", headers=onboarded, json=bad).status_code == 422
+    good = {"eaten_on": today, "meal": "snack", "items": [{"grams": 70, "custom_name": "Maggi", "custom_kcal": 310}]}
+    assert client.post("/api/log", headers=onboarded, json=good).json()[0]["kcal"] == 310
+
+
+def test_users_cannot_touch_each_others_data(client, onboarded):
+    from tests.conftest import _register
+
+    other = _register(client, "intruder@example.com")
+    today = date.today().isoformat()
+    entry = client.post(
+        "/api/log",
+        headers=onboarded,
+        json={
+            "eaten_on": today,
+            "meal": "lunch",
+            "items": [{"grams": 50, "custom_name": "Dal", "custom_kcal": 60}],
+        },
+    ).json()[0]
+    assert client.patch(f"/api/log/{entry['id']}", headers=other, json={"grams": 1}).status_code == 404
+    assert client.delete(f"/api/log/{entry['id']}", headers=other).status_code == 404
+    assert client.get(f"/api/log/day?date={today}", headers=other).json()["entries"] == []
+
+
+def test_weight_upsert_is_one_per_day(client, onboarded):
+    day = (date.today() - timedelta(days=1)).isoformat()
+    client.put("/api/weights", headers=onboarded, json={"measured_on": day, "weight_kg": 61.8})
+    client.put("/api/weights", headers=onboarded, json={"measured_on": day, "weight_kg": 61.5})
+    weights = [w for w in client.get("/api/weights", headers=onboarded).json() if w["measured_on"] == day]
+    assert [w["weight_kg"] for w in weights] == [61.5]
+
+
+def test_demo_account_has_history_and_adaptive_estimate(client):
+    token = client.post("/api/auth/demo").json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    coach = client.get("/api/coach", headers=headers).json()
+    assert coach["logged_days"] >= 20 and coach["weigh_ins"] >= 20
+    assert coach["data_tdee"] is not None
+    assert len(coach["history"]) >= 7
+    assert client.get("/api/me", headers=headers).json()["is_demo"] is True
+
+
+def test_export_and_delete_account(client):
+    from tests.conftest import _register
+
+    headers = _register(client, "leaver@example.com")
+    assert client.get("/api/me/export", headers=headers).json()["profile"]["email"] == "leaver@example.com"
+    assert client.delete("/api/me?confirm=nope", headers=headers).status_code == 422
+    assert client.delete("/api/me?confirm=DELETE", headers=headers).status_code == 204
+    assert client.get("/api/me", headers=headers).status_code == 401

@@ -1,0 +1,80 @@
+{"split": "dev", "text": "2 roti, 1 katori dal aur thoda chawal", "items": [{"codes": ["ASC096"], "qty": 2, "unit": null}, {"codes": ["ASC151", "ASC155", "ASC157", "ASC152", "ASC156"], "qty": 1, "unit": "katori"}, {"codes": ["ASC113"], "qty": 0.5, "unit": null}]}
+{"split": "dev", "text": "ek glass doodh", "items": [{"codes": ["USDA171265"], "qty": 1, "unit": "glass"}]}
+{"split": "dev", "text": "dedh plate poha", "items": [{"codes": ["BFP045", "BFP044"], "qty": 1.5, "unit": "plate"}]}
+{"split": "dev", "text": "200g paneer curry", "items": [{"codes": ["ASC195"], "qty": 200, "unit": "g"}]}
+{"split": "dev", "text": "chai x2", "items": [{"codes": ["ASC001"], "qty": 2, "unit": null}]}
+{"split": "dev", "text": "2 aloo paratha with curd", "items": [{"codes": ["ASC098"], "qty": 2, "unit": null}, {"codes": ["USDA171284"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "1 bowl rajma chawal", "items": [{"codes": ["ASC165"], "qty": 1, "unit": null}, {"codes": ["ASC113"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "3 idli and sambar", "items": [{"codes": ["ASC144"], "qty": 3, "unit": null}, {"codes": ["ASC167"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "masala dosa", "items": [{"codes": ["ASC146", "BFP150"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "1 banana", "items": [{"codes": ["USDA173944"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "2 boiled eggs", "items": [{"codes": ["USDA173424"], "qty": 2, "unit": null}]}
+{"split": "dev", "text": "handful of almonds", "items": [{"codes": ["USDA170567"], "qty": 1, "unit": "handful"}]}
+{"split": "dev", "text": "kheer", "items": [{"codes": ["ASC282"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "chole bhature", "items": [{"codes": ["ASC162"], "qty": 1, "unit": null}, {"codes": ["ASC143"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "maggi", "items": [{"codes": [], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "1 cup green tea", "items": [{"codes": [], "qty": 1, "unit": "cup"}]}
+{"split": "dev", "text": "palak paneer 1 katori", "items": [{"codes": ["ASC215"], "qty": 1, "unit": "katori"}]}
+{"split": "dev", "text": "do samosa", "items": [{"codes": ["BFP431", "ASC361"], "qty": 2, "unit": null}]}
+{"split": "dev", "text": "1 plate veg biryani", "items": [{"codes": ["ASC123"], "qty": 1, "unit": "plate"}]}
+{"split": "dev", "text": "chicken biryani", "items": [{"codes": [], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "half katori rice", "items": [{"codes": ["ASC113"], "qty": 0.5, "unit": "katori"}]}
+{"split": "dev", "text": "1 apple + 1 glass lassi", "items": [{"codes": ["USDA171688"], "qty": 1, "unit": null}, {"codes": ["ASC021"], "qty": 1, "unit": "glass"}]}
+{"split": "dev", "text": "2 slice bread with butter", "items": [{"codes": ["USDA174924", "USDA172688"], "qty": 2, "unit": "slice"}, {"codes": ["USDA173410"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "egg bhurji 2 eggs", "items": [{"codes": ["ASC059"], "qty": 2, "unit": null}]}
+{"split": "dev", "text": "1 bowl chicken curry and 2 rotis", "items": [{"codes": ["ASC240"], "qty": 1, "unit": "bowl"}, {"codes": ["ASC096"], "qty": 2, "unit": null}]}
+{"split": "dev", "text": "aloo gobi sabzi", "items": [{"codes": ["ASC171"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "1 chammach ghee", "items": [{"codes": ["USDA173412"], "qty": 1, "unit": "tbsp"}]}
+{"split": "dev", "text": "curd rice", "items": [{"codes": ["ASC126"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "3 khajoor", "items": [{"codes": ["USDA168191"], "qty": 3, "unit": null}]}
+{"split": "dev", "text": "ek katori dahi", "items": [{"codes": ["USDA171284"], "qty": 1, "unit": "katori"}]}
+{"split": "dev", "text": "momos", "items": [{"codes": [], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "1 plate chowmein", "items": [{"codes": ["ASC134"], "qty": 1, "unit": "plate"}]}
+{"split": "dev", "text": "2 tsp sugar", "items": [{"codes": ["USDA169655"], "qty": 2, "unit": "tsp"}]}
+{"split": "dev", "text": "badi katori khichdi", "items": [{"codes": ["BFP144", "BFP576"], "qty": 1, "unit": "katori"}]}
+{"split": "dev", "text": "upma", "items": [{"codes": ["BFP039", "BFP043"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "1 glass chaas", "items": [{"codes": ["ASC022"], "qty": 1, "unit": "glass"}]}
+{"split": "dev", "text": "2 gobi parathe", "items": [{"codes": ["ASC100"], "qty": 2, "unit": null}]}
+{"split": "dev", "text": "matar paneer aur jeera rice", "items": [{"codes": ["ASC191"], "qty": 1, "unit": null}, {"codes": ["BFP134"], "qty": 1, "unit": null}]}
+{"split": "dev", "text": "papaya 1 cup", "items": [{"codes": ["USDA169926"], "qty": 1, "unit": "cup"}]}
+{"split": "dev", "text": "paneer tikka", "items": [{"codes": ["ASC381"], "qty": 1, "unit": null}], "note": "label corrected: INDB has Paneer shaslik/tikka"}
+{"split": "test", "text": "3 roti aur 1 katori rajma", "items": [{"codes": ["ASC096"], "qty": 3, "unit": null}, {"codes": ["ASC165"], "qty": 1, "unit": "katori"}]}
+{"split": "test", "text": "ek plate idli sambar", "items": [{"codes": ["ASC144"], "qty": 1, "unit": null}, {"codes": ["ASC167"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "2 plain dosa with coconut chutney", "items": [{"codes": ["BFP148"], "qty": 2, "unit": null}, {"codes": ["ASC386"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 glass milk", "items": [{"codes": ["USDA171265"], "qty": 1, "unit": "glass"}]}
+{"split": "test", "text": "do kele", "items": [{"codes": ["USDA173944"], "qty": 2, "unit": null}]}
+{"split": "test", "text": "aadha plate pulao", "items": [{"codes": ["ASC115", "ASC114"], "qty": 0.5, "unit": "plate"}]}
+{"split": "test", "text": "dal makhani 1 bowl", "items": [{"codes": ["OSR139"], "qty": 1, "unit": "bowl"}]}
+{"split": "test", "text": "butter chicken with 2 naan", "items": [{"codes": ["ASC242"], "qty": 1, "unit": null}, {"codes": ["ASC142"], "qty": 2, "unit": null}]}
+{"split": "test", "text": "1 omelette", "items": [{"codes": ["ASC061"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 cup coffee", "items": [{"codes": ["BFP008", "ASC002"], "qty": 1, "unit": "cup"}]}
+{"split": "test", "text": "chana masala", "items": [{"codes": ["ASC162"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 katori moong dal", "items": [{"codes": ["ASC151"], "qty": 1, "unit": "katori"}]}
+{"split": "test", "text": "bhindi ki sabzi", "items": [{"codes": ["BFP269", "ASC184"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "2 methi thepla", "items": [{"codes": ["OSR104"], "qty": 2, "unit": null}]}
+{"split": "test", "text": "1 bowl sprouts", "items": [{"codes": ["USDA169957", "ASC259"], "qty": 1, "unit": "bowl"}]}
+{"split": "test", "text": "lemon rice", "items": [{"codes": ["ASC124"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 glass nariyal pani", "items": [{"codes": ["USDA170174"], "qty": 1, "unit": "glass"}]}
+{"split": "test", "text": "3 marie biscuits and chai", "items": [{"codes": ["USDA171867"], "qty": 3, "unit": null}, {"codes": ["ASC001"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "egg curry and rice", "items": [{"codes": ["BFP240"], "qty": 1, "unit": null}, {"codes": ["ASC113"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 bowl oats", "items": [{"codes": ["USDA173904", "ASC050"], "qty": 1, "unit": "bowl"}]}
+{"split": "test", "text": "vada pav", "items": [{"codes": [], "qty": 1, "unit": null}]}
+{"split": "test", "text": "jalebi 4 pieces", "items": [{"codes": [], "qty": 4, "unit": "piece"}]}
+{"split": "test", "text": "1 plate gajar ka halwa", "items": [{"codes": ["ASC295"], "qty": 1, "unit": "plate"}]}
+{"split": "test", "text": "2 besan cheela", "items": [{"codes": ["OSR100", "ASC461"], "qty": 2, "unit": null}]}
+{"split": "test", "text": "fish curry chawal", "items": [{"codes": ["ASC246", "BFP223"], "qty": 1, "unit": null}, {"codes": ["ASC113"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 orange", "items": [{"codes": ["USDA169097"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "mutton biryani", "items": [{"codes": ["ASC122"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 tbsp honey", "items": [{"codes": ["USDA169640"], "qty": 1, "unit": "tbsp"}]}
+{"split": "test", "text": "kadhi chawal", "items": [{"codes": ["ASC168"], "qty": 1, "unit": null}, {"codes": ["ASC113"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "thoda raita", "items": [{"codes": ["ASC273", "ASC269", "ASC272", "ASC275", "ASC276", "ASC271", "ASC274"], "qty": 0.5, "unit": null}]}
+{"split": "test", "text": "2 paneer paratha", "items": [{"codes": ["ASC105"], "qty": 2, "unit": null}]}
+{"split": "test", "text": "protein shake", "items": [{"codes": [], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 bowl rasam", "items": [{"codes": ["BFP176", "BFP177"], "qty": 1, "unit": "bowl"}]}
+{"split": "test", "text": "makhana 1 bowl", "items": [{"codes": ["USDA170149"], "qty": 1, "unit": "bowl"}]}
+{"split": "test", "text": "dhokla 4 piece", "items": [{"codes": ["BFP439", "ASC474", "BFP440"], "qty": 4, "unit": "piece"}]}
+{"split": "test", "text": "2 rotiyan aur aloo matar", "items": [{"codes": ["ASC096"], "qty": 2, "unit": null}, {"codes": ["ASC190"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "suji ka halwa", "items": [{"codes": ["ASC293"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "1 guava", "items": [{"codes": ["USDA173044"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "cornflakes with milk", "items": [{"codes": ["ASC051"], "qty": 1, "unit": null}]}
+{"split": "test", "text": "2 uttapam", "items": [{"codes": ["BFP152", "ASC148"], "qty": 2, "unit": null}]}

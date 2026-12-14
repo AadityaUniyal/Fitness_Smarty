@@ -1,138 +1,53 @@
-"""
-Application Configuration with Fail-Fast Validation
+"""Application settings, read from environment variables (or backend/.env)."""
 
-Uses pydantic-settings to validate all required environment variables at
-startup.  In production the app will crash immediately with a clear error
-if critical secrets are missing, rather than discovering the gap at runtime.
-"""
+from functools import lru_cache
+from pathlib import Path
 
-from __future__ import annotations
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-import os
-from typing import List, Optional
-
-from pydantic import model_validator
-from pydantic_settings import BaseSettings
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+DEV_SECRET = "dev-only-insecure-secret-change-me"
 
 
 class Settings(BaseSettings):
-    """Centralised, validated application settings.
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
-    All values are loaded from environment variables (or a .env file via
-    ``env_file``).  Fields marked ``Optional`` have sensible defaults for
-    local development; required fields will cause a startup crash if absent
-    in production.
-    """
+    environment: str = "development"
+    database_url: str = f"sqlite:///{BACKEND_DIR / 'smarty.db'}"
+    jwt_secret: str = DEV_SECRET
+    access_token_minutes: int = 60 * 24 * 7
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    foods_path: Path = BACKEND_DIR / "nutrition_data" / "generated" / "foods.json"
 
-    # ── Environment ─────────────────────────────────────────────────────
-    ENVIRONMENT: str = "development"
+    @field_validator("database_url")
+    @classmethod
+    def _normalise_postgres_url(cls, url: str) -> str:
+        # Neon/Render hand out postgres:// URLs; SQLAlchemy needs an explicit driver.
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://") :]
+        return url
 
-    # ── Database ────────────────────────────────────────────────────────
-    DATABASE_URL: str = "sqlite:///./smarty_neural_core.db"
-
-    # ── Auth / JWT ──────────────────────────────────────────────────────
-    JWT_SECRET_KEY: Optional[str] = None
-    SECRET_KEY: Optional[str] = None
-    ADMIN_PASSWORD: Optional[str] = None
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-
-    # ── AI / ML Multi-Provider ──────────────────────────────────────────
-    GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-3.6-flash"
-    GROQ_API_KEY: Optional[str] = None
-    GROQ_MODEL: str = "groq/compound-mini"
-    OPENROUTER_API_KEY: Optional[str] = None
-    OPENROUTER_MODEL: str = "openrouter/auto"
-    DEEPGRAM_API_KEY: Optional[str] = None
-    DEEPGRAM_VOICE: str = "aura-asteria-en"
-
-    # ── FemmeCare Encryption ────────────────────────────────────────────
-    FEMME_SECRET_KEY: Optional[str] = None
-
-    # ── CORS ────────────────────────────────────────────────────────────
-    CORS_ORIGINS: str = (
-        "http://localhost:3000,http://127.0.0.1:3000,"
-        "http://localhost:5173,http://127.0.0.1:5173"
-    )
-
-    # ── Redis (optional) ────────────────────────────────────────────────
-    REDIS_URL: str = "redis://localhost:6379/0"
-
-    # ── Clerk (optional overlay) ────────────────────────────────────────
-    CLERK_SECRET_KEY: Optional[str] = None
-
-    # ── Convenience helpers ─────────────────────────────────────────────
     @property
     def is_production(self) -> bool:
-        return self.ENVIRONMENT.lower() in {"production", "prod"}
+        return self.environment.lower() in {"production", "prod"}
 
     @property
-    def is_testing(self) -> bool:
-        return self.ENVIRONMENT.lower() in {"test", "testing"} or bool(
-            os.getenv("PYTEST_CURRENT_TEST")
-        )
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
-    @property
-    def effective_secret_key(self) -> str:
-        """Return the secret key, falling back to a stable dev-only value."""
-        key = self.JWT_SECRET_KEY or self.SECRET_KEY
-        if key:
-            return key
-        if self.is_production:
-            raise RuntimeError(
-                "JWT_SECRET_KEY or SECRET_KEY must be set in production"
-            )
-        return "smarty-local-dev-secret-key"
-
-    @property
-    def cors_origins_list(self) -> List[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
-
-    # ── Production guards ───────────────────────────────────────────────
-    @model_validator(mode="after")
-    def _enforce_production_requirements(self) -> "Settings":
+    def check_production_safety(self) -> None:
+        """Refuse to start in production with development defaults."""
         if not self.is_production:
-            return self
-
-        missing: list[str] = []
-
-        if not (self.JWT_SECRET_KEY or self.SECRET_KEY):
-            missing.append("JWT_SECRET_KEY or SECRET_KEY")
-
-        if not self.FEMME_SECRET_KEY:
-            missing.append("FEMME_SECRET_KEY")
-
-        if self.DATABASE_URL.startswith("sqlite"):
-            missing.append(
-                "DATABASE_URL (must be a PostgreSQL connection string "
-                "in production, not SQLite)"
-            )
-
-        cors = self.cors_origins_list
-        if "*" in cors or len(cors) == 0:
-            missing.append(
-                "CORS_ORIGINS (wildcard or empty origins not allowed "
-                "in production)"
-            )
-
-        if missing:
-            bullet_list = "\n  • ".join(missing)
-            raise ValueError(
-                "Production environment is missing required configuration:"
-                f"\n  • {bullet_list}\n"
-                "Set these environment variables before starting the server."
-            )
-
-        return self
-
-    model_config = {
-        "env_file": ".env",
-        "env_file_encoding": "utf-8",
-        "extra": "ignore",
-    }
+            return
+        if self.jwt_secret == DEV_SECRET or len(self.jwt_secret) < 32:
+            raise RuntimeError("Set JWT_SECRET to a random string of at least 32 characters.")
+        if "*" in self.cors_origin_list:
+            raise RuntimeError("CORS_ORIGINS must list explicit origins in production.")
 
 
+@lru_cache
 def get_settings() -> Settings:
-    """Singleton accessor – import and call once at module level."""
     return Settings()

@@ -1,35 +1,57 @@
+"""Test setup: a fresh SQLite file per run, and no INDB table (CI never downloads third-party data).
+
+Settings and the DB engine are created at import time, so the environment is set before any
+app module is imported.
+"""
+
 import os
-import sys
-import pytest
-from fastapi.testclient import TestClient
+import tempfile
+from pathlib import Path
 
-# Add backend to python path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
-# Set testing environment variables
+_tmp = Path(tempfile.mkdtemp(prefix="smarty-tests-"))
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp / 'test.db'}"
+os.environ["FOODS_PATH"] = str(_tmp / "no-indb.json")
+os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256"
 os.environ["ENVIRONMENT"] = "test"
-os.environ["JWT_SECRET_KEY"] = "test_stable_jwt_secret_key_for_unit_testing"
-os.environ["SECRET_KEY"] = "test_stable_jwt_secret_key_for_unit_testing"
-os.environ["DATABASE_URL"] = "sqlite:///./test_smarty_temp.db"
 
-# Import models before creating tables to ensure metadata includes them
-from app import models  # noqa: F401
-from app.database import Base, engine, seed_nutrition_database, seed_exercise_database
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-# Initialize the in‑memory database schema and seed data
-Base.metadata.create_all(bind=engine)
-seed_nutrition_database()
-seed_exercise_database()
+from app.main import app  # noqa: E402
 
-@pytest.fixture(scope="module")
+
+@pytest.fixture(scope="session")
 def client():
-    from main import app
     with TestClient(app) as c:
         yield c
 
-@pytest.fixture(autouse=True)
-def clear_dependency_overrides():
-    from main import app
-    app.dependency_overrides.clear()
-    yield
-    app.dependency_overrides.clear()
+
+def _register(client, email: str) -> dict[str, str]:
+    r = client.post("/api/auth/register", json={"email": email, "password": "correct horse", "name": "Asha"})
+    assert r.status_code == 201, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture
+def auth(client, request):
+    return _register(client, f"{request.node.name[:40]}@example.com")
+
+
+@pytest.fixture
+def onboarded(client, auth):
+    r = client.put(
+        "/api/me/profile",
+        headers=auth,
+        json={
+            "name": "Asha",
+            "sex": "female",
+            "birth_year": 1998,
+            "height_cm": 160,
+            "weight_kg": 62,
+            "activity": "light",
+            "goal_kind": "lose",
+            "goal_rate_kg_per_week": 0.4,
+        },
+    )
+    assert r.status_code == 200, r.text
+    return auth

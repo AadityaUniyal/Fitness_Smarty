@@ -1,0 +1,690 @@
+[
+ {
+  "code": "USDA171265",
+  "name": "Milk (whole)",
+  "aliases": [
+   "doodh",
+   "dudh",
+   "milk",
+   "full cream milk"
+  ],
+  "kcal_100g": 61.0,
+  "protein_100g": 3.15,
+  "carbs_100g": 4.8,
+  "fat_100g": 3.25,
+  "fibre_100g": 0.0,
+  "serving_unit": "glass",
+  "serving_g": 244.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Milk, whole, 3.25% milkfat, with added vitamin D",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA171284",
+  "name": "Curd (plain whole-milk yogurt)",
+  "aliases": [
+   "dahi",
+   "curd",
+   "yogurt",
+   "yoghurt",
+   "plain curd"
+  ],
+  "kcal_100g": 61.0,
+  "protein_100g": 3.47,
+  "carbs_100g": 4.66,
+  "fat_100g": 3.25,
+  "fibre_100g": 0.0,
+  "serving_unit": "bowl",
+  "serving_g": 245.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Yogurt, plain, whole milk",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173412",
+  "name": "Ghee",
+  "aliases": [
+   "ghee",
+   "desi ghee",
+   "ghi"
+  ],
+  "kcal_100g": 876.0,
+  "protein_100g": 0.28,
+  "carbs_100g": 0.0,
+  "fat_100g": 99.48,
+  "fibre_100g": 0.0,
+  "serving_unit": "tbsp",
+  "serving_g": 12.8,
+  "source": "usda_sr_legacy",
+  "source_description": "Butter oil, anhydrous",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173410",
+  "name": "Butter",
+  "aliases": [
+   "makhan",
+   "makkhan",
+   "butter"
+  ],
+  "kcal_100g": 717.0,
+  "protein_100g": 0.85,
+  "carbs_100g": 0.06,
+  "fat_100g": 81.11,
+  "fibre_100g": 0.0,
+  "serving_unit": "tbsp",
+  "serving_g": 14.2,
+  "source": "usda_sr_legacy",
+  "source_description": "Butter, salted",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173424",
+  "name": "Boiled egg",
+  "aliases": [
+   "anda",
+   "egg",
+   "eggs",
+   "boiled egg",
+   "ubla anda"
+  ],
+  "kcal_100g": 155.0,
+  "protein_100g": 12.58,
+  "carbs_100g": 1.12,
+  "fat_100g": 10.61,
+  "fibre_100g": 0.0,
+  "serving_unit": "egg",
+  "serving_g": 50.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Egg, whole, cooked, hard-boiled",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173944",
+  "name": "Banana",
+  "aliases": [
+   "kela",
+   "banana"
+  ],
+  "kcal_100g": 89.0,
+  "protein_100g": 1.09,
+  "carbs_100g": 22.84,
+  "fat_100g": 0.33,
+  "fibre_100g": 2.6,
+  "serving_unit": "piece",
+  "serving_g": 118.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Bananas, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA171688",
+  "name": "Apple",
+  "aliases": [
+   "seb",
+   "apple"
+  ],
+  "kcal_100g": 52.0,
+  "protein_100g": 0.26,
+  "carbs_100g": 13.81,
+  "fat_100g": 0.17,
+  "fibre_100g": 2.4,
+  "serving_unit": "piece",
+  "serving_g": 182.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169910",
+  "name": "Mango",
+  "aliases": [
+   "aam",
+   "mango"
+  ],
+  "kcal_100g": 60.0,
+  "protein_100g": 0.82,
+  "carbs_100g": 14.98,
+  "fat_100g": 0.38,
+  "fibre_100g": 1.6,
+  "serving_unit": "cup",
+  "serving_g": 165.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Mangos, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169097",
+  "name": "Orange",
+  "aliases": [
+   "santra",
+   "narangi",
+   "orange"
+  ],
+  "kcal_100g": 47.0,
+  "protein_100g": 0.94,
+  "carbs_100g": 11.75,
+  "fat_100g": 0.12,
+  "fibre_100g": 2.4,
+  "serving_unit": "piece",
+  "serving_g": 131.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Oranges, raw, all commercial varieties",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169926",
+  "name": "Papaya",
+  "aliases": [
+   "papita",
+   "papaya"
+  ],
+  "kcal_100g": 43.0,
+  "protein_100g": 0.47,
+  "carbs_100g": 10.82,
+  "fat_100g": 0.26,
+  "fibre_100g": 1.7,
+  "serving_unit": "cup",
+  "serving_g": 145.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Papayas, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173044",
+  "name": "Guava",
+  "aliases": [
+   "amrood",
+   "amrud",
+   "guava"
+  ],
+  "kcal_100g": 68.0,
+  "protein_100g": 2.55,
+  "carbs_100g": 14.32,
+  "fat_100g": 0.95,
+  "fibre_100g": 5.4,
+  "serving_unit": "piece",
+  "serving_g": 55.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Guavas, common, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA174683",
+  "name": "Grapes",
+  "aliases": [
+   "angoor",
+   "angur",
+   "grapes"
+  ],
+  "kcal_100g": 69.0,
+  "protein_100g": 0.72,
+  "carbs_100g": 18.1,
+  "fat_100g": 0.16,
+  "fibre_100g": 0.9,
+  "serving_unit": "cup",
+  "serving_g": 151.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Grapes, red or green (European type, such as Thompson seedless), raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA167765",
+  "name": "Watermelon",
+  "aliases": [
+   "tarbooz",
+   "tarbuj",
+   "watermelon"
+  ],
+  "kcal_100g": 30.0,
+  "protein_100g": 0.61,
+  "carbs_100g": 7.55,
+  "fat_100g": 0.15,
+  "fibre_100g": 0.4,
+  "serving_unit": "cup",
+  "serving_g": 152.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Watermelon, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169134",
+  "name": "Pomegranate",
+  "aliases": [
+   "anaar",
+   "anar",
+   "pomegranate"
+  ],
+  "kcal_100g": 83.0,
+  "protein_100g": 1.67,
+  "carbs_100g": 18.7,
+  "fat_100g": 1.17,
+  "fibre_100g": 4.0,
+  "serving_unit": "cup",
+  "serving_g": 174.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Pomegranates, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA168409",
+  "name": "Cucumber",
+  "aliases": [
+   "kheera",
+   "khira",
+   "cucumber"
+  ],
+  "kcal_100g": 15.0,
+  "protein_100g": 0.65,
+  "carbs_100g": 3.63,
+  "fat_100g": 0.11,
+  "fibre_100g": 0.5,
+  "serving_unit": "piece",
+  "serving_g": 301.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Cucumber, with peel, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170457",
+  "name": "Tomato",
+  "aliases": [
+   "tamatar",
+   "tomato"
+  ],
+  "kcal_100g": 18.0,
+  "protein_100g": 0.88,
+  "carbs_100g": 3.89,
+  "fat_100g": 0.2,
+  "fibre_100g": 1.2,
+  "serving_unit": "piece",
+  "serving_g": 123.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Tomatoes, red, ripe, raw, year round average",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170000",
+  "name": "Onion",
+  "aliases": [
+   "pyaz",
+   "pyaaz",
+   "kanda",
+   "onion"
+  ],
+  "kcal_100g": 40.0,
+  "protein_100g": 1.1,
+  "carbs_100g": 9.34,
+  "fat_100g": 0.1,
+  "fibre_100g": 1.7,
+  "serving_unit": "piece",
+  "serving_g": 110.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Onions, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170393",
+  "name": "Carrot",
+  "aliases": [
+   "gajar",
+   "carrot"
+  ],
+  "kcal_100g": 41.0,
+  "protein_100g": 0.93,
+  "carbs_100g": 9.58,
+  "fat_100g": 0.24,
+  "fibre_100g": 2.8,
+  "serving_unit": "piece",
+  "serving_g": 61.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Carrots, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173806",
+  "name": "Peanuts (dry roasted)",
+  "aliases": [
+   "moongphali",
+   "mungfali",
+   "peanuts",
+   "groundnuts",
+   "singdana"
+  ],
+  "kcal_100g": 587.0,
+  "protein_100g": 24.35,
+  "carbs_100g": 21.26,
+  "fat_100g": 49.66,
+  "fibre_100g": 8.4,
+  "serving_unit": "handful",
+  "serving_g": 28.4,
+  "source": "usda_sr_legacy",
+  "source_description": "Peanuts, all types, dry-roasted, without salt",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170567",
+  "name": "Almonds",
+  "aliases": [
+   "badam",
+   "almonds"
+  ],
+  "kcal_100g": 579.0,
+  "protein_100g": 21.15,
+  "carbs_100g": 21.55,
+  "fat_100g": 49.93,
+  "fibre_100g": 12.5,
+  "serving_unit": "handful",
+  "serving_g": 28.4,
+  "source": "usda_sr_legacy",
+  "source_description": "Nuts, almonds",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170162",
+  "name": "Cashews",
+  "aliases": [
+   "kaju",
+   "cashew",
+   "cashews"
+  ],
+  "kcal_100g": 553.0,
+  "protein_100g": 18.22,
+  "carbs_100g": 30.19,
+  "fat_100g": 43.85,
+  "fibre_100g": 3.3,
+  "serving_unit": "handful",
+  "serving_g": 28.4,
+  "source": "usda_sr_legacy",
+  "source_description": "Nuts, cashew nuts, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170187",
+  "name": "Walnuts",
+  "aliases": [
+   "akhrot",
+   "walnut",
+   "walnuts"
+  ],
+  "kcal_100g": 654.0,
+  "protein_100g": 15.23,
+  "carbs_100g": 13.71,
+  "fat_100g": 65.21,
+  "fibre_100g": 6.7,
+  "serving_unit": "handful",
+  "serving_g": 28.4,
+  "source": "usda_sr_legacy",
+  "source_description": "Nuts, walnuts, english",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA168191",
+  "name": "Dates",
+  "aliases": [
+   "khajoor",
+   "khajur",
+   "dates"
+  ],
+  "kcal_100g": 277.0,
+  "protein_100g": 1.81,
+  "carbs_100g": 74.97,
+  "fat_100g": 0.15,
+  "fibre_100g": 6.7,
+  "serving_unit": "piece",
+  "serving_g": 24.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Dates, medjool",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169655",
+  "name": "Sugar",
+  "aliases": [
+   "cheeni",
+   "chini",
+   "shakkar",
+   "sugar"
+  ],
+  "kcal_100g": 387.0,
+  "protein_100g": 0.0,
+  "carbs_100g": 99.98,
+  "fat_100g": 0.0,
+  "fibre_100g": 0.0,
+  "serving_unit": "tsp",
+  "serving_g": 4.2,
+  "source": "usda_sr_legacy",
+  "source_description": "Sugars, granulated",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169640",
+  "name": "Honey",
+  "aliases": [
+   "shahad",
+   "shehad",
+   "honey"
+  ],
+  "kcal_100g": 304.0,
+  "protein_100g": 0.3,
+  "carbs_100g": 82.4,
+  "fat_100g": 0.0,
+  "fibre_100g": 0.2,
+  "serving_unit": "tbsp",
+  "serving_g": 21.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Honey",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA174924",
+  "name": "White bread",
+  "aliases": [
+   "bread",
+   "white bread",
+   "double roti"
+  ],
+  "kcal_100g": 266.0,
+  "protein_100g": 8.85,
+  "carbs_100g": 49.42,
+  "fat_100g": 3.33,
+  "fibre_100g": 2.7,
+  "serving_unit": "slice",
+  "serving_g": 25.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Bread, white, commercially prepared (includes soft bread crumbs)",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA172688",
+  "name": "Brown bread",
+  "aliases": [
+   "brown bread",
+   "atta bread",
+   "whole wheat bread"
+  ],
+  "kcal_100g": 252.0,
+  "protein_100g": 12.45,
+  "carbs_100g": 42.71,
+  "fat_100g": 3.5,
+  "fibre_100g": 6.0,
+  "serving_unit": "slice",
+  "serving_g": 32.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Bread, whole-wheat, commercially prepared",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA173904",
+  "name": "Oats (dry)",
+  "aliases": [
+   "oats",
+   "rolled oats"
+  ],
+  "kcal_100g": 379.0,
+  "protein_100g": 13.15,
+  "carbs_100g": 67.7,
+  "fat_100g": 6.52,
+  "fibre_100g": 10.1,
+  "serving_unit": "cup",
+  "serving_g": 81.8,
+  "source": "usda_sr_legacy",
+  "source_description": "Cereals, oats, regular and quick, not fortified, dry",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA171477",
+  "name": "Chicken breast (roasted)",
+  "aliases": [
+   "chicken breast",
+   "grilled chicken",
+   "roasted chicken"
+  ],
+  "kcal_100g": 165.0,
+  "protein_100g": 31.02,
+  "carbs_100g": 0.0,
+  "fat_100g": 3.57,
+  "fibre_100g": 0.0,
+  "serving_unit": "piece",
+  "serving_g": 86.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170174",
+  "name": "Coconut water",
+  "aliases": [
+   "nariyal pani",
+   "nariyal paani",
+   "coconut water"
+  ],
+  "kcal_100g": 19.0,
+  "protein_100g": 0.72,
+  "carbs_100g": 3.71,
+  "fat_100g": 0.2,
+  "fibre_100g": 1.1,
+  "serving_unit": "glass",
+  "serving_g": 240.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Nuts, coconut water (liquid from coconuts)",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA171411",
+  "name": "Cooking oil",
+  "aliases": [
+   "tel",
+   "oil",
+   "refined oil",
+   "cooking oil"
+  ],
+  "kcal_100g": 884.0,
+  "protein_100g": 0.0,
+  "carbs_100g": 0.0,
+  "fat_100g": 100.0,
+  "fibre_100g": 0.0,
+  "serving_unit": "tsp",
+  "serving_g": 4.5,
+  "source": "usda_sr_legacy",
+  "source_description": "Oil, soybean, salad or cooking",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA171867",
+  "name": "Marie biscuit",
+  "aliases": [
+   "marie",
+   "marie biscuit",
+   "biscuit",
+   "biscuits"
+  ],
+  "kcal_100g": 406.0,
+  "protein_100g": 7.05,
+  "carbs_100g": 70.54,
+  "fat_100g": 10.58,
+  "fibre_100g": 3.5,
+  "serving_unit": "biscuit",
+  "serving_g": 5.6,
+  "source": "usda_sr_legacy",
+  "source_description": "Cookies, Marie biscuit",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA169957",
+  "name": "Moong sprouts",
+  "aliases": [
+   "sprouts",
+   "ankurit moong",
+   "moong sprouts",
+   "sprouted moong"
+  ],
+  "kcal_100g": 30.0,
+  "protein_100g": 3.04,
+  "carbs_100g": 5.94,
+  "fat_100g": 0.18,
+  "fibre_100g": 1.8,
+  "serving_unit": "bowl",
+  "serving_g": 104.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Mung beans, mature seeds, sprouted, raw",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170149",
+  "name": "Makhana (lotus seeds)",
+  "aliases": [
+   "makhana",
+   "phool makhana",
+   "lotus seeds",
+   "foxnuts"
+  ],
+  "kcal_100g": 332.0,
+  "protein_100g": 15.41,
+  "carbs_100g": 64.47,
+  "fat_100g": 1.97,
+  "fibre_100g": 0.0,
+  "serving_unit": "bowl",
+  "serving_g": 32.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Seeds, lotus seeds, dried",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170438",
+  "name": "Boiled potato",
+  "aliases": [
+   "boiled potato",
+   "ubla aloo",
+   "boiled aloo"
+  ],
+  "kcal_100g": 87.0,
+  "protein_100g": 1.87,
+  "carbs_100g": 20.13,
+  "fat_100g": 0.1,
+  "fibre_100g": 1.8,
+  "serving_unit": "piece",
+  "serving_g": 136.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Potatoes, boiled, cooked in skin, flesh, without salt",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA168483",
+  "name": "Sweet potato (baked)",
+  "aliases": [
+   "shakarkandi",
+   "sweet potato"
+  ],
+  "kcal_100g": 90.0,
+  "protein_100g": 2.01,
+  "carbs_100g": 20.71,
+  "fat_100g": 0.15,
+  "fibre_100g": 3.3,
+  "serving_unit": "piece",
+  "serving_g": 114.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Sweet potato, cooked, baked in skin, flesh, without salt",
+  "quality_flags": []
+ }
+]

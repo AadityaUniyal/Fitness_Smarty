@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest>=8.3
+httpx>=0.28
+ruff>=0.8
+# only needed to build the food table from the INDB spreadsheet
+pandas>=2.2
+openpyxl>=3.1

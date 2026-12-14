@@ -1,2 +1,10 @@
--r requirements-base.txt
--r requirements-ml.txt
+fastapi>=0.115
+uvicorn[standard]>=0.32
+sqlalchemy>=2.0.36
+pydantic>=2.9
+pydantic-settings>=2.6
+email-validator>=2.2
+pyjwt>=2.10
+bcrypt>=4.2
+rapidfuzz>=3.10
+psycopg[binary]>=3.2

@@ -1,0 +1,143 @@
+"""Glue between stored user data and the pure coach maths in app.coach.
+
+Targets are set once per week (weeks start on Monday) from data logged up to the day before,
+then stored, so the number a user sees doesn't jump around during the week.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior_tdee, weight_trend
+from app.models import LogEntry, User, WeeklyTarget, WeightEntry
+
+WINDOW_DAYS = 28
+
+
+def week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def daily_intakes(db: Session, user: User, start: date, end: date) -> dict[date, float]:
+    rows = db.execute(
+        select(LogEntry.eaten_on, func.sum(LogEntry.kcal))
+        .where(LogEntry.user_id == user.id, LogEntry.eaten_on >= start, LogEntry.eaten_on <= end)
+        .group_by(LogEntry.eaten_on)
+    ).all()
+    return {d: float(k) for d, k in rows}
+
+
+def weights_between(db: Session, user: User, start: date, end: date) -> dict[date, float]:
+    rows = db.scalars(
+        select(WeightEntry).where(
+            WeightEntry.user_id == user.id, WeightEntry.measured_on >= start, WeightEntry.measured_on <= end
+        )
+    ).all()
+    return {w.measured_on: w.weight_kg for w in rows}
+
+
+def current_weight(db: Session, user: User, as_of: date) -> float | None:
+    weights = weights_between(db, user, as_of - timedelta(days=WINDOW_DAYS * 3), as_of)
+    trend = weight_trend(weights)
+    return trend[-1][1] if trend else None
+
+
+def profile_for(user: User, weight_kg: float, on: date) -> Profile:
+    return Profile(
+        sex=user.sex,
+        age=on.year - user.birth_year,
+        height_cm=user.height_cm,
+        weight_kg=weight_kg,
+        activity=user.activity,
+    )
+
+
+def goal_for(user: User) -> Goal:
+    rate = 0.0 if user.goal_kind == "maintain" else float(user.goal_rate_kg_per_week or 0.0)
+    return Goal(kind=user.goal_kind, rate_kg_per_week=rate)
+
+
+def _estimate(db: Session, user: User, as_of: date):
+    start = as_of - timedelta(days=WINDOW_DAYS * 3)
+    weights = weights_between(db, user, start, as_of)
+    weight = current_weight(db, user, as_of)
+    if weight is None:  # no weigh-ins before this week yet: fall back to the most recent one
+        latest = db.scalars(
+            select(WeightEntry).where(WeightEntry.user_id == user.id).order_by(WeightEntry.measured_on.desc()).limit(1)
+        ).first()
+        weight = latest.weight_kg if latest else 70.0
+    profile = profile_for(user, weight, as_of)
+    intakes = daily_intakes(db, user, as_of - timedelta(days=WINDOW_DAYS), as_of)
+    return profile, estimate_expenditure(profile, intakes, weights, as_of=as_of, window_days=WINDOW_DAYS)
+
+
+def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
+    """Return the stored target for the week starting `start`, computing and saving it if needed."""
+    existing = db.scalar(select(WeeklyTarget).where(WeeklyTarget.user_id == user.id, WeeklyTarget.week_start == start))
+    if existing:
+        return existing
+    previous = db.scalar(
+        select(WeeklyTarget)
+        .where(WeeklyTarget.user_id == user.id, WeeklyTarget.week_start < start)
+        .order_by(WeeklyTarget.week_start.desc())
+        .limit(1)
+    )
+    profile, estimate = _estimate(db, user, start - timedelta(days=1))
+    target = compute_target(
+        profile, goal_for(user), estimate, previous_calories=previous.calories if previous else None
+    )
+    row = WeeklyTarget(
+        user_id=user.id,
+        week_start=start,
+        calories=target.calories,
+        protein_g=target.protein_g,
+        carbs_g=target.carbs_g,
+        fat_g=target.fat_g,
+        tdee=round(estimate.tdee, 1),
+        tdee_sd=round(estimate.sd, 1),
+        confidence=estimate.confidence,
+        # target.reasons[0] restates the burn estimate, which estimate.explanation already ends with.
+        explanation=[*estimate.explanation, *target.reasons[1:]],
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def coach_summary(db: Session, user: User, today: date) -> dict:
+    target = target_for_week(db, user, week_start(today))
+    profile, estimate = _estimate(db, user, week_start(today) - timedelta(days=1))
+    history = db.scalars(
+        select(WeeklyTarget).where(WeeklyTarget.user_id == user.id).order_by(WeeklyTarget.week_start)
+    ).all()
+    return {
+        "target": target,
+        "formula_tdee": round(prior_tdee(profile)[0], 1),
+        "data_tdee": None if estimate.data_tdee is None else round(estimate.data_tdee, 1),
+        "weight_slope_kg_per_week": estimate.weight_slope_kg_per_week,
+        "avg_logged_intake": estimate.avg_logged_intake,
+        "logged_days": estimate.logged_days,
+        "weigh_ins": estimate.weigh_ins,
+        "window_days": estimate.window_days,
+        "history": history,
+    }
+
+
+def reset_current_target(db: Session, user: User, today: date) -> None:
+    """Profile or goal changed: drop this week's target so it is recomputed with the new inputs."""
+    db.query(WeeklyTarget).filter(
+        WeeklyTarget.user_id == user.id, WeeklyTarget.week_start == week_start(today)
+    ).delete()
+    db.commit()
+
+
+def trend_series(db: Session, user: User, start: date, end: date) -> list[dict]:
+    weights = weights_between(db, user, start - timedelta(days=WINDOW_DAYS), end)
+    by_day = defaultdict(lambda: None, weights)
+    return [
+        {"date": d, "weight_kg": by_day[d], "trend_kg": round(t, 2)} for d, t in weight_trend(weights) if d >= start
+    ]

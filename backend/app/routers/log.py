@@ -1,0 +1,118 @@
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.auth import get_current_user
+from app.db import get_db
+from app.models import LogEntry, User
+from app.nutrition.catalog import get_catalog
+from app.routers.dates import client_today
+from app.schemas import DailyTotal, DayOut, LogEntryOut, LogIn, LogItemIn, LogUpdateIn
+
+router = APIRouter(prefix="/api/log", tags=["food log"])
+
+
+def _entry_from_item(user: User, eaten_on: date, meal: str, item: LogItemIn) -> LogEntry:
+    """Nutrients are always computed on the server from the catalog, never trusted from the client."""
+    if item.food_code:
+        food = get_catalog().get(item.food_code)
+        if food is None:
+            raise HTTPException(422, f"Unknown food code {item.food_code}")
+        n = food.nutrients_for(item.grams)
+        return LogEntry(
+            user_id=user.id,
+            eaten_on=eaten_on,
+            meal=meal,
+            food_code=food.code,
+            name=food.name,
+            portion_text=item.portion_text or f"{item.grams:g} g",
+            grams=item.grams,
+            kcal=n["kcal"],
+            protein_g=n["protein_g"],
+            carbs_g=n["carbs_g"],
+            fat_g=n["fat_g"],
+        )
+    if not item.custom_name or item.custom_kcal is None:
+        raise HTTPException(422, "A custom food needs a name and calories")
+    return LogEntry(
+        user_id=user.id,
+        eaten_on=eaten_on,
+        meal=meal,
+        food_code=None,
+        name=item.custom_name,
+        portion_text=item.portion_text or f"{item.grams:g} g",
+        grams=item.grams,
+        kcal=item.custom_kcal,
+        protein_g=item.custom_protein_g or 0.0,
+        carbs_g=item.custom_carbs_g or 0.0,
+        fat_g=item.custom_fat_g or 0.0,
+    )
+
+
+def day_summary(db: Session, user: User, day: date) -> DayOut:
+    entries = db.scalars(
+        select(LogEntry).where(LogEntry.user_id == user.id, LogEntry.eaten_on == day).order_by(LogEntry.created_at)
+    ).all()
+    totals = {k: round(sum(getattr(e, k) for e in entries), 1) for k in ("kcal", "protein_g", "carbs_g", "fat_g")}
+    return DayOut(date=day, entries=[LogEntryOut.model_validate(e) for e in entries], totals=totals)
+
+
+@router.post("", response_model=list[LogEntryOut], status_code=status.HTTP_201_CREATED)
+def add_entries(body: LogIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    entries = [_entry_from_item(user, body.eaten_on, body.meal, item) for item in body.items]
+    db.add_all(entries)
+    db.commit()
+    return entries
+
+
+@router.get("/day", response_model=DayOut)
+def get_day(day: date = Query(alias="date"), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return day_summary(db, user, day)
+
+
+@router.get("/summary", response_model=list[DailyTotal])
+def get_summary(
+    days: int = Query(30, ge=1, le=366),
+    today: date = Depends(client_today),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Calorie and protein totals per logged day, oldest first. Days with nothing logged are omitted."""
+    rows = db.execute(
+        select(LogEntry.eaten_on, func.sum(LogEntry.kcal), func.sum(LogEntry.protein_g), func.count())
+        .where(
+            LogEntry.user_id == user.id, LogEntry.eaten_on > today - timedelta(days=days), LogEntry.eaten_on <= today
+        )
+        .group_by(LogEntry.eaten_on)
+        .order_by(LogEntry.eaten_on)
+    ).all()
+    return [DailyTotal(date=d, kcal=round(k, 1), protein_g=round(p, 1), entries=n) for d, k, p, n in rows]
+
+
+def _own_entry(db: Session, user: User, entry_id: int) -> LogEntry:
+    entry = db.get(LogEntry, entry_id)
+    if entry is None or entry.user_id != user.id:
+        raise HTTPException(404, "Entry not found")
+    return entry
+
+
+@router.patch("/{entry_id}", response_model=LogEntryOut)
+def update_entry(
+    entry_id: int, body: LogUpdateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    entry = _own_entry(db, user, entry_id)
+    scale = body.grams / entry.grams
+    entry.kcal, entry.protein_g = round(entry.kcal * scale, 1), round(entry.protein_g * scale, 1)
+    entry.carbs_g, entry.fat_g = round(entry.carbs_g * scale, 1), round(entry.fat_g * scale, 1)
+    entry.grams = body.grams
+    entry.portion_text = body.portion_text or f"{body.grams:g} g"
+    db.commit()
+    return entry
+
+
+@router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_entry(entry_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.delete(_own_entry(db, user, entry_id))
+    db.commit()

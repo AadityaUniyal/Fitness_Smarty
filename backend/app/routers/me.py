@@ -1,0 +1,79 @@
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.auth import get_current_user
+from app.db import get_db
+from app.models import LogEntry, User, WeeklyTarget, WeightEntry
+from app.routers.dates import client_today
+from app.schemas import LogEntryOut, ProfileIn, UserOut, WeightOut
+from app.services.coach_service import reset_current_target
+
+router = APIRouter(prefix="/api/me", tags=["account"])
+
+
+@router.get("", response_model=UserOut)
+def me(user: User = Depends(get_current_user)):
+    return user
+
+
+@router.put("/profile", response_model=UserOut)
+def update_profile(
+    body: ProfileIn,
+    today: date = Depends(client_today),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    for field in ("name", "sex", "birth_year", "height_cm", "activity", "goal_kind", "goal_rate_kg_per_week"):
+        setattr(user, field, getattr(body, field))
+    if body.goal_kind == "maintain":
+        user.goal_rate_kg_per_week = 0.0
+    weight = db.scalar(select(WeightEntry).where(WeightEntry.user_id == user.id, WeightEntry.measured_on == today))
+    if weight is None:
+        db.add(WeightEntry(user_id=user.id, measured_on=today, weight_kg=body.weight_kg))
+    else:
+        weight.weight_kg = body.weight_kg
+    db.commit()
+    reset_current_target(db, user, today)
+    return user
+
+
+@router.get("/export")
+def export_data(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Everything stored about the user, as JSON."""
+    entries = db.scalars(select(LogEntry).where(LogEntry.user_id == user.id).order_by(LogEntry.eaten_on)).all()
+    weights = db.scalars(
+        select(WeightEntry).where(WeightEntry.user_id == user.id).order_by(WeightEntry.measured_on)
+    ).all()
+    targets = db.scalars(
+        select(WeeklyTarget).where(WeeklyTarget.user_id == user.id).order_by(WeeklyTarget.week_start)
+    ).all()
+    return {
+        "profile": UserOut.model_validate(user).model_dump(),
+        "food_log": [LogEntryOut.model_validate(e).model_dump(mode="json") for e in entries],
+        "weights": [WeightOut.model_validate(w).model_dump(mode="json") for w in weights],
+        "weekly_targets": [
+            {
+                "week_start": t.week_start.isoformat(),
+                "calories": t.calories,
+                "tdee": t.tdee,
+                "confidence": t.confidence,
+                "explanation": t.explanation,
+            }
+            for t in targets
+        ],
+    }
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    confirm: str = Query(..., description='Must be "DELETE"'),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if confirm != "DELETE":
+        raise HTTPException(422, "Pass confirm=DELETE to delete your account and all its data")
+    db.delete(user)
+    db.commit()
