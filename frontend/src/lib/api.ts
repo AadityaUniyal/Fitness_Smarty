@@ -130,8 +130,9 @@ export const connection = {
   markOnline: () => setReachable(true),
 };
 
-/** Longest wait for a response before giving up (the outbox retries saves later). */
-export const REQUEST_TIMEOUT_MS = 20_000;
+/** Longest wait for a response before giving up (the outbox retries saves later). Long enough for a free-tier
+ * backend to wake from sleep (about 30-60 s on Render), short enough that a stalled request does not hang. */
+export const REQUEST_TIMEOUT_MS = 75_000;
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = tokenStore.get();
