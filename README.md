@@ -21,6 +21,9 @@ The previous version of this project (v1) is kept on the
   plain-English explanation and a confidence level.
 - **Works offline:** meals logged without a connection are queued on the device and synced exactly once when
   the connection returns; the app itself opens offline (service worker + web app manifest).
+- **Sakhi, a section for adult women:** its own look, behind a women-only 18+ check on the server. It shows
+  daily iron, calcium and folate from your meals against ICMR-NIN 2020 requirements for adult women, and
+  suggests up to three everyday foods that would close the gaps within a calorie budget.
 - **Honest data:** 286 of the 1,014 Indian Nutrient Databank recipes have values that look wrong (mostly fried
   foods with all the frying oil counted). Smarty shows a warning on those foods instead of hiding the problem.
 
@@ -172,6 +175,28 @@ CRPS below both baselines with the CI below zero) was met.
 
 Full report: [backend/eval/results/forecast_eval.md](backend/eval/results/forecast_eval.md).
 
+### Sakhi food suggestions: exact optimiser vs greedy (simulation, 600 fresh people)
+
+Choosing whole portions of a few foods to close three nutrient gaps within a calorie budget is a small integer
+covering problem. Two solvers optimise the same objective (close the gap first, then add the fewest calories,
+then prefer familiar foods and fewer foods): an **integer program** solved exactly by HiGHS, and a **greedy**
+search that adds the portion closing the most gap per calorie. Candidates are 32 hand-picked everyday foods
+with household portions. Simulated people eat a week of common Indian meals; there is no public set of real
+Indian women's food logs at dish level.
+
+| 475 people with a gap | Every gap closed | Mean foods suggested | Solve time p95 |
+|---|---|---|---|
+| Integer program | 97.1% | 1.21 | 25.0 ms |
+| **Greedy (ships)** | **96.4%** | 1.46 | 1.6 ms |
+
+The integer program was never worse and had a lower objective for 298 of 475 people, mostly by suggesting fewer
+foods. But it closed every gap for only 0.6 points more people (McNemar p = 0.38), short of the 3-point bar in
+the ship rule written before the fresh run, so the simpler greedy search ships. The gaps in the simulated weeks
+are small (median intake: iron 16 mg against an EAR of 15, calcium 694 mg against 800), and greedy rarely gets
+trapped on easy problems.
+
+Full report: [backend/eval/results/suggestion_eval.md](backend/eval/results/suggestion_eval.md).
+
 ## Food data
 
 | Source | What | Licence | In this repo |
@@ -289,6 +314,7 @@ python -m eval.run_parser_eval --data eval/data/collected.jsonl
 python -m eval.export_feedback           # analysis of corrections made while logging
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
 python -m eval.run_forecast_eval --set fresh   # weight forecast (--set dev for tuning)
+python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer program vs greedy (needs scipy)
 
 cd ../frontend
 npm test                                 # vitest
@@ -306,6 +332,7 @@ backend/
     coach/          profile formula, weight trend, expenditure (regression), targets, weight forecast,
                     simulator, baselines
     services/       weekly target storage, demo accounts
+    her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers)
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
@@ -315,6 +342,7 @@ backend/
 frontend/
   public/           service worker, web app manifest, icon
   src/
+    her/            Sakhi: its own theme, Chandni the mascot, Nourish and suggestions
     pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Coach (incl. progress), Me
     components/     UI kit, Dabbu the mascot, motion helpers, meal review rows, food search
     lib/            API client + read cache, auth, outbox (offline queue), recents, meal-draft logic, claims
@@ -334,6 +362,9 @@ frontend/
   correct.
 - The parser test set is small (80 meals) and was written by the developer, so it reflects one person's way of
   describing meals.
+- **Sakhi's suggestions have only been tested in simulation**, and on algorithm quality alone: nothing shows that
+  people will eat them or that their iron status will change. The targets are for adult women who are not
+  pregnant or breastfeeding.
 - The calorie floor binds for about half of the simulated users, mostly those asking for fast loss. For them
   progress is slower than requested, by design.
 

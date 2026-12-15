@@ -7,6 +7,7 @@ import type { HerDay, HerNutrient, HerNutrients } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 import { Chandni } from './Chandni';
 import { pillClass, SakhiError, SakhiLoading, SakhiTitle, SoftCard } from './parts';
+import { SuggestionsCard } from './Suggestions';
 
 const RANGES = [7, 30] as const;
 
@@ -73,6 +74,7 @@ function Summary({ data }: { data: HerNutrients }) {
           <NutrientCard key={n.key} nutrient={n} daily={data.daily} loggedDays={data.logged_days} />
         ))}
       </div>
+      <SuggestionsCard days={data.days} />
       <HowToRead source={data.source} />
     </div>
   );

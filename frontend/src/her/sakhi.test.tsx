@@ -1,13 +1,21 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { HerNutrients, User } from '@/lib/types';
+import type { HerNutrients, HerSuggestions, User } from '@/lib/types';
 
-const mocks = vi.hoisted(() => ({ herStatus: vi.fn(), herNutrients: vi.fn() }));
+const mocks = vi.hoisted(() => ({ herStatus: vi.fn(), herNutrients: vi.fn(), herSuggestions: vi.fn() }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
-  return { ...real, api: { ...real.api, herStatus: mocks.herStatus, herNutrients: mocks.herNutrients } };
+  return {
+    ...real,
+    api: {
+      ...real.api,
+      herStatus: mocks.herStatus,
+      herNutrients: mocks.herNutrients,
+      herSuggestions: mocks.herSuggestions,
+    },
+  };
 });
 
 const { canOpenSakhi } = await import('./eligibility');
@@ -46,6 +54,34 @@ const SUMMARY: HerNutrients = {
   ],
 };
 
+const SUGGESTIONS: HerSuggestions = {
+  status: 'partial',
+  days: 7,
+  logged_days: 2,
+  budget_kcal: 250,
+  method: 'greedy',
+  added_kcal: 172,
+  gaps: [
+    { key: 'iron_mg', label: 'Iron', unit: 'mg', average: 9.5, ear: 15, gap: 5.5, added: 4.1, closed: false },
+    { key: 'calcium_mg', label: 'Calcium', unit: 'mg', average: 850, ear: 800, gap: 0, added: 408, closed: true },
+    { key: 'folate_ug', label: 'Folate', unit: 'µg', average: 200, ear: 180, gap: 0, added: 183, closed: true },
+  ],
+  items: [
+    {
+      code: 'ASC174',
+      name: 'Gajar methi',
+      portion: '1 katori',
+      portions: 1,
+      grams: 150,
+      kcal: 93,
+      familiar: true,
+      iron_mg: 4.1,
+      calcium_mg: 193,
+      folate_ug: 64,
+    },
+  ],
+};
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -62,6 +98,9 @@ describe('Sakhi', () => {
   beforeEach(() => {
     mocks.herStatus.mockReset();
     mocks.herNutrients.mockReset();
+    mocks.herSuggestions.mockReset();
+    mocks.herSuggestions.mockResolvedValue(SUGGESTIONS);
+    localStorage.clear();
   });
 
   it("shows the server's reason and nothing else when someone isn't eligible", async () => {
@@ -81,5 +120,21 @@ describe('Sakhi', () => {
     expect(screen.getByText(/Only 60% of the calories/)).toBeInTheDocument();
     expect(screen.getByText('1 of 2 logged days reached the EAR.')).toBeInTheDocument();
     expect(mocks.herNutrients).toHaveBeenCalledWith(7);
+  });
+
+  it('suggests foods within the chosen budget and can include eggs and fish', async () => {
+    mocks.herStatus.mockResolvedValue({ eligible: true, reason: null });
+    mocks.herNutrients.mockResolvedValue(SUMMARY);
+    renderAt('/her/nourish');
+    expect(await screen.findByText('Gajar methi')).toBeInTheDocument();
+    expect(screen.getByText('you eat this')).toBeInTheDocument();
+    expect(screen.getByText(/Closes 0 of 1 gaps/)).toBeInTheDocument();
+    expect(mocks.herSuggestions).toHaveBeenLastCalledWith(7, 250, true);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Up to 400 kcal' }));
+    await waitFor(() => expect(mocks.herSuggestions).toHaveBeenLastCalledWith(7, 400, true));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Include eggs and fish' }));
+    await waitFor(() => expect(mocks.herSuggestions).toHaveBeenLastCalledWith(7, 400, false));
+    expect(localStorage.getItem('sakhi.nonveg')).toBe('1');
   });
 });

@@ -6,6 +6,7 @@ import type {
   Food,
   HerNutrients,
   HerStatus,
+  HerSuggestions,
   LabelItem,
   LabelledMeal,
   LogEntry,
@@ -210,6 +211,11 @@ export const api = {
   herStatus: () => request<HerStatus>('GET', `/api/her/status?today=${localToday()}`),
   herNutrients: (days: number) =>
     request<HerNutrients>('GET', `/api/her/nutrients?days=${days}&today=${localToday()}`),
+  herSuggestions: (days: number, budget: number, veg: boolean) =>
+    request<HerSuggestions>(
+      'GET',
+      `/api/her/suggestions?days=${days}&budget=${budget}&veg=${veg}&today=${localToday()}`,
+    ),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

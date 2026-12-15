@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -118,3 +118,42 @@ def test_nutrient_summary_is_empty_without_logs(client, onboarded):
     out = client.get("/api/her/nutrients", headers=onboarded).json()
     assert out["logged_days"] == 0 and out["coverage"] is None and out["daily"] == []
     assert all(n["average"] is None and n["days_at_ear"] == 0 for n in out["nutrients"])
+
+
+ALMONDS, BANANA, EGG = "USDA170567", "USDA173944", "USDA173424"
+
+
+def _log_days(client, headers, items, days):
+    today = date.today()
+    for d in range(days):
+        day = (today - timedelta(days=d)).isoformat()
+        r = client.post("/api/log", headers=headers, json={"eaten_on": day, "meal": "lunch", "items": items})
+        assert r.status_code == 201, r.text
+
+
+def test_suggestions_need_a_few_logged_days(client, onboarded):
+    _log_days(client, onboarded, [{"food_code": BANANA, "grams": 120}], 2)
+    out = client.get("/api/her/suggestions", headers=onboarded).json()
+    assert out["status"] == "not_enough_logs" and out["items"] == []
+
+
+def test_suggestions_stay_in_budget_and_respect_vegetarian(client, onboarded):
+    # Only bananas: every gap is open. The test catalog has USDA staples only, so dairy, nuts and fruit compete.
+    _log_days(client, onboarded, [{"food_code": BANANA, "grams": 120}], 3)
+    out = client.get("/api/her/suggestions?budget=250", headers=onboarded).json()
+    assert out["method"] == "greedy" and out["logged_days"] == 3
+    assert out["status"] in {"closed", "partial"} and 1 <= len(out["items"]) <= 3
+    assert out["added_kcal"] <= 250 and sum(i["kcal"] for i in out["items"]) == pytest.approx(out["added_kcal"], abs=2)
+    assert EGG not in {i["code"] for i in out["items"]}
+    calcium = next(g for g in out["gaps"] if g["key"] == "calcium_mg")
+    assert calcium["added"] == pytest.approx(sum(i["calcium_mg"] for i in out["items"]), abs=0.5)
+    assert all(not i["familiar"] for i in out["items"])  # bananas aren't on the suggestable list
+
+    wide = client.get("/api/her/suggestions?budget=500&veg=false", headers=onboarded).json()
+    assert wide["added_kcal"] <= 500
+
+
+def test_no_suggestions_when_every_ear_is_met(client, onboarded):
+    _log_days(client, onboarded, [{"food_code": ALMONDS, "grams": 500}], 3)  # 18.6 mg iron, 1,345 mg calcium
+    out = client.get("/api/her/suggestions", headers=onboarded).json()
+    assert out["status"] == "no_gap" and out["items"] == []

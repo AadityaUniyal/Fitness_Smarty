@@ -272,6 +272,41 @@ class HerNutrientsOut(BaseModel):
     daily: list[HerDayOut]
 
 
+class HerGapOut(BaseModel):
+    key: str
+    label: str
+    unit: str
+    average: float
+    ear: float
+    gap: float
+    added: float | None = None
+    closed: bool | None = None
+
+
+class HerSuggestionItemOut(BaseModel):
+    code: str
+    name: str
+    portion: str
+    portions: int
+    grams: float
+    kcal: float
+    familiar: bool
+    iron_mg: float
+    calcium_mg: float
+    folate_ug: float
+
+
+class HerSuggestionsOut(BaseModel):
+    status: Literal["not_enough_logs", "no_gap", "closed", "partial", "none_fit"]
+    days: int
+    logged_days: int
+    budget_kcal: float
+    method: str
+    gaps: list[HerGapOut]
+    items: list[HerSuggestionItemOut]
+    added_kcal: float
+
+
 class TodayOut(BaseModel):
     date: date
     target: TargetOut

@@ -241,3 +241,36 @@ export interface HerNutrients {
   nutrients: HerNutrient[];
   daily: HerDay[];
 }
+
+export interface HerGap {
+  key: HerNutrientKey;
+  label: string;
+  unit: string;
+  average: number;
+  ear: number;
+  gap: number;
+  added: number | null;
+  closed: boolean | null;
+}
+
+export type HerSuggestionItem = {
+  code: string;
+  name: string;
+  portion: string;
+  portions: number;
+  grams: number;
+  kcal: number;
+  /** Logged in the last 30 days. */
+  familiar: boolean;
+} & Record<HerNutrientKey, number>;
+
+export interface HerSuggestions {
+  status: 'not_enough_logs' | 'no_gap' | 'closed' | 'partial' | 'none_fit';
+  days: number;
+  logged_days: number;
+  budget_kcal: number;
+  method: string;
+  gaps: HerGap[];
+  items: HerSuggestionItem[];
+  added_kcal: number;
+}
