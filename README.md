@@ -3,7 +3,7 @@
 Smarty lets you log Indian meals the way you would say them, and sets your calorie target from what your
 own weigh-ins show you burn.
 
-**Live:** [smarty-fawn-ten.vercel.app](https://smarty-fawn-ten.vercel.app). Click **Try the demo** for an
+**Live:** [smartyfit.vercel.app](https://smartyfit.vercel.app). Click **Try the demo** for an
 account with 8 weeks of simulated history (no sign-up). The API runs on a free Render instance that sleeps
 when idle, so the first request after a quiet spell can take up to a minute.
 Frontend on Vercel, FastAPI on Render, Postgres on Neon.
