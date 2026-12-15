@@ -130,6 +130,9 @@ export const connection = {
   markOnline: () => setReachable(true),
 };
 
+/** Longest wait for a response before giving up (the outbox retries saves later). */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = tokenStore.get();
   const headers: Record<string, string> = {};
@@ -137,17 +140,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   let res: Response;
+  // Without a deadline a stalled connection keeps "Saving..." spinning forever and Retry can never start.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
     });
   } catch {
-    setReachable(false);
+    const timedOut = controller.signal.aborted;
+    if (!timedOut) setReachable(false);
     const cached = method === 'GET' && token ? cacheRead<T>(path) : undefined;
     if (cached !== undefined) return cached;
+    // 408 counts as retryable for the outbox; a meal's client_id makes a repeat of a slow save harmless.
+    if (timedOut) throw new ApiError(408, 'The server took too long to answer. Try again in a moment.');
     throw new ApiError(0, "Can't reach the server. Check your connection, or that the backend is running.");
+  } finally {
+    clearTimeout(timer);
   }
   setReachable(true);
   if (res.status === 401 && token) onUnauthorized?.();

@@ -6,6 +6,7 @@ import { api, messageOf } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
 import { kg } from '@/lib/format';
+import { outbox } from '@/lib/outbox';
 import { usePendingMeals } from '@/lib/sync';
 import { useAsync } from '@/lib/useAsync';
 
@@ -127,6 +128,7 @@ function DataCard() {
     setError(null);
     try {
       await api.deleteAccount();
+      await outbox.discardAll();
       signOut();
       navigate('/');
     } catch (err) {

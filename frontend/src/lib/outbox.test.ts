@@ -36,6 +36,18 @@ describe('outbox', () => {
     expect(send.mock.calls[1][0].client_id).toBe(send.mock.calls[0][0].client_id);
   });
 
+  it('discards only the current user\'s queued meals when their account is deleted', async () => {
+    const store = memoryStore();
+    const { box } = setup(offline, store);
+    await box.submit(meal, 'Lunch');
+    box.setUser(2);
+    await box.submit(meal, 'Dinner');
+    box.setUser(1);
+    await box.discardAll();
+    expect(await box.pending()).toEqual([]);
+    expect((await store.all()).map((m) => m.user_id)).toEqual([2]);
+  });
+
   it('rejects input the server refuses instead of retrying it forever', async () => {
     const send = vi.fn().mockRejectedValue(new ApiError(422, 'Grams: must be positive'));
     const { box } = setup(send);

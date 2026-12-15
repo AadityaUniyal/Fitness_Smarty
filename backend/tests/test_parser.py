@@ -64,12 +64,21 @@ def test_split_on_hinglish_conjunctions():
         ("roti x3", 3, None),
         ("200g dal", 200, "g"),
         ("dal 2 bowls", 2, "bowl"),
+        (".5 katori dal", 0.5, "katori"),  # was read as 5: the leading point was stripped
+        ("2½ roti", 2.5, None),  # was 1: the ½ glued to the 2 was ignored
+        ("½ roti", 0.5, None),
+        ("2 roti.", 2, None),
     ],
 )
 def test_quantities_and_units(catalog, text, qty, unit):
     [item] = parse_meal(text, catalog)
     assert item.quantity == pytest.approx(qty)
     assert item.unit == unit
+
+
+@pytest.mark.parametrize("text", ["1/0 roti", "1" + "0" * 400 + " roti"])
+def test_impossible_numbers_do_not_crash(catalog, text):
+    parse_meal(text, catalog)  # raised ZeroDivisionError / OverflowError before
 
 
 def test_count_uses_standard_serving(catalog):

@@ -36,7 +36,7 @@ app = FastAPI(
     title="Smarty API",
     version="2.0.0",
     lifespan=lifespan,
-    docs_url=None if settings.is_production else "/docs",
+    docs_url=None if settings.is_deployed else "/docs",
     redoc_url=None,
 )
 app.add_middleware(

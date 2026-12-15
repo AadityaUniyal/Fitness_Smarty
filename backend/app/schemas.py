@@ -3,12 +3,13 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
 
 Sex = Literal["male", "female"]
 Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
 GoalKind = Literal["lose", "maintain", "gain"]
 Meal = Literal["breakfast", "lunch", "dinner", "snack"]
+PASSWORD_MAX_BYTES = 72
 
 
 # ── Auth ───────────────────────────────────────────────────────────────────
@@ -16,6 +17,14 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("password")
+    @classmethod
+    def _fits_bcrypt(cls, password: str) -> str:
+        # bcrypt only reads 72 bytes (and the installed version raises on more); emoji are 4 bytes each.
+        if len(password.encode()) > PASSWORD_MAX_BYTES:
+            raise ValueError(f"Password is too long (at most {PASSWORD_MAX_BYTES} bytes)")
+        return password
 
 
 class LoginIn(BaseModel):
@@ -145,6 +154,10 @@ class LogEntryOut(BaseModel):
     protein_g: float
     carbs_g: float
     fat_g: float
+
+    @field_serializer("kcal", "protein_g", "carbs_g", "fat_g")
+    def _one_decimal(self, value: float) -> float:
+        return round(value, 1)
 
 
 class LogUpdateIn(BaseModel):

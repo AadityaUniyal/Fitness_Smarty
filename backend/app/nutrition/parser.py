@@ -10,6 +10,7 @@ and lowers `confidence`, so the UI can ask the user to check instead of silently
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -145,7 +146,7 @@ UNIT_WORDS = {
     "portion": "serving",
 }
 FILLER_WORDS = {"of", "ka", "ki", "ke", "wala", "wali", "some", "with", "x"}
-NUM_RE = re.compile(r"^(\d+(?:\.\d+)?|\d+/\d+|[½¼¾])$")
+NUM_RE = re.compile(r"^(\d*\.\d+|\d+(?:\.\d+)?|\d+/\d+|\d*[½¼¾])$")  # ".5", "1.5", "1/2", "2½"
 GLUED_RE = re.compile(r"^(\d+(?:\.\d+)?)([a-z]+)$")  # "200g", "2pc", "2x"
 TIMES_RE = re.compile(r"^x(\d+(?:\.\d+)?)$")  # "x2"
 UNICODE_FRACTIONS = {"½": 0.5, "¼": 0.25, "¾": 0.75}
@@ -199,11 +200,15 @@ def split_items(text: str) -> list[str]:
 
 
 def _to_number(token: str) -> float | None:
-    if token in UNICODE_FRACTIONS:
-        return UNICODE_FRACTIONS[token]
-    if NUM_RE.match(token):
-        return float(Fraction(token))
-    return None
+    if not NUM_RE.match(token):
+        return None
+    try:
+        if token[-1] in UNICODE_FRACTIONS:
+            return float(token[:-1] or 0) + UNICODE_FRACTIONS[token[-1]]
+        value = float(Fraction(token))
+    except (ZeroDivisionError, OverflowError):  # "1/0", or hundreds of digits
+        return None
+    return value if math.isfinite(value) else None
 
 
 def _tokenize(text: str) -> list[str]:
@@ -218,7 +223,9 @@ def _tokenize(text: str) -> list[str]:
         elif glued and glued.group(2) == "x":
             tokens += [glued.group(1), "x"]
         else:
-            tokens.append(raw.strip("."))
+            # Drop sentence dots ("roti."), but keep the point of a leading decimal (".5" is half, not 5).
+            token = raw.rstrip(".")
+            tokens.append(token if NUM_RE.match(token) else token.lstrip("."))
     return [t for t in tokens if t]
 
 

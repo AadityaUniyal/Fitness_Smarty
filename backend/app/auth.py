@@ -46,11 +46,23 @@ def get_current_user(
     if creds is None:
         raise _unauthorized()
     try:
-        payload = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=[ALGORITHM])
-        user_id = int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        payload = jwt.decode(
+            creds.credentials,
+            get_settings().jwt_secret,
+            algorithms=[ALGORITHM],
+            options={"require": ["sub", "iat", "exp"]},
+        )
+        user_id, issued_at = int(payload["sub"]), int(payload["iat"])
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise _unauthorized("Session expired, please sign in again") from None
     user = db.get(User, user_id)
-    if user is None:
+    # A token issued before this account existed belongs to an earlier, deleted account that had the same id
+    # (SQLite reuses the highest id after a delete), so it must not open this one.
+    if user is None or issued_at < int(_as_utc(user.created_at).timestamp()):
         raise _unauthorized()
     return user
+
+
+def _as_utc(moment: datetime) -> datetime:
+    """SQLite drops the timezone on read; every stored time is UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)

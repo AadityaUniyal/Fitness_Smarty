@@ -157,6 +157,15 @@ export class Outbox {
     }
   }
 
+  /**
+   * Throw away everything queued for the current user: their account is gone. Server ids can be reused, so a meal
+   * left behind could otherwise be sent into the next account that gets the same id on this device.
+   */
+  async discardAll(): Promise<void> {
+    for (const m of await this.pending()) await this.store.remove(m.client_id);
+    await this.emitChange();
+  }
+
   /** "Retry now" from the sync banner: skip the backoff wait. */
   retryNow(): Promise<void> {
     if (this.retryTimer) clearTimeout(this.retryTimer);

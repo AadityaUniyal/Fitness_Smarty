@@ -40,9 +40,14 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
+    @property
+    def is_deployed(self) -> bool:
+        """Production, or anything not on a local SQLite file (a forgotten ENVIRONMENT must not mean "dev")."""
+        return self.is_production or not self.database_url.startswith("sqlite")
+
     def check_production_safety(self) -> None:
-        """Refuse to start in production with development defaults."""
-        if not self.is_production:
+        """Refuse to start a deployed app with development defaults."""
+        if not self.is_deployed:
             return
         if self.jwt_secret == DEV_SECRET or len(self.jwt_secret) < 32:
             raise RuntimeError("Set JWT_SECRET to a random string of at least 32 characters.")

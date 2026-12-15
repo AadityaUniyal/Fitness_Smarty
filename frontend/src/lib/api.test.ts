@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, errorMessage, setUnauthorizedHandler, tokenStore } from './api';
+import { api, ApiError, errorMessage, REQUEST_TIMEOUT_MS, setUnauthorizedHandler, tokenStore } from './api';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -42,6 +42,26 @@ describe('api client', () => {
   it('explains when the server cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(api.me()).rejects.toMatchObject({ status: 0, message: expect.stringMatching(/Can't reach/) });
+  });
+
+  it('gives up on a request that never answers, with a retryable error', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) =>
+              init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))),
+            ),
+        ),
+      );
+      const pending = expect(api.parseMeal('2 roti')).rejects.toMatchObject({ status: 408 });
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      await pending;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('returns nothing for 204 responses', async () => {

@@ -155,9 +155,16 @@ def update_entry(
     entry_id: int, body: LogUpdateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     entry = _own_entry(db, user, entry_id)
-    scale = body.grams / entry.grams
-    entry.kcal, entry.protein_g = round(entry.kcal * scale, 1), round(entry.protein_g * scale, 1)
-    entry.carbs_g, entry.fat_g = round(entry.carbs_g * scale, 1), round(entry.fat_g * scale, 1)
+    food = get_catalog().get(entry.food_code) if entry.food_code else None
+    if food is not None:
+        # Recompute from the catalog: rescaling rounded values drifts, and shrinking to ~0 g lost them for good.
+        n = food.nutrients_for(body.grams)
+        entry.kcal, entry.protein_g, entry.carbs_g, entry.fat_g = n["kcal"], n["protein_g"], n["carbs_g"], n["fat_g"]
+    else:
+        # Custom foods have no catalog row; scale without rounding (responses round) so a round trip is lossless.
+        scale = body.grams / entry.grams
+        entry.kcal, entry.protein_g = entry.kcal * scale, entry.protein_g * scale
+        entry.carbs_g, entry.fat_g = entry.carbs_g * scale, entry.fat_g * scale
     entry.grams = body.grams
     entry.portion_text = body.portion_text or f"{body.grams:g} g"
     db.commit()

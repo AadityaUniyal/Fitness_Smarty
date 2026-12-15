@@ -367,7 +367,9 @@ def get_catalog() -> Catalog:
     return Catalog(_load_foods(get_settings().foods_path), _load_aliases())
 
 
+@lru_cache
 def flag_descriptions() -> dict[str, str]:
+    """Read once: it is called for every food in every response."""
     path = get_settings().foods_path
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8")).get("flag_text", {})
