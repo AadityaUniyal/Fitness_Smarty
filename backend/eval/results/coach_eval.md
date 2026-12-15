@@ -48,12 +48,16 @@ How the rule is applied (fixed before the fresh run): (1) uses the per-user diff
 | Adaptive, regression estimator (28-day window, current default) | 0.205 | 0.170 | 29.6% | +0.187 | 50.6% |
 | Adaptive, Kalman estimator (28-day window, candidate) | 0.199 | 0.162 | 31.8% | +0.181 | 49.0% |
 | Adaptive, regression estimator (42-day window) | 0.173 | 0.136 | 40.6% | +0.150 | 50.2% |
+| C: weight-only controller (sex-based floor only) | 0.157 | 0.112 | 45.6% | +0.129 | 43.4% |
+| C: weight-only controller (coach's 25%-deficit floor) | 0.262 | 0.203 | 30.0% | +0.241 | 73.8% |
 
 Paired difference in absolute error, current default (regression) minus each other policy (negative = current default better). The Kalman comparison is in the ship-rule table above.
 
 - vs A: static formula: -0.238 kg/wk (95% CI -0.259 to -0.218); current default closer to goal for 86.6% of users.
 - vs B: weekly formula: -0.267 kg/wk (95% CI -0.291 to -0.243); current default closer to goal for 84.4% of users.
 - vs Adaptive, regression estimator (42-day window): +0.033 kg/wk (95% CI +0.028 to +0.037); current default closer to goal for 21.2% of users.
+- vs C: weight-only controller (sex-based floor only): +0.048 kg/wk (95% CI +0.040 to +0.056); current default closer to goal for 30.2% of users.
+- vs C: weight-only controller (coach's 25%-deficit floor): -0.057 kg/wk (95% CI -0.070 to -0.043); current default closer to goal for 65.4% of users.
 
 ## By goal type (MAE kg/wk, within ±0.1)
 
@@ -64,16 +68,20 @@ Paired difference in absolute error, current default (regression) minus each oth
 | Adaptive, regression estimator (28-day window, current default) | 0.233 (24%) | 0.179 (30%) | 0.156 (44%) |
 | Adaptive, Kalman estimator (28-day window, candidate) | 0.232 (24%) | 0.165 (40%) | 0.145 (46%) |
 | Adaptive, regression estimator (42-day window) | 0.209 (31%) | 0.139 (50%) | 0.110 (58%) |
+| C: weight-only controller (sex-based floor only) | 0.201 (33%) | 0.117 (57%) | 0.082 (68%) |
+| C: weight-only controller (coach's 25%-deficit floor) | 0.357 (13%) | 0.172 (42%) | 0.096 (62%) |
 
-## Users for whom no policy hit the calorie floor (n=229)
+## Users for whom no policy hit the calorie floor (n=119)
 
 | Policy | MAE vs goal (kg/wk) | Within ±0.1 kg/wk | Mean signed error |
 |---|---|---|---|
-| A: static formula | 0.444 | 10.5% | +0.408 |
-| B: weekly formula | 0.500 | 9.6% | +0.461 |
-| Adaptive, regression estimator (28-day window, current default) | 0.148 | 44.5% | +0.118 |
-| Adaptive, Kalman estimator (28-day window, candidate) | 0.139 | 47.6% | +0.107 |
-| Adaptive, regression estimator (42-day window) | 0.111 | 59.0% | +0.070 |
+| A: static formula | 0.290 | 19.3% | +0.222 |
+| B: weekly formula | 0.339 | 16.0% | +0.263 |
+| Adaptive, regression estimator (28-day window, current default) | 0.108 | 56.3% | +0.054 |
+| Adaptive, Kalman estimator (28-day window, candidate) | 0.107 | 60.5% | +0.049 |
+| Adaptive, regression estimator (42-day window) | 0.087 | 68.9% | +0.020 |
+| C: weight-only controller (sex-based floor only) | 0.081 | 68.1% | +0.010 |
+| C: weight-only controller (coach's 25%-deficit floor) | 0.081 | 68.1% | +0.010 |
 
 ## Expenditure estimate vs truth (28-day window, both estimators on the same logged histories)
 

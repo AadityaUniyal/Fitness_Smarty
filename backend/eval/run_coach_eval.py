@@ -34,6 +34,7 @@ from app.coach.policies import (
     Estimator,
     Policy,
     make_adaptive_policy,
+    make_weight_feedback_policy,
     profile_with_current_weight,
     static_formula_policy,
     weekly_formula_policy,
@@ -101,6 +102,9 @@ POLICIES: dict[str, Policy] = {
     DEFAULT_POLICY: make_adaptive_policy(estimator=estimate_expenditure),
     CANDIDATE_POLICY: make_adaptive_policy(estimator=estimate_expenditure_kalman),
     "adaptive_ols_42d": make_adaptive_policy(window_days=42, estimator=estimate_expenditure),
+    # Added after the audit of 2026-12-15, once every coach choice was frozen; not used for any ship decision.
+    "C_weight_feedback": make_weight_feedback_policy(),
+    "C_weight_feedback_floor25": make_weight_feedback_policy(deficit_floor=True),
 }
 POLICY_LABELS = {
     "A_static_formula": "A: static formula",
@@ -108,6 +112,8 @@ POLICY_LABELS = {
     DEFAULT_POLICY: "Adaptive, regression estimator (28-day window, current default)",
     CANDIDATE_POLICY: "Adaptive, Kalman estimator (28-day window, candidate)",
     "adaptive_ols_42d": "Adaptive, regression estimator (42-day window)",
+    "C_weight_feedback": "C: weight-only controller (sex-based floor only)",
+    "C_weight_feedback_floor25": "C: weight-only controller (coach's 25%-deficit floor)",
 }
 
 SHIP_RULE = (

@@ -296,43 +296,161 @@
               "mean_signed_error_kg_per_week": 0.059
             }
           }
+        },
+        "C_weight_feedback": {
+          "n": 500,
+          "mae_kg_per_week": 0.157,
+          "median_abs_error_kg_per_week": 0.112,
+          "within_pct": 45.6,
+          "mean_signed_error_kg_per_week": 0.129,
+          "floor_hit_pct": 43.4,
+          "floor_hit_pct_by_under_report": {
+            "0-10%": 41.9,
+            "10-20%": 36.3,
+            "20-30%": 53.2
+          },
+          "lose_mae_by_floor": {
+            "hit_floor": {
+              "n": 189,
+              "mae_kg_per_week": 0.254,
+              "median_abs_error_kg_per_week": 0.233,
+              "within_pct": 21.2,
+              "mean_signed_error_kg_per_week": 0.251
+            },
+            "never_hit_floor": {
+              "n": 102,
+              "mae_kg_per_week": 0.101,
+              "median_abs_error_kg_per_week": 0.082,
+              "within_pct": 54.9,
+              "mean_signed_error_kg_per_week": 0.084
+            }
+          },
+          "by_goal": {
+            "lose": {
+              "n": 291,
+              "mae_kg_per_week": 0.201,
+              "median_abs_error_kg_per_week": 0.157,
+              "within_pct": 33.0,
+              "mean_signed_error_kg_per_week": 0.192
+            },
+            "maintain": {
+              "n": 93,
+              "mae_kg_per_week": 0.117,
+              "median_abs_error_kg_per_week": 0.086,
+              "within_pct": 57.0,
+              "mean_signed_error_kg_per_week": 0.07
+            },
+            "gain": {
+              "n": 116,
+              "mae_kg_per_week": 0.082,
+              "median_abs_error_kg_per_week": 0.059,
+              "within_pct": 68.1,
+              "mean_signed_error_kg_per_week": 0.019
+            }
+          }
+        },
+        "C_weight_feedback_floor25": {
+          "n": 500,
+          "mae_kg_per_week": 0.262,
+          "median_abs_error_kg_per_week": 0.203,
+          "within_pct": 30.0,
+          "mean_signed_error_kg_per_week": 0.241,
+          "floor_hit_pct": 73.8,
+          "floor_hit_pct_by_under_report": {
+            "0-10%": 61.9,
+            "10-20%": 73.1,
+            "20-30%": 86.7
+          },
+          "lose_mae_by_floor": {
+            "hit_floor": {
+              "n": 271,
+              "mae_kg_per_week": 0.378,
+              "median_abs_error_kg_per_week": 0.325,
+              "within_pct": 9.6,
+              "mean_signed_error_kg_per_week": 0.377
+            },
+            "never_hit_floor": {
+              "n": 20,
+              "mae_kg_per_week": 0.077,
+              "median_abs_error_kg_per_week": 0.074,
+              "within_pct": 65.0,
+              "mean_signed_error_kg_per_week": 0.069
+            }
+          },
+          "by_goal": {
+            "lose": {
+              "n": 291,
+              "mae_kg_per_week": 0.357,
+              "median_abs_error_kg_per_week": 0.301,
+              "within_pct": 13.4,
+              "mean_signed_error_kg_per_week": 0.355
+            },
+            "maintain": {
+              "n": 93,
+              "mae_kg_per_week": 0.172,
+              "median_abs_error_kg_per_week": 0.115,
+              "within_pct": 41.9,
+              "mean_signed_error_kg_per_week": 0.135
+            },
+            "gain": {
+              "n": 116,
+              "mae_kg_per_week": 0.096,
+              "median_abs_error_kg_per_week": 0.068,
+              "within_pct": 62.1,
+              "mean_signed_error_kg_per_week": 0.038
+            }
+          }
         }
       },
       "policies_no_floor": {
         "A_static_formula": {
-          "n": 229,
-          "mae_kg_per_week": 0.444,
-          "median_abs_error_kg_per_week": 0.409,
-          "within_pct": 10.5,
-          "mean_signed_error_kg_per_week": 0.408
+          "n": 119,
+          "mae_kg_per_week": 0.29,
+          "median_abs_error_kg_per_week": 0.258,
+          "within_pct": 19.3,
+          "mean_signed_error_kg_per_week": 0.222
         },
         "B_weekly_formula": {
-          "n": 229,
-          "mae_kg_per_week": 0.5,
-          "median_abs_error_kg_per_week": 0.449,
-          "within_pct": 9.6,
-          "mean_signed_error_kg_per_week": 0.461
+          "n": 119,
+          "mae_kg_per_week": 0.339,
+          "median_abs_error_kg_per_week": 0.285,
+          "within_pct": 16.0,
+          "mean_signed_error_kg_per_week": 0.263
         },
         "adaptive_ols": {
-          "n": 229,
-          "mae_kg_per_week": 0.148,
-          "median_abs_error_kg_per_week": 0.109,
-          "within_pct": 44.5,
-          "mean_signed_error_kg_per_week": 0.118
+          "n": 119,
+          "mae_kg_per_week": 0.108,
+          "median_abs_error_kg_per_week": 0.089,
+          "within_pct": 56.3,
+          "mean_signed_error_kg_per_week": 0.054
         },
         "adaptive_kalman": {
-          "n": 229,
-          "mae_kg_per_week": 0.139,
-          "median_abs_error_kg_per_week": 0.106,
-          "within_pct": 47.6,
-          "mean_signed_error_kg_per_week": 0.107
+          "n": 119,
+          "mae_kg_per_week": 0.107,
+          "median_abs_error_kg_per_week": 0.086,
+          "within_pct": 60.5,
+          "mean_signed_error_kg_per_week": 0.049
         },
         "adaptive_ols_42d": {
-          "n": 229,
-          "mae_kg_per_week": 0.111,
-          "median_abs_error_kg_per_week": 0.085,
-          "within_pct": 59.0,
-          "mean_signed_error_kg_per_week": 0.07
+          "n": 119,
+          "mae_kg_per_week": 0.087,
+          "median_abs_error_kg_per_week": 0.068,
+          "within_pct": 68.9,
+          "mean_signed_error_kg_per_week": 0.02
+        },
+        "C_weight_feedback": {
+          "n": 119,
+          "mae_kg_per_week": 0.081,
+          "median_abs_error_kg_per_week": 0.057,
+          "within_pct": 68.1,
+          "mean_signed_error_kg_per_week": 0.01
+        },
+        "C_weight_feedback_floor25": {
+          "n": 119,
+          "mae_kg_per_week": 0.081,
+          "median_abs_error_kg_per_week": 0.057,
+          "within_pct": 68.1,
+          "mean_signed_error_kg_per_week": 0.01
         }
       },
       "paired_vs_default": {
@@ -367,6 +485,22 @@
             0.037
           ],
           "first_better_pct": 21.2
+        },
+        "C_weight_feedback": {
+          "mean_diff_kg_per_week": 0.0478,
+          "ci95": [
+            0.04,
+            0.0556
+          ],
+          "first_better_pct": 30.2
+        },
+        "C_weight_feedback_floor25": {
+          "mean_diff_kg_per_week": -0.0567,
+          "ci95": [
+            -0.0704,
+            -0.0431
+          ],
+          "first_better_pct": 65.4
         }
       },
       "kalman_minus_default": {
@@ -1777,43 +1911,161 @@
               "mean_signed_error_kg_per_week": 0.052
             }
           }
+        },
+        "C_weight_feedback": {
+          "n": 500,
+          "mae_kg_per_week": 0.175,
+          "median_abs_error_kg_per_week": 0.121,
+          "within_pct": 44.2,
+          "mean_signed_error_kg_per_week": 0.148,
+          "floor_hit_pct": 50.2,
+          "floor_hit_pct_by_under_report": {
+            "0-10%": 44.5,
+            "10-20%": 42.0,
+            "20-30%": 61.7
+          },
+          "lose_mae_by_floor": {
+            "hit_floor": {
+              "n": 219,
+              "mae_kg_per_week": 0.272,
+              "median_abs_error_kg_per_week": 0.251,
+              "within_pct": 19.2,
+              "mean_signed_error_kg_per_week": 0.269
+            },
+            "never_hit_floor": {
+              "n": 74,
+              "mae_kg_per_week": 0.105,
+              "median_abs_error_kg_per_week": 0.091,
+              "within_pct": 58.1,
+              "mean_signed_error_kg_per_week": 0.085
+            }
+          },
+          "by_goal": {
+            "lose": {
+              "n": 293,
+              "mae_kg_per_week": 0.23,
+              "median_abs_error_kg_per_week": 0.207,
+              "within_pct": 29.0,
+              "mean_signed_error_kg_per_week": 0.222
+            },
+            "maintain": {
+              "n": 101,
+              "mae_kg_per_week": 0.111,
+              "median_abs_error_kg_per_week": 0.074,
+              "within_pct": 61.4,
+              "mean_signed_error_kg_per_week": 0.071
+            },
+            "gain": {
+              "n": 106,
+              "mae_kg_per_week": 0.083,
+              "median_abs_error_kg_per_week": 0.059,
+              "within_pct": 69.8,
+              "mean_signed_error_kg_per_week": 0.014
+            }
+          }
+        },
+        "C_weight_feedback_floor25": {
+          "n": 500,
+          "mae_kg_per_week": 0.282,
+          "median_abs_error_kg_per_week": 0.221,
+          "within_pct": 31.6,
+          "mean_signed_error_kg_per_week": 0.262,
+          "floor_hit_pct": 72.0,
+          "floor_hit_pct_by_under_report": {
+            "0-10%": 58.7,
+            "10-20%": 66.2,
+            "20-30%": 87.8
+          },
+          "lose_mae_by_floor": {
+            "hit_floor": {
+              "n": 269,
+              "mae_kg_per_week": 0.428,
+              "median_abs_error_kg_per_week": 0.391,
+              "within_pct": 5.6,
+              "mean_signed_error_kg_per_week": 0.426
+            },
+            "never_hit_floor": {
+              "n": 24,
+              "mae_kg_per_week": 0.083,
+              "median_abs_error_kg_per_week": 0.063,
+              "within_pct": 66.7,
+              "mean_signed_error_kg_per_week": 0.072
+            }
+          },
+          "by_goal": {
+            "lose": {
+              "n": 293,
+              "mae_kg_per_week": 0.4,
+              "median_abs_error_kg_per_week": 0.364,
+              "within_pct": 10.6,
+              "mean_signed_error_kg_per_week": 0.397
+            },
+            "maintain": {
+              "n": 101,
+              "mae_kg_per_week": 0.137,
+              "median_abs_error_kg_per_week": 0.089,
+              "within_pct": 55.4,
+              "mean_signed_error_kg_per_week": 0.114
+            },
+            "gain": {
+              "n": 106,
+              "mae_kg_per_week": 0.092,
+              "median_abs_error_kg_per_week": 0.07,
+              "within_pct": 67.0,
+              "mean_signed_error_kg_per_week": 0.031
+            }
+          }
         }
       },
       "policies_no_floor": {
         "A_static_formula": {
-          "n": 222,
-          "mae_kg_per_week": 0.432,
-          "median_abs_error_kg_per_week": 0.356,
-          "within_pct": 12.6,
-          "mean_signed_error_kg_per_week": 0.4
+          "n": 130,
+          "mae_kg_per_week": 0.293,
+          "median_abs_error_kg_per_week": 0.269,
+          "within_pct": 20.8,
+          "mean_signed_error_kg_per_week": 0.238
         },
         "B_weekly_formula": {
-          "n": 222,
-          "mae_kg_per_week": 0.49,
-          "median_abs_error_kg_per_week": 0.411,
-          "within_pct": 10.8,
-          "mean_signed_error_kg_per_week": 0.452
+          "n": 130,
+          "mae_kg_per_week": 0.341,
+          "median_abs_error_kg_per_week": 0.308,
+          "within_pct": 16.2,
+          "mean_signed_error_kg_per_week": 0.276
         },
         "adaptive_ols": {
-          "n": 222,
-          "mae_kg_per_week": 0.146,
-          "median_abs_error_kg_per_week": 0.108,
-          "within_pct": 47.3,
-          "mean_signed_error_kg_per_week": 0.119
+          "n": 130,
+          "mae_kg_per_week": 0.116,
+          "median_abs_error_kg_per_week": 0.086,
+          "within_pct": 56.9,
+          "mean_signed_error_kg_per_week": 0.072
         },
         "adaptive_kalman": {
-          "n": 222,
-          "mae_kg_per_week": 0.133,
-          "median_abs_error_kg_per_week": 0.103,
-          "within_pct": 49.5,
-          "mean_signed_error_kg_per_week": 0.105
+          "n": 130,
+          "mae_kg_per_week": 0.106,
+          "median_abs_error_kg_per_week": 0.083,
+          "within_pct": 58.5,
+          "mean_signed_error_kg_per_week": 0.062
         },
         "adaptive_ols_42d": {
-          "n": 222,
-          "mae_kg_per_week": 0.103,
-          "median_abs_error_kg_per_week": 0.076,
-          "within_pct": 59.0,
-          "mean_signed_error_kg_per_week": 0.062
+          "n": 130,
+          "mae_kg_per_week": 0.089,
+          "median_abs_error_kg_per_week": 0.068,
+          "within_pct": 63.8,
+          "mean_signed_error_kg_per_week": 0.027
+        },
+        "C_weight_feedback": {
+          "n": 130,
+          "mae_kg_per_week": 0.089,
+          "median_abs_error_kg_per_week": 0.07,
+          "within_pct": 67.7,
+          "mean_signed_error_kg_per_week": 0.029
+        },
+        "C_weight_feedback_floor25": {
+          "n": 130,
+          "mae_kg_per_week": 0.089,
+          "median_abs_error_kg_per_week": 0.07,
+          "within_pct": 67.7,
+          "mean_signed_error_kg_per_week": 0.029
         }
       },
       "paired_vs_default": {
@@ -1848,6 +2100,22 @@
             0.0402
           ],
           "first_better_pct": 19.6
+        },
+        "C_weight_feedback": {
+          "mean_diff_kg_per_week": 0.049,
+          "ci95": [
+            0.0413,
+            0.0568
+          ],
+          "first_better_pct": 27.4
+        },
+        "C_weight_feedback_floor25": {
+          "mean_diff_kg_per_week": -0.0578,
+          "ci95": [
+            -0.0715,
+            -0.0441
+          ],
+          "first_better_pct": 62.0
         }
       },
       "kalman_minus_default": {
@@ -3258,43 +3526,161 @@
               "mean_signed_error_kg_per_week": 0.058
             }
           }
+        },
+        "C_weight_feedback": {
+          "n": 500,
+          "mae_kg_per_week": 0.174,
+          "median_abs_error_kg_per_week": 0.118,
+          "within_pct": 43.4,
+          "mean_signed_error_kg_per_week": 0.151,
+          "floor_hit_pct": 47.0,
+          "floor_hit_pct_by_under_report": {
+            "0-10%": 38.3,
+            "10-20%": 44.4,
+            "20-30%": 57.2
+          },
+          "lose_mae_by_floor": {
+            "hit_floor": {
+              "n": 201,
+              "mae_kg_per_week": 0.282,
+              "median_abs_error_kg_per_week": 0.259,
+              "within_pct": 17.4,
+              "mean_signed_error_kg_per_week": 0.281
+            },
+            "never_hit_floor": {
+              "n": 86,
+              "mae_kg_per_week": 0.12,
+              "median_abs_error_kg_per_week": 0.105,
+              "within_pct": 47.7,
+              "mean_signed_error_kg_per_week": 0.11
+            }
+          },
+          "by_goal": {
+            "lose": {
+              "n": 287,
+              "mae_kg_per_week": 0.234,
+              "median_abs_error_kg_per_week": 0.194,
+              "within_pct": 26.5,
+              "mean_signed_error_kg_per_week": 0.23
+            },
+            "maintain": {
+              "n": 102,
+              "mae_kg_per_week": 0.096,
+              "median_abs_error_kg_per_week": 0.066,
+              "within_pct": 68.6,
+              "mean_signed_error_kg_per_week": 0.058
+            },
+            "gain": {
+              "n": 111,
+              "mae_kg_per_week": 0.092,
+              "median_abs_error_kg_per_week": 0.076,
+              "within_pct": 64.0,
+              "mean_signed_error_kg_per_week": 0.035
+            }
+          }
+        },
+        "C_weight_feedback_floor25": {
+          "n": 500,
+          "mae_kg_per_week": 0.287,
+          "median_abs_error_kg_per_week": 0.21,
+          "within_pct": 30.6,
+          "mean_signed_error_kg_per_week": 0.27,
+          "floor_hit_pct": 71.8,
+          "floor_hit_pct_by_under_report": {
+            "0-10%": 56.4,
+            "10-20%": 69.1,
+            "20-30%": 87.9
+          },
+          "lose_mae_by_floor": {
+            "hit_floor": {
+              "n": 267,
+              "mae_kg_per_week": 0.434,
+              "median_abs_error_kg_per_week": 0.371,
+              "within_pct": 6.7,
+              "mean_signed_error_kg_per_week": 0.433
+            },
+            "never_hit_floor": {
+              "n": 20,
+              "mae_kg_per_week": 0.107,
+              "median_abs_error_kg_per_week": 0.103,
+              "within_pct": 50.0,
+              "mean_signed_error_kg_per_week": 0.095
+            }
+          },
+          "by_goal": {
+            "lose": {
+              "n": 287,
+              "mae_kg_per_week": 0.411,
+              "median_abs_error_kg_per_week": 0.354,
+              "within_pct": 9.8,
+              "mean_signed_error_kg_per_week": 0.41
+            },
+            "maintain": {
+              "n": 102,
+              "mae_kg_per_week": 0.13,
+              "median_abs_error_kg_per_week": 0.074,
+              "within_pct": 60.8,
+              "mean_signed_error_kg_per_week": 0.11
+            },
+            "gain": {
+              "n": 111,
+              "mae_kg_per_week": 0.109,
+              "median_abs_error_kg_per_week": 0.085,
+              "within_pct": 56.8,
+              "mean_signed_error_kg_per_week": 0.055
+            }
+          }
         }
       },
       "policies_no_floor": {
         "A_static_formula": {
-          "n": 239,
-          "mae_kg_per_week": 0.444,
-          "median_abs_error_kg_per_week": 0.389,
-          "within_pct": 15.1,
-          "mean_signed_error_kg_per_week": 0.417
+          "n": 133,
+          "mae_kg_per_week": 0.275,
+          "median_abs_error_kg_per_week": 0.244,
+          "within_pct": 25.6,
+          "mean_signed_error_kg_per_week": 0.226
         },
         "B_weekly_formula": {
-          "n": 239,
-          "mae_kg_per_week": 0.499,
-          "median_abs_error_kg_per_week": 0.449,
-          "within_pct": 12.6,
-          "mean_signed_error_kg_per_week": 0.467
+          "n": 133,
+          "mae_kg_per_week": 0.318,
+          "median_abs_error_kg_per_week": 0.288,
+          "within_pct": 20.3,
+          "mean_signed_error_kg_per_week": 0.261
         },
         "adaptive_ols": {
-          "n": 239,
-          "mae_kg_per_week": 0.154,
-          "median_abs_error_kg_per_week": 0.129,
-          "within_pct": 41.8,
-          "mean_signed_error_kg_per_week": 0.13
+          "n": 133,
+          "mae_kg_per_week": 0.107,
+          "median_abs_error_kg_per_week": 0.092,
+          "within_pct": 54.1,
+          "mean_signed_error_kg_per_week": 0.064
         },
         "adaptive_kalman": {
-          "n": 239,
-          "mae_kg_per_week": 0.147,
-          "median_abs_error_kg_per_week": 0.122,
-          "within_pct": 41.8,
-          "mean_signed_error_kg_per_week": 0.118
+          "n": 133,
+          "mae_kg_per_week": 0.103,
+          "median_abs_error_kg_per_week": 0.089,
+          "within_pct": 55.6,
+          "mean_signed_error_kg_per_week": 0.054
         },
         "adaptive_ols_42d": {
-          "n": 239,
-          "mae_kg_per_week": 0.113,
-          "median_abs_error_kg_per_week": 0.083,
-          "within_pct": 57.7,
-          "mean_signed_error_kg_per_week": 0.075
+          "n": 133,
+          "mae_kg_per_week": 0.088,
+          "median_abs_error_kg_per_week": 0.073,
+          "within_pct": 66.2,
+          "mean_signed_error_kg_per_week": 0.029
+        },
+        "C_weight_feedback": {
+          "n": 133,
+          "mae_kg_per_week": 0.078,
+          "median_abs_error_kg_per_week": 0.062,
+          "within_pct": 69.9,
+          "mean_signed_error_kg_per_week": 0.029
+        },
+        "C_weight_feedback_floor25": {
+          "n": 133,
+          "mae_kg_per_week": 0.078,
+          "median_abs_error_kg_per_week": 0.062,
+          "within_pct": 69.9,
+          "mean_signed_error_kg_per_week": 0.029
         }
       },
       "paired_vs_default": {
@@ -3329,6 +3715,22 @@
             0.0396
           ],
           "first_better_pct": 20.2
+        },
+        "C_weight_feedback": {
+          "mean_diff_kg_per_week": 0.0496,
+          "ci95": [
+            0.042,
+            0.0572
+          ],
+          "first_better_pct": 28.6
+        },
+        "C_weight_feedback_floor25": {
+          "mean_diff_kg_per_week": -0.0628,
+          "ci95": [
+            -0.0774,
+            -0.0483
+          ],
+          "first_better_pct": 62.4
         }
       },
       "kalman_minus_default": {

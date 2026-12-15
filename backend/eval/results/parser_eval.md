@@ -22,6 +22,18 @@ so differences of a few points between scorers are within noise.
 | Missing foods reported as not found | 4/4 | 4/4 | 3/3 | 3/3 |
 | Known foods wrongly reported missing | 0 | 0 | 1 | 4 |
 
+## Baseline: the alias table alone
+
+Same splitting and quantity reading; each food is looked up in `aliases.csv` only (no fuzzy matching),
+and a miss counts as not found. The aliases, the parser and these test meals were written by one person
+and first committed together, so everything this baseline gets right is credited to hand-written
+aliases rather than to the matcher.
+
+| Split | Items | Exact alias hits | Alias-only top-1 correct |
+|---|---|---|---|
+| dev | 50 | 41 | 45/50 (90%, 95% CI 79%-96%) |
+| test | 49 | 34 | 37/49 (76%, 95% CI 62%-85%) |
+
 ## Test-set failures: handtuned
 
 - `do kele` item 0: expected ['USDA173944'] (qty 2 None), got {'code': 'ASC016', 'name': 'Banana milkshake (Kele milkshake)', 'qty': 2.0, 'unit': None, 'score': 87.5}

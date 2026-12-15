@@ -15,7 +15,8 @@ export const CLAIMS = {
     value: 94,
     suffix: '%',
     label: 'right food picked',
-    footnote: 'Top-1 food match on the items of 40 held-out test meals the parser was never tuned on.',
+    footnote:
+      'Top-1 food match on 49 items of 40 test meals written by the developer (95% CI 83–98%). A plain alias lookup gets 76% on the same items. A test set written by other people is being collected.',
   } satisfies Stat,
   coach: {
     value: 0.21,
@@ -23,7 +24,7 @@ export const CLAIMS = {
     suffix: ' kg',
     label: 'weekly miss vs goal',
     footnote:
-      'Average gap between planned and actual weekly change for 500 fresh simulated users (0.205 kg); a fixed formula missed by 0.444 kg. A simulation, not a clinical trial.',
+      'Average gap between planned and actual weekly change for 500 fresh simulated users (0.205 kg); a fixed formula missed by 0.444 kg, but a simple controller that only reads weigh-ins missed by 0.157 kg. A simulation, not a clinical trial.',
   } satisfies Stat,
   flaggedStat: {
     value: 286,
@@ -61,6 +62,6 @@ export const ENGINEERING: { title: string; body: string }[] = [
   },
   {
     title: 'Honest evaluation',
-    body: 'Held-out sets run once, paired confidence intervals, and ship rules written down before the run. A Kalman-filter coach and a learned food-match ranker were built and tested this way. Neither beat the current version on held-out data, so neither shipped, and the reports say so.',
+    body: 'Baselines next to every headline number, paired confidence intervals, and ship rules written down before the run. A Kalman-filter coach and a learned food-match ranker were built and tested this way; neither beat the current version, so neither shipped. The reports also say where the shipped version loses: to an alias lookup on part of the parser score, and to a weight-only controller in the coach simulation.',
   },
 ];

@@ -26,16 +26,20 @@ The previous version of this project (v1) is kept on the
 
 Most calorie apps either ignore Indian home food or fill it with crowd-sourced entries, and most use a
 fixed formula for the target. Smarty's two ideas are a parser built for how people in India describe meals,
-and an expenditure estimate learned from the user's own data, both evaluated on held-out sets.
+and an expenditure estimate learned from the user's own data. Both are evaluated against baselines, and the
+results below include where they fall short: much of the parser's accuracy comes from a hand-written alias
+table, and in simulation a simple weight-only controller tracks goals better than the coach.
 
 > Not medical advice. The coach has only been evaluated in simulation (see below).
 
 ## Results
 
-### Meal parser (held-out test set)
+### Meal parser (80 meals written by the developer)
 
-80 hand-written meal descriptions were split 40 dev / 40 test before tuning. The parser was tuned on the dev
-set only; the test numbers below were not tuned on.
+80 hand-written meal descriptions are split 40 dev / 40 test. Rules were developed against the dev meals, and
+the test meals are reported separately. **This is not a clean held-out result.** The test meals, the alias table
+and the parser were written by the same person and first committed together, so the history cannot show that
+the split came before the tuning. Two combo rules (`kadhi chawal`, `idli sambar`) match only test meals.
 
 | Metric | Dev (40 meals, 50 items) | Test (40 meals, 49 items) |
 |---|---|---|
@@ -43,9 +47,18 @@ set only; the test numbers below were not tuned on.
 | Right food chosen (top 1) | 100% | 94% (95% CI 83–98%) |
 | Right food in top 3 suggestions | 100% | 96% |
 | Quantity and unit read correctly | 100% | 98% |
+| *Baseline: alias table only, no fuzzy matching* | *90% (45/50)* | *76% (37/49, 95% CI 62–85%)* |
 
-On the test set, 3 of 3 foods missing from the database were reported as not found rather than guessed; one
-known food ("kadhi") was wrongly reported missing. Full report: [backend/eval/results/parser_eval.md](backend/eval/results/parser_eval.md).
+- **Most of the accuracy is the alias table.** Looking each food up in `aliases.csv` and nothing else, with the
+  same splitting and quantity reading, already gets 37 of 49 test items right; 34 of the 49 are exact alias
+  hits. The fuzzy matcher adds 9 items on top. A baseline like this belongs next to any accuracy figure.
+- **The set is easy.** 31 of the 40 test meals contain one food, and 23 of the 49 items are a single serving
+  with no unit.
+- On the test set, 3 of 3 foods missing from the database were reported as not found rather than guessed;
+  one known food ("kadhi") was wrongly reported missing.
+
+A test set written by other people is the real measure: see "Next" below. Full report:
+[backend/eval/results/parser_eval.md](backend/eval/results/parser_eval.md).
 
 ### Food search: trigram index (shipped) and a learned ranker (not shipped)
 
@@ -110,9 +123,23 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
 | **Adaptive coach, regression estimator (28-day window, shipped)** | **0.205** | **29.6%** |
 | Adaptive coach, Kalman-filter estimator (candidate, not shipped) | 0.199 | 31.8% |
 | Adaptive variant (42-day window) | 0.173 | 40.6% |
+| *Baseline C: weight-only controller, 1,200/1,500 kcal floor* | *0.157* | *45.6%* |
+| *Baseline C: weight-only controller, coach's 25%-deficit floor* | *0.262* | *30.0%* |
 
 - Shipped coach minus static formula: −0.238 kg/week (95% CI −0.259 to −0.218); the coach was closer to the goal
-  for 87% of users.
+  for 87% of users. The formulas never adjust, though, so beating them is a low bar.
+- **A simpler baseline beats the coach.** Baseline C never reads the food log. Each week it moves the target by
+  half the gap between the goal rate and the slope of the last 3 weeks of weigh-ins (gain 0.5, not tuned).
+  With only the 1,200/1,500 kcal floor it misses the goal by 0.048 kg/week less than the coach (95% CI 0.040
+  to 0.056). Among the 119 users for whom no policy hit a calorie floor, it still does better (0.081 vs 0.108).
+  With the coach's stricter 25%-deficit floor it does worse (0.262), so part of the gap is the safety floor
+  and part is the controller. In this simulation, the coach's regression adds a burn estimate it can explain to
+  the user ("you burn about 2,800 ± 180 kcal"), but it does not track goals better than weight feedback alone.
+  This baseline was added after an audit, once every coach choice was frozen, and is not used for any ship
+  decision.
+- **The simulator favours closed-loop policies by construction.** It models under-reporting as a constant
+  share of intake and missed logging days as random. These are exactly the errors that any feedback on weight
+  corrects, while the static formula is hurt by every one of them. Real users drift, travel and change habits.
 - The burn estimate's error is about 190–200 kcal/day at weeks 4–12. Its uncertainty is somewhat over-confident:
   63% of true values fall within ±1 sd (ideal 68%) and 92% within ±2 sd (ideal 95%).
 - **Negative result: the Kalman filter did not ship.** An extended Kalman filter (state: tissue weight, burn as a

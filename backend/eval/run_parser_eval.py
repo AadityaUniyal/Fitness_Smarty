@@ -6,9 +6,11 @@ Run from backend/ after building the food table:
     python -m eval.run_parser_eval --splits dev         # dev only, prints, writes nothing
 
 parser_eval.jsonl has a "dev" split (used while tuning matching rules and the ranker threshold)
-and a "test" split that was written before tuning and is reported separately, so the headline
-number is not tuned on. Labels list every food code a nutritionist would accept; an empty list
-means "this food is not in the database and the parser should say so instead of guessing".
+and a "test" split that is reported separately. Both were written by the developer, and the test meals,
+aliases and parser were first committed together, so the test split is not a clean held-out set; the
+alias-only baseline in the report shows how much of the score the hand-written aliases explain.
+Labels list every food code a nutritionist would accept; an empty list means "this food is not in the
+database and the parser should say so instead of guessing".
 
 Scorers: "handtuned" (alias -> exact name -> WRatio with penalties) and "ranker" (the learned
 logistic-regression ranker in app/nutrition/ranker.py). Both use the same trigram-index candidate
@@ -24,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.config import get_settings
-from app.nutrition.catalog import DEFAULT_SCORER, Catalog, _load_aliases, _load_foods
+from app.nutrition.catalog import DEFAULT_SCORER, Catalog, _load_aliases, _load_foods, normalize
 from app.nutrition.parser import _tokenize, parse_meal, read_quantity
 from eval.stats import cluster_bootstrap_diff, discordant, mcnemar_exact, wilson
 
@@ -120,6 +122,26 @@ def evaluate(split: str, catalog: Catalog, path: Path = CASES) -> dict:
     stats["failures"] = failures
     stats["outcomes"] = outcomes
     return stats
+
+
+def alias_baseline(split: str, catalog: Catalog, path: Path = CASES) -> dict:
+    """What the hand-written alias table alone scores, with the same meal splitting and quantity reading.
+
+    Each item's food words are looked up in aliases.csv and nothing else: no fuzzy matching, no food names.
+    A miss counts as "not found". The gap between this and the full matcher is what the matcher adds;
+    everything this baseline gets right is credited to the aliases (written by the same person as the test).
+    """
+    items = alias_ok = alias_hits = 0
+    for case in load_cases(split, path):
+        parsed = parse_meal(case["text"], catalog)
+        for i, exp in enumerate(case["items"]):
+            items += 1
+            if i >= len(parsed):
+                continue
+            code = catalog._alias_for(normalize(" ".join(read_quantity(_tokenize(parsed[i].text))[1])))
+            alias_hits += code is not None
+            alias_ok += (code in exp["codes"]) if exp["codes"] else code is None
+    return {"items": items, "alias_hits": alias_hits, "alias_only_ok": alias_ok}
 
 
 def paired(a: dict, b: dict) -> dict:
@@ -266,10 +288,33 @@ def main(argv: list[str] | None = None) -> None:
         _table(results),
         "",
     ]
+    md += _baseline_lines(make_catalog(DEFAULT_SCORER), splits)
     for scorer in scorers:
         md += [f"## Test-set failures: {scorer}", "", *_failure_lines(results[scorer]["test"]["failures"]), ""]
     md += _paired_lines(results, "test")
     (RESULTS / "parser_eval.md").write_text("\n".join(md), encoding="utf-8")
+
+
+def _baseline_lines(catalog: Catalog, splits: list[str]) -> list[str]:
+    lines = [
+        "## Baseline: the alias table alone",
+        "",
+        "Same splitting and quantity reading; each food is looked up in `aliases.csv` only (no fuzzy matching),",
+        "and a miss counts as not found. The aliases, the parser and these test meals were written by one person",
+        "and first committed together, so everything this baseline gets right is credited to hand-written",
+        "aliases rather than to the matcher.",
+        "",
+        "| Split | Items | Exact alias hits | Alias-only top-1 correct |",
+        "|---|---|---|---|",
+    ]
+    for split in splits:
+        b = alias_baseline(split, catalog)
+        lo, hi = wilson(b["alias_only_ok"], b["items"])
+        lines.append(
+            f"| {split} | {b['items']} | {b['alias_hits']} | {b['alias_only_ok']}/{b['items']} "
+            f"({b['alias_only_ok'] / b['items']:.0%}, 95% CI {lo:.0%}-{hi:.0%}) |"
+        )
+    return [*lines, ""]
 
 
 def _shown(path: Path) -> str:

@@ -3,9 +3,15 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.coach.policies import adaptive_policy, static_formula_policy, weekly_formula_policy
+from app.coach.policies import (
+    adaptive_policy,
+    make_weight_feedback_policy,
+    static_formula_policy,
+    weekly_formula_policy,
+)
 from app.coach.profile import ACTIVITY_FACTORS
 from app.coach.simulate import demo_history, sample_user, simulate_user
+from app.coach.targets import MIN_CALORIES
 
 START = date(2026, 1, 5)
 
@@ -43,6 +49,17 @@ def test_one_target_per_week_and_daily_records():
 def test_static_policy_never_changes_target():
     result = simulate_user(5, 5, static_formula_policy, start=START)
     assert len({t.calories for t in result.targets}) == 1
+
+
+def test_weight_feedback_baseline_starts_from_the_formula_and_respects_the_floor():
+    static = simulate_user(3, 6, static_formula_policy)
+    controlled = simulate_user(3, 6, make_weight_feedback_policy())
+    assert controlled.targets[0].calories == static.targets[0].calories
+    assert controlled.targets[1].calories == static.targets[1].calories  # holds until two weeks of weigh-ins
+    floor = MIN_CALORIES[controlled.user.profile.sex]
+    assert all(t.calories >= floor for t in controlled.targets)
+    steps = [abs(b.calories - a.calories) for a, b in zip(controlled.targets, controlled.targets[1:], strict=False)]
+    assert max(steps) <= 150
 
 
 def test_noise_is_paired_across_policies():
