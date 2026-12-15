@@ -10,36 +10,26 @@
  "rounds": 5,
  "match_latency": {
   "before": {
-   "p50_ms": 40.701,
-   "p95_ms": 140.97,
-   "mean_ms": 55.348
+   "p50_ms": 16.492,
+   "p95_ms": 52.449,
+   "mean_ms": 21.825
   },
   "indexed": {
-   "p50_ms": 6.404,
-   "p95_ms": 29.221,
-   "mean_ms": 9.675
-  },
-  "ranker": {
-   "p50_ms": 10.183,
-   "p95_ms": 42.664,
-   "mean_ms": 15.123
+   "p50_ms": 2.094,
+   "p95_ms": 8.727,
+   "mean_ms": 3.147
   }
  },
  "search_latency": {
   "before": {
-   "p50_ms": 18.121,
-   "p95_ms": 107.71,
-   "mean_ms": 33.456
+   "p50_ms": 9.965,
+   "p95_ms": 23.557,
+   "mean_ms": 11.411
   },
   "indexed": {
-   "p50_ms": 2.423,
-   "p95_ms": 14.472,
-   "mean_ms": 4.146
-  },
-  "ranker": {
-   "p50_ms": 2.405,
-   "p95_ms": 14.376,
-   "mean_ms": 4.354
+   "p50_ms": 1.011,
+   "p95_ms": 2.451,
+   "mean_ms": 1.183
   }
  },
  "candidate_recall": {

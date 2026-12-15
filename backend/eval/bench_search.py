@@ -5,7 +5,6 @@
 Configurations (all built from the same foods and aliases):
   * before        hand-tuned scorer, every name scored with rapidfuzz (the pre-index code path)
   * indexed       hand-tuned scorer on the trigram-index candidates (CANDIDATES_K foods)
-  * ranker        learned ranker on the same candidates (only if ranker_weights.json exists)
 
 Timing: every query is run once per configuration as a warm-up, then ROUNDS rounds in which the
 configurations are interleaved query by query, so background load on the machine hits all of them
@@ -13,7 +12,7 @@ alike. Absolute milliseconds depend heavily on the machine and its power state; 
 configurations with each other, not with other machines.
 
 Queries (fixed): the food texts the parser extracts from the 40 DEV meals, typeahead prefixes, and
-synthetic noisy queries for validation foods from eval/train_ranker.py (seeded). No test meals.
+synthetic noisy queries for validation foods from eval/synthetic_queries.py (seeded). No test meals.
 """
 
 from __future__ import annotations
@@ -23,8 +22,7 @@ import time
 from pathlib import Path
 
 from app.nutrition import catalog as catalog_mod
-from app.nutrition.ranker import WEIGHTS_PATH
-from eval import train_ranker
+from eval import synthetic_queries
 from eval.run_parser_eval import item_texts, make_catalog
 
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -57,25 +55,22 @@ def time_interleaved(fns: dict[str, callable], queries: list[str]) -> dict[str, 
 
 
 def main() -> None:
-    before = make_catalog("handtuned", use_index=False)
+    before = make_catalog(use_index=False)
     if not any(f.source != "usda_sr_legacy" for f in before.foods.values()):
         raise SystemExit("INDB foods.json not found: build it first (nutrition_data/build_food_db.py)")
-    indexed = make_catalog("handtuned")
+    indexed = make_catalog()
     configs = {"before": before, "indexed": indexed}
-    if WEIGHTS_PATH.exists():
-        configs["ranker"] = make_catalog("ranker")
 
     dev = item_texts("dev", before)
-    train_ranker.CAT = indexed
-    split_of = train_ranker.split_foods(indexed)
-    synth = train_ranker.make_queries(indexed, split_of, "val", train_ranker.SEED + 2)[:N_SYNTHETIC]
+    split_of = synthetic_queries.split_foods(indexed)
+    synth = synthetic_queries.make_queries(indexed, split_of, "val", synthetic_queries.SEED + 2)[:N_SYNTHETIC]
     match_queries = [t for t, _ in dev] + [q.text for q in synth]
     search_queries = PREFIXES + [t for t, _ in dev]
 
     match_lat = time_interleaved({n: c.match for n, c in configs.items()}, match_queries)
     search_lat = time_interleaved({n: c.search for n, c in configs.items()}, search_queries)
 
-    # Candidate recall: is an accepted food among the index candidates (what both scorers see)?
+    # Candidate recall: is an accepted food among the index candidates (all the scorer sees)?
     def cand_codes(text: str) -> set[str]:
         return {code for code, _, _ in indexed.candidates(indexed.prepare(text))}
 
@@ -167,7 +162,6 @@ def render(r: dict) -> str:
         "",
         "- `before`: hand-tuned scorer, rapidfuzz over every name (the pre-index code path).",
         "- `indexed`: hand-tuned scorer over the index's candidates only.",
-        "- `ranker`: learned ranker over the same candidates (see ranker_training.md).",
         "",
         f"## `Catalog.match` ({r['n_match_queries']} queries x {r['rounds']} rounds)",
         "",

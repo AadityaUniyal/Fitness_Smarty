@@ -425,7 +425,7 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
   );
 }
 
-// Share of later weigh-ins inside the 80% band for 500 fresh simulated users (eval/results/insights_eval.md).
+// Share of later weigh-ins inside the 80% band for 500 fresh simulated users (eval/results/forecast_eval.md).
 const FORECAST_TESTED_COVERAGE = "83%";
 
 function ForecastCard({ forecast }: { forecast: Forecast | null }) {

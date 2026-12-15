@@ -60,37 +60,27 @@ the split came before the tuning. Two combo rules (`kadhi chawal`, `idli sambar`
 A test set written by other people is the real measure: see "Next" below. Full report:
 [backend/eval/results/parser_eval.md](backend/eval/results/parser_eval.md).
 
-### Food search: trigram index (shipped) and a learned ranker (not shipped)
+### Food search: trigram index
 
 Matching used to run rapidfuzz against every one of the ~1,800 food names and aliases. A character-trigram
 inverted index now picks the 30 most similar foods first, and only those are scored.
 
 | `Catalog.match`, 250 queries × 5 rounds | p50 | p95 |
 |---|---|---|
-| Before (score every name) | 40.7 ms | 141.0 ms |
-| Trigram index + same scorer | 6.4 ms (6.4× faster) | 29.2 ms |
+| Before (score every name) | 16.5 ms | 52.4 ms |
+| Trigram index + same scorer | 2.1 ms (7.9× faster) | 8.7 ms |
 
 The target food is among the 30 candidates for 46/46 DEV items and 164/164 synthetic queries, and the
-found / not-found decision is identical on 250/250 queries. Typeahead search (`Catalog.search`) is 7.5×
+found / not-found decision is identical on 250/250 queries. Typeahead search (`Catalog.search`) is 9.9×
 faster at p50. Absolute times depend on the laptop; the configurations were interleaved, so the ratios are
 the meaningful part. Report: [backend/eval/results/search_bench.md](backend/eval/results/search_bench.md).
-
-A logistic-regression ranker over 19 similarity features was also trained, on 5,951 synthetic misspelled
-queries (transliteration swaps, dropped vowels, typos, plurals, extra words). On held-out synthetic foods
-it lifted top-1 accuracy from 83.5% to 95.4% (difference +11.8 points, 95% CI +8.9 to +14.9). On the 40
-held-out meals written by people it did **not** do better: 44/49 foods matched against 46/49 for the
-hand-tuned scorer, and 4 known foods wrongly reported missing against 1. The project's rule is that an
-upgrade ships only if it beats the current version on held-out data, so the app keeps the hand-tuned scorer.
-The likely reason is that the noise model does not look like real meal descriptions, so the ranker learned
-the generator. Report: [backend/eval/results/ranker_training.md](backend/eval/results/ranker_training.md).
 
 ### Next: a test set written by other people (in progress)
 
 The 80-meal set has two limits. It was written by the developer, so it only measures one person's style,
 and its test half is too small to compare matchers. With 49 items, McNemar's test can only confirm a gain of
 about 17 points, while the shipped matcher has 6 points of headroom left
-([power.md](backend/eval/results/power.md)). The ranker's 2-item loss there has p = 0.5: it is
-inconclusive, not proof that the ranker is worse.
+([power.md](backend/eval/results/power.md)).
 
 So the next step is real data, collected under a protocol written before any of it exists
 ([PROTOCOL.md](backend/eval/PROTOCOL.md)):
@@ -121,7 +111,6 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
 | Static formula (Mifflin-St Jeor × activity) | 0.444 | 10.4% |
 | Formula recomputed weekly | 0.473 | 10.4% |
 | **Adaptive coach, regression estimator (28-day window, shipped)** | **0.205** | **29.6%** |
-| Adaptive coach, Kalman-filter estimator (candidate, not shipped) | 0.199 | 31.8% |
 | Adaptive variant (42-day window) | 0.173 | 40.6% |
 | *Baseline C: weight-only controller, 1,200/1,500 kcal floor* | *0.157* | *45.6%* |
 | *Baseline C: weight-only controller, coach's 25%-deficit floor* | *0.262* | *30.0%* |
@@ -131,7 +120,7 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
 - **A simpler baseline beats the coach.** Baseline C never reads the food log. Each week it moves the target by
   half the gap between the goal rate and the slope of the last 3 weeks of weigh-ins (gain 0.5, not tuned).
   With only the 1,200/1,500 kcal floor it misses the goal by 0.048 kg/week less than the coach (95% CI 0.040
-  to 0.056). Among the 119 users for whom no policy hit a calorie floor, it still does better (0.081 vs 0.108).
+  to 0.056). Among the 120 users for whom no policy hit a calorie floor, it still does better (0.080 vs 0.108).
   With the coach's stricter 25%-deficit floor it does worse (0.262), so part of the gap is the safety floor
   and part is the controller. In this simulation, the coach's regression adds a burn estimate it can explain to
   the user ("you burn about 2,800 ± 180 kcal"), but it does not track goals better than weight feedback alone.
@@ -142,16 +131,6 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
   corrects, while the static formula is hurt by every one of them. Real users drift, travel and change habits.
 - The burn estimate's error is about 190–200 kcal/day at weeks 4–12. Its uncertainty is somewhat over-confident:
   63% of true values fall within ±1 sd (ideal 68%) and 92% within ±2 sd (ideal 95%).
-- **Negative result: the Kalman filter did not ship.** An extended Kalman filter (state: tissue weight, burn as a
-  random walk, persistent water, the user's error in the 7,700 kcal/kg rule, and how unlogged days differ) was built
-  to replace the least-squares estimate. A ship rule was written before the fresh run: better closed-loop accuracy
-  (paired 95% CI excluding zero), an estimate no worse at weeks 4, 8 and 12, and calibration no further from 68%.
-  It improved the closed loop by 0.006 kg/week (CI −0.0095 to −0.0025), which is detectable but practically
-  negligible, and was better at weeks 8 and 12, but worse at week 4 (207 vs 199 kcal/day), so it failed the rule.
-  On the dev set the week-4 gap disappeared when the simulator's start-of-diet glycogen shift was switched off,
-  which points to the filter weighting the first days of a diet as much as later ones. It is kept as
-  `estimate_expenditure_kalman` for comparison. Because it models water noise the same way the simulator generates
-  it, its simulated results are if anything optimistic.
 - The 42-day window did better again in this simulation. The 28-day default was kept: a shorter window reacts
   faster when someone's burn really changes (new job, new training), which the simulator does not model, and
   switching on the strength of held-out results would be tuning on the test set. Whether 42 days is better for
@@ -163,10 +142,10 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
 Full report, including results by goal type, by logging coverage and by under-reporting:
 [backend/eval/results/coach_eval.md](backend/eval/results/coach_eval.md).
 
-### Weight forecast (shipped) and plateau check (not shipped)
+### Weight forecast (simulation, 500 fresh held-out users)
 
-Both were built and judged the same way: settings chosen on 200 development users (seeds 1000–1199), ship rules
-written down, then one run on 500 fresh simulated users (seeds 80000–80499).
+Settings were chosen on 200 development users (seeds 1000–1199), a ship rule was written down, then the forecast
+was run on 500 fresh simulated users (seeds 80000–80499).
 
 **Forecast.** The Progress tab shows where your weight should be each week for 8 weeks if you keep this week's
 target, with a band that 8 in 10 weigh-ins should fall in. It is an energy balance: today's weight level from a
@@ -191,21 +170,7 @@ CRPS below both baselines with the CI below zero) was met.
   absolute error does not depend on the band.
 - The simulated users all keep their target. Real people don't, so real coverage will be lower.
 
-**Plateau check: "has my rate really changed, or is it water?"** A Bayesian comparison of one straight line
-against a line that bends once, averaged over every possible bend date. It runs in about 15 ms but did not meet
-its ship rule, so the app does not show it.
-
-| Plateau check, P(changed) ≥ 0.8 | Said "changed" |
-|---|---|
-| Rate did not change | 9% (rule: at most 10%) |
-| Burn fell 15% (≈0.3 kg/week), daily weighers | 23% (rule: at least 50%) |
-| Burn fell 15%, all schedules | 19% |
-
-Its probabilities are also too confident: of users given 0.8 or more, 68% had really changed. On the development
-users no threshold or prior setting got past about 32% detection, even when it accepted 20% false alarms, and it
-never said "no change". A 0.3 kg/week change seen for 2 to 6 weeks is close to what day-to-day water swings hide.
-The code (`app/coach/changepoint.py`) is kept for comparison. Full report:
-[backend/eval/results/insights_eval.md](backend/eval/results/insights_eval.md).
+Full report: [backend/eval/results/forecast_eval.md](backend/eval/results/forecast_eval.md).
 
 ## Food data
 
@@ -318,13 +283,12 @@ pytest                                   # API, parser, portions, coach (unit + 
 ruff check . && ruff format --check .
 python -m eval.run_parser_eval           # needs the INDB build step
 python -m eval.bench_search              # index speed and candidate recall
-python -m eval.train_ranker              # seeded; trains the ranker and writes the ship decision
 python -m eval.power                     # test-set size needed to detect a gain
 python -m eval.export_labels             # contributed meals -> eval/data/collected.jsonl (author split)
 python -m eval.run_parser_eval --data eval/data/collected.jsonl
 python -m eval.export_feedback           # analysis of corrections made while logging
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
-python -m eval.run_insights_eval --set fresh   # forecast and plateau check (--set dev for tuning)
+python -m eval.run_forecast_eval --set fresh   # weight forecast (--set dev for tuning)
 
 cd ../frontend
 npm test                                 # vitest
@@ -338,15 +302,15 @@ backend/
   app/
     routers/        auth, profile, foods (search + parse), log (idempotent writes, correction capture),
                     weights, coach, labels (blind labelling)
-    nutrition/      catalog (matching), trigram index, ranker (evaluated, not shipped), parser, portions
-    coach/          profile formula, weight trend, expenditure (regression; Kalman for comparison), targets,
-                    weight forecast, plateau check (evaluated, not shipped), simulator, baselines
+    nutrition/      catalog (matching), trigram index, parser, portions
+    coach/          profile formula, weight trend, expenditure (regression), targets, weight forecast,
+                    simulator, baselines
     services/       weekly target storage, demo accounts
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
-  eval/             parser test set, protocol, statistics, label export, search benchmark, ranker training,
-                    coach simulation, results
+  eval/             parser test set, protocol, statistics, label export, search benchmark, coach and
+                    forecast simulations, results
   tests/
 frontend/
   public/           service worker, web app manifest, icon

@@ -1,10 +1,9 @@
-"""Unit tests for the weight forecast (app.coach.forecast) and the rate-change check (app.coach.changepoint)."""
+"""Unit tests for the weight forecast (app.coach.forecast)."""
 
 import random
 from datetime import date, timedelta
 
 from app.coach import Profile, estimate_expenditure
-from app.coach.changepoint import check_rate_change
 from app.coach.forecast import fit_level, forecast_weight
 
 AS_OF = date(2026, 3, 31)
@@ -54,22 +53,3 @@ def test_forecast_follows_the_energy_gap_and_widens():
 
 def test_forecast_none_without_weigh_ins():
     assert _forecast(1800, {}) is None
-
-
-def test_check_needs_enough_data():
-    assert check_rate_change(_weights(10, lambda _: -0.5), AS_OF) is None
-
-
-def test_check_finds_a_clear_stall():
-    weights = _weights(56, lambda i: -1.0 if i < 28 else 0.0, noise=0.2)
-    check = check_rate_change(weights, AS_OF)
-    assert check is not None
-    assert check.verdict == "changed" and check.probability_changed >= 0.8
-    assert abs((check.change_on - (AS_OF - timedelta(days=28))).days) <= 7
-    assert check.rate_before < -0.6 and abs(check.rate_after) < 0.4
-
-
-def test_check_does_not_cry_wolf_on_a_steady_line():
-    weights = _weights(56, lambda _: -0.5, noise=0.2, seed=3)
-    check = check_rate_change(weights, AS_OF)
-    assert check is not None and check.verdict != "changed"

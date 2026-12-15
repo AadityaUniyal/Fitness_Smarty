@@ -32,7 +32,7 @@ coach's burn estimate is pulled towards the formula, so it is biased and somewha
 calories. The two parts of the spread are therefore scaled, ``STATIC_SD_SCALE`` for today's level and water
 noise and ``CHANGE_SD_SCALE`` for the part that grows with time, by factors chosen on development users only
 (seeds 1000-1199) to minimise CRPS, a proper scoring rule. That standard post-hoc recalibration brought the
-80% band to 78-81% at every horizon there; ``eval/run_insights_eval.py --set fresh`` tests it on new users.
+80% band to 78-81% at every horizon there; ``eval/run_forecast_eval.py --set fresh`` tests it on new users.
 """
 
 from __future__ import annotations

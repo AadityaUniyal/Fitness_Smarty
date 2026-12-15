@@ -8,12 +8,8 @@ plus hand-written colloquial aliases (aliases.csv), e.g. "chawal" -> boiled rice
 Matching is deterministic and two-stage:
   1. Candidate generation: a character-trigram inverted index (index.py) picks the CANDIDATES_K
      most similar foods (plus the alias target), instead of scoring all 1,000+ foods.
-  2. Scoring, by one of two scorers:
-     * "handtuned": exact alias -> exact name -> fuzzy (rapidfuzz WRatio) with penalties for extra
-       / missing words and for foods carrying data-quality flags. Every match can be explained.
-     * "ranker": a logistic-regression ranker over similarity features (ranker.py), trained on
-       synthetic queries. Its probability is mapped onto the same 0-100 scale.
-DEFAULT_SCORER says which one the app uses; eval/results/ranker_training.md records why.
+  2. Scoring: exact alias -> exact name -> fuzzy (rapidfuzz WRatio) with penalties for extra / missing
+     words and for foods carrying data-quality flags. Every match can be explained.
 Behaviour is pinned by eval/parser_eval.jsonl and tests/test_parser.py, tests/test_search.py.
 """
 
@@ -30,15 +26,13 @@ from pathlib import Path
 from rapidfuzz import fuzz, process
 
 from app.config import get_settings
-from app.nutrition.index import TrigramIndex, trigrams
-from app.nutrition.ranker import Ranker, add_set_features, load_ranker, pair_features
+from app.nutrition.index import TrigramIndex
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "nutrition_data"
 MATCH_THRESHOLD = 78.0
-# Which scorer get_catalog() uses ("handtuned" or "ranker"). The ranker passed its own criteria (synthetic
-# validation + DEV) but not the project's rule that an upgrade must beat the current version on held-out
-# human-written meals: on TEST it matched 44/49 foods vs 46/49. See eval/results/ranker_training.md.
-DEFAULT_SCORER = "handtuned"
+# Name of the scoring rules, stored with each match correction (MatchFeedback.scorer) so feedback can be
+# tied to the matcher version that produced it.
+SCORER = "handtuned"
 # Candidate foods taken from the trigram index before scoring (recall checked in eval/bench_search.py).
 CANDIDATES_K = 30
 # Words people add that don't change which dish it is ("aloo gobi sabzi" -> "aloo gobi").
@@ -125,8 +119,6 @@ def name_variants(name: str) -> list[str]:
 class Catalog:
     """Foods + aliases with two-stage lookup: trigram index -> candidate foods -> scorer.
 
-    scorer="handtuned": the original rules (alias -> exact name -> WRatio with penalties).
-    scorer="ranker": the learned logistic-regression ranker (app/nutrition/ranker.py).
     use_index=False scores every name (the pre-index behaviour); kept for benchmarks and checks.
     """
 
@@ -134,9 +126,7 @@ class Catalog:
         self,
         foods: list[FoodRecord],
         aliases: dict[str, str],
-        scorer: str | None = None,
         use_index: bool = True,
-        ranker: Ranker | None = None,
     ):
         self.foods = {f.code: f for f in foods}
         self.aliases = {normalize(a): code for a, code in aliases.items() if code in self.foods}
@@ -157,14 +147,8 @@ class Catalog:
         for i, code in enumerate(self.index.keys):
             self._doc_ids[code].append(i)
         self._alias_doc = {text: len(self._names) + j for j, text in enumerate(self.aliases)}
-        self._doc_words = [_content_words(t) for t in self.index.texts]
-        self._doc_wordsets = [set(w) for w in self._doc_words]
-        self._doc_tris = [set(trigrams(t)) for t in self.index.texts]
-        self.scorer = scorer or DEFAULT_SCORER
-        if self.scorer not in ("handtuned", "ranker"):
-            raise ValueError(f"unknown scorer {self.scorer!r}")
+        self.scorer = SCORER
         self.use_index = use_index
-        self.ranker = ranker or (load_ranker() if self.scorer == "ranker" else None)
 
     def get(self, code: str) -> FoodRecord | None:
         return self.foods.get(code)
@@ -182,7 +166,7 @@ class Catalog:
         return " ".join(dict.fromkeys(words))  # also drops repeated words ("egg bhurji egg")
 
     def prepare(self, query: str) -> str:
-        """The query string every scorer sees: normalised, plurals folded."""
+        """The query string the scorer sees: normalised, plurals folded."""
         return self._fold_plurals(normalize(query))
 
     def _alias_for(self, q: str) -> str | None:
@@ -207,19 +191,14 @@ class Catalog:
         return self._match(query, limit, prefix=False)
 
     def search(self, query: str, limit: int = 20) -> list[Match]:
-        """Search-as-you-type: the last word may be a prefix ("pan" -> paneer dishes).
+        """Search-as-you-type: the last word may be a prefix ("pan" -> paneer dishes)."""
+        return [m for m in self._match(query, limit, prefix=True) if m.score >= MATCH_THRESHOLD - 15]
 
-        Always uses the hand-tuned prefix scorer: the ranker was trained on (nearly) complete
-        queries, and its probabilities for 3-4 letter prefixes are low and uninformative."""
-        return [
-            m for m in self._match(query, limit, prefix=True, scorer="handtuned") if m.score >= MATCH_THRESHOLD - 15
-        ]
-
-    def _match(self, query: str, limit: int, prefix: bool, scorer: str | None = None) -> list[Match]:
+    def _match(self, query: str, limit: int, prefix: bool) -> list[Match]:
         q = self.prepare(query)
         if not q:
             return []
-        score = self._match_ranker if (scorer or self.scorer) == "ranker" else self._match_handtuned
+        score = self._score
         if not prefix:
             return score(q, limit)
         # A half-typed word can sit mid-way through a spelling fold: "pane" is the start of "paneer",
@@ -231,8 +210,7 @@ class Catalog:
                     best[m.food.code] = m
         return sorted(best.values(), key=lambda m: (-m.score, len(m.food.name), m.food.code))[:limit]
 
-    # -- hand-tuned scorer -------------------------------------------------------------------
-    def _match_handtuned(self, q: str, limit: int, prefix: bool = False) -> list[Match]:
+    def _score(self, q: str, limit: int, prefix: bool = False) -> list[Match]:
         results: dict[str, Match] = {}
         alias_code = self._alias_for(q)
         if alias_code:
@@ -265,55 +243,6 @@ class Catalog:
         ranked = sorted(results.values(), key=lambda m: (-m.score, len(m.food.name), m.food.code))
         return ranked[:limit]
 
-    # -- learned ranker ----------------------------------------------------------------------
-    def candidate_features(
-        self, q: str, prefix: bool = False, exclude: frozenset[str] = frozenset()
-    ) -> list[tuple[str, int, list[float]]]:
-        """(food code, best doc id, feature vector) for each candidate. Used by inference and training.
-
-        `exclude` drops foods from the candidate set (training simulates foods missing from the DB).
-        """
-        q_words = _content_words(q)
-        q_set = set(q_words)
-        q_tris = set(trigrams(q, prefix=prefix))
-        alias_code = self._alias_for(q)
-        cands = [c for c in self.candidates(q, prefix) if c[0] not in exclude]
-        texts = self.index.texts
-        rows: list[list[float]] = []
-        out: list[tuple[str, int, list[float]]] = []
-        # Each food is represented by its best-BM25 document (name variant or alias), so rapidfuzz
-        # runs once per candidate food rather than once per document.
-        for code, _, doc_id in cands:
-            food = self.foods[code]
-            name = texts[doc_id]
-            row = pair_features(
-                q,
-                q_words,
-                q_set,
-                q_tris,
-                name,
-                self._doc_words[doc_id],
-                self._doc_wordsets[doc_id],
-                self._doc_tris[doc_id],
-                fuzz.WRatio(q, name),
-                alias_exact=code == alias_code,
-                flagged=bool(food.quality_flags),
-                source_usda=food.source.startswith("usda"),
-            )
-            rows.append(row)
-            out.append((code, doc_id, row))
-        add_set_features(rows, [r for _, r, _ in cands])
-        return out
-
-    def _match_ranker(self, q: str, limit: int, prefix: bool = False) -> list[Match]:
-        assert self.ranker is not None
-        scored = []
-        for code, doc_id, row in self.candidate_features(q, prefix):
-            p = self.ranker.prob(row)
-            scored.append((p, self.foods[code], self.index.texts[doc_id]))
-        scored.sort(key=lambda t: (-t[0], len(t[1].name), t[1].code))
-        return [Match(food, prob_to_score(p, self.ranker.threshold), name) for p, food, name in scored[:limit]]
-
 
 def _prefix_variants(q: str) -> list[str]:
     """q plus, if its last word ends in e/o, the reading where that letter starts an ee/oo fold."""
@@ -322,18 +251,6 @@ def _prefix_variants(q: str) -> list[str]:
     if len(last) >= 3 and last[-1] in "eo" and last[-2] != last[-1]:
         out.append(f"{head} {last[:-1]}{'i' if last[-1] == 'e' else 'u'}".strip())
     return out
-
-
-def _content_words(text: str) -> list[str]:
-    return [w for w in text.split() if w not in GENERIC_WORDS]
-
-
-def prob_to_score(p: float, threshold: float) -> float:
-    """Map the ranker probability onto the 0-100 scale the parser uses, piecewise-linearly, so that
-    the DEV-chosen probability threshold lands exactly on MATCH_THRESHOLD (78)."""
-    if p < threshold:
-        return round(MATCH_THRESHOLD * p / threshold, 1)
-    return round(MATCH_THRESHOLD + (100 - MATCH_THRESHOLD) * (p - threshold) / (1 - threshold), 1)
 
 
 def _load_foods(foods_path: Path) -> list[FoodRecord]:

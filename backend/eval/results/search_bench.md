@@ -9,7 +9,6 @@ aliases), 1871 distinct trigrams. Candidates per query: top 30 foods.
 
 - `before`: hand-tuned scorer, rapidfuzz over every name (the pre-index code path).
 - `indexed`: hand-tuned scorer over the index's candidates only.
-- `ranker`: learned ranker over the same candidates (see ranker_training.md).
 
 ## `Catalog.match` (250 queries x 5 rounds)
 
@@ -17,9 +16,8 @@ Queries: food texts from the 40 DEV meals plus synthetic noisy queries for valid
 
 | Config | p50 ms | p95 ms | mean ms | p50 speed-up vs before |
 |---|---|---|---|---|
-| before | 40.701 | 140.97 | 55.348 | 1.0x |
-| indexed | 6.404 | 29.221 | 9.675 | 6.4x |
-| ranker | 10.183 | 42.664 | 15.123 | 4.0x |
+| before | 16.492 | 52.449 | 21.825 | 1.0x |
+| indexed | 2.094 | 8.727 | 3.147 | 7.9x |
 
 ## `Catalog.search` (64 queries x 5 rounds)
 
@@ -27,9 +25,8 @@ Queries: typeahead prefixes plus the DEV food texts.
 
 | Config | p50 ms | p95 ms | mean ms | p50 speed-up vs before |
 |---|---|---|---|---|
-| before | 18.121 | 107.71 | 33.456 | 1.0x |
-| indexed | 2.423 | 14.472 | 4.146 | 7.5x |
-| ranker | 2.405 | 14.376 | 4.354 | 7.5x |
+| before | 9.965 | 23.557 | 11.411 | 1.0x |
+| indexed | 1.011 | 2.451 | 1.183 | 9.9x |
 
 ## Candidate recall
 

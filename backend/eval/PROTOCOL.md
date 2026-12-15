@@ -13,15 +13,14 @@ half. It has two limits:
 2. **Too small to compare matchers.** Its test half has 49 items. The shipped matcher gets 46 right (94%,
    95% CI 83% to 98%), and `results/power.md` shows that 49 items can only confirm a gain of 17 points or
    more. That is more than the 6 points of headroom left, so no new matcher could ever be shown to be better
-   on it. The learned ranker's result there (2 items lost, 0 gained, McNemar p = 0.5) is inconclusive for
-   the same reason.
+   on it.
 
 ## Questions
 
 - **Q1 (descriptive).** How accurately does the shipped matcher pick foods in meals written by people other
   than the developer?
 - **Q2 (comparative).** Does a candidate matcher pick the right food more often than the shipped one? The
-  planned candidates are a ranker retrained on real data, and hybrid retrieval (trigram index plus
+  planned candidates are a learned ranker trained on real data, and hybrid retrieval (trigram index plus
   multilingual sentence embeddings). Each is compared under the same rules.
 
 ## Data

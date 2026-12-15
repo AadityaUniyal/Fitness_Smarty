@@ -1,5 +1,5 @@
 // Every public number on the landing page lives here, next to where it comes from, so a re-run of an
-// evaluation changes one file. Sources: backend/eval/results/parser_eval.md, coach_eval.md and insights_eval.md.
+// evaluation changes one file. Sources: backend/eval/results/parser_eval.md, coach_eval.md and forecast_eval.md.
 
 export interface Stat {
   value: number;
@@ -42,7 +42,7 @@ export const CLAIMS = {
 export const ENGINEERING: { title: string; body: string }[] = [
   {
     title: 'A parser, not a chatbot',
-    body: 'Tokenising, Hindi and English number words, household units (katori, plate, glass), then a character-trigram index narrows 1,800 food names to 30 candidates for fuzzy scoring: 6.4× faster with the same answers, quick enough for search-as-you-type. Deterministic, so results are repeatable.',
+    body: 'Tokenising, Hindi and English number words, household units (katori, plate, glass), then a character-trigram index narrows 1,800 food names to 30 candidates for fuzzy scoring: 7.9× faster with the same answers, quick enough for search-as-you-type. Deterministic, so results are repeatable.',
   },
   {
     title: 'A coach that weighs evidence',
@@ -66,6 +66,6 @@ export const ENGINEERING: { title: string; body: string }[] = [
   },
   {
     title: 'Honest evaluation',
-    body: 'Baselines next to every headline number, paired confidence intervals, and ship rules written down before the run. A Kalman-filter coach, a learned food-match ranker and a Bayesian plateau detector were built and tested this way; none met its bar, so none shipped. The reports also say where the shipped version loses: to an alias lookup on part of the parser score, and to a weight-only controller in the coach simulation.',
+    body: 'Baselines next to every headline number, paired confidence intervals, and ship rules written down before the run. The reports also say where the shipped version loses: to an alias lookup on part of the parser score, and to a weight-only controller in the coach simulation.',
   },
 ];

@@ -1,20 +1,18 @@
-"""Evaluate the Hinglish meal parser against hand-labelled examples, for each food scorer.
+"""Evaluate the Hinglish meal parser against hand-labelled examples.
 
 Run from backend/ after building the food table:
 
-    python -m eval.run_parser_eval                      # both scorers, dev + test, writes results/
+    python -m eval.run_parser_eval                      # dev + test, writes results/
     python -m eval.run_parser_eval --splits dev         # dev only, prints, writes nothing
 
-parser_eval.jsonl has a "dev" split (used while tuning matching rules and the ranker threshold)
+parser_eval.jsonl has a "dev" split (used while tuning matching rules)
 and a "test" split that is reported separately. Both were written by the developer, and the test meals,
 aliases and parser were first committed together, so the test split is not a clean held-out set; the
 alias-only baseline in the report shows how much of the score the hand-written aliases explain.
 Labels list every food code a nutritionist would accept; an empty list means "this food is not in the
 database and the parser should say so instead of guessing".
 
-Scorers: "handtuned" (alias -> exact name -> WRatio with penalties) and "ranker" (the learned
-logistic-regression ranker in app/nutrition/ranker.py). Both use the same trigram-index candidate
-generation. The one the app ships is catalog.DEFAULT_SCORER.
+Matching: trigram-index candidates, then alias -> exact name -> WRatio with penalties (app/nutrition/catalog.py).
 """
 
 from __future__ import annotations
@@ -26,14 +24,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.config import get_settings
-from app.nutrition.catalog import DEFAULT_SCORER, Catalog, _load_aliases, _load_foods, normalize
+from app.nutrition.catalog import SCORER, Catalog, _load_aliases, _load_foods, normalize
 from app.nutrition.parser import _tokenize, parse_meal, read_quantity
 from eval.stats import cluster_bootstrap_diff, discordant, mcnemar_exact, wilson
 
 HERE = Path(__file__).resolve().parent
 CASES = HERE / "parser_eval.jsonl"
 RESULTS = HERE / "results"
-SCORERS = ("handtuned", "ranker")
+SCORERS = (SCORER,)
 
 
 def load_cases(split: str, path: Path = CASES) -> list[dict]:
@@ -41,8 +39,8 @@ def load_cases(split: str, path: Path = CASES) -> list[dict]:
     return [c for c in cases if c["split"] == split]
 
 
-def make_catalog(scorer: str, **kwargs) -> Catalog:
-    return Catalog(_load_foods(get_settings().foods_path), _load_aliases(), scorer=scorer, **kwargs)
+def make_catalog(**kwargs) -> Catalog:
+    return Catalog(_load_foods(get_settings().foods_path), _load_aliases(), **kwargs)
 
 
 def item_texts(split: str, catalog: Catalog) -> list[tuple[str, list[str]]]:
@@ -199,7 +197,7 @@ def _cell(r: dict, key: str) -> str:
 
 def _table(results: dict[str, dict[str, dict]]) -> str:
     cols = [(s, sp) for sp in ("dev", "test") for s in results if sp in results[s]]
-    header = " | ".join(f"{sp.capitalize()}: {s}{' (shipped)' if s == DEFAULT_SCORER else ''}" for s, sp in cols)
+    header = " | ".join(sp.capitalize() for _, sp in cols)
     lines = [f"| Metric | {header} |", "|---" * (len(cols) + 1) + "|"]
     for label, key in ROWS:
         lines.append(f"| {label} | " + " | ".join(_cell(results[s][sp], key) for s, sp in cols) + " |")
@@ -212,20 +210,6 @@ def _failure_lines(failures: list[dict]) -> list[str]:
         f"(qty {f['expected']['qty']} {f['expected']['unit']}), got {f['got']}"
         for f in failures
     ] or ["- none"]
-
-
-def _paired_lines(results: dict[str, dict[str, dict]], split: str) -> list[str]:
-    p = paired(results["handtuned"][split], results["ranker"][split])
-    lo, hi = p["diff_ci95"]
-    return [
-        f"## Paired comparison on {split.upper()}: ranker vs hand-tuned",
-        "",
-        f"Same {p['items']} items scored by both. Only the ranker right: {p['only_b_right']}; only the",
-        f"hand-tuned scorer right: {p['only_a_right']}. McNemar exact p = {p['mcnemar_p']:.3g}. Top-1 difference",
-        f"(ranker minus hand-tuned) {p['diff']:+.1%}, 95% CI {lo:+.1%} to {hi:+.1%} (bootstrap over meals,",
-        "10,000 resamples). See power.md for how many items a conclusive comparison would need.",
-        "",
-    ]
 
 
 def _per_author_lines(results: dict[str, dict[str, dict]], split: str) -> list[str]:
@@ -248,15 +232,14 @@ def _per_author_lines(results: dict[str, dict[str, dict]], split: str) -> list[s
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--splits", default="dev,test")
-    ap.add_argument("--scorers", default=",".join(SCORERS))
     ap.add_argument("--data", type=Path, help="evaluate a collected set (eval/data/collected.jsonl) instead")
     args = ap.parse_args(argv)
     splits = args.splits.split(",")
-    scorers = args.scorers.split(",")
+    scorers = list(SCORERS)
     path = args.data or CASES
     results: dict[str, dict[str, dict]] = {}
     for scorer in scorers:
-        catalog = make_catalog(scorer)
+        catalog = make_catalog()
         results[scorer] = {split: evaluate(split, catalog, path) for split in splits}
     if args.data:
         _write_collected(results, splits, args.data)
@@ -266,32 +249,27 @@ def main(argv: list[str] | None = None) -> None:
         for split in splits:
             print(f"\n{scorer} / {split} failures:")
             print("\n".join(_failure_lines(results[scorer][split]["failures"])))
-    if "test" not in splits or set(scorers) != set(SCORERS):
+    if "test" not in splits:
         print("\n(partial run: results/ not written)")
         return
     RESULTS.mkdir(exist_ok=True)
-    out = {"shipped_scorer": DEFAULT_SCORER, **results}
+    out = {"shipped_scorer": SCORER, **results}
     (RESULTS / "parser_eval.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
     md = [
         "# Meal parser evaluation",
         "",
-        "Generated by `python -m eval.run_parser_eval`. Both scorers use the same trigram-index",
-        "candidate generation (`app/nutrition/index.py`); they differ only in how candidates are ranked",
-        f"and when a food is reported as not found. The app ships **{DEFAULT_SCORER}** (see",
-        "`ranker_training.md`: the ranker met its own pre-registered criteria but did not beat the hand-tuned",
-        "scorer on the held-out TEST meals below, so it is not shipped).",
+        "Generated by `python -m eval.run_parser_eval`. Matching uses trigram-index candidates",
+        "(`app/nutrition/index.py`) scored by the rules in `app/nutrition/catalog.py`.",
         "",
-        "These 80 meals are human-written (40 dev, 40 test); nothing here is synthetic. The ranker's",
-        "not-found threshold was chosen on dev only. With 40-50 items per split, one item is 2 points,",
-        "so differences of a few points between scorers are within noise.",
+        "These 80 meals are human-written (40 dev, 40 test); nothing here is synthetic. With 40-50 items per",
+        "split, one item is 2 points, so differences of a few points are within noise.",
         "",
         _table(results),
         "",
     ]
-    md += _baseline_lines(make_catalog(DEFAULT_SCORER), splits)
+    md += _baseline_lines(make_catalog(), splits)
     for scorer in scorers:
         md += [f"## Test-set failures: {scorer}", "", *_failure_lines(results[scorer]["test"]["failures"]), ""]
-    md += _paired_lines(results, "test")
     (RESULTS / "parser_eval.md").write_text("\n".join(md), encoding="utf-8")
 
 
@@ -378,8 +356,6 @@ def _write_collected(results: dict[str, dict[str, dict]], splits: list[str], pat
         "",
     ]
     for split in splits:
-        if set(SCORERS) <= set(results):
-            md += _paired_lines(results, split)
         md += _per_author_lines(results, split)
     for scorer in results:
         for split in splits:

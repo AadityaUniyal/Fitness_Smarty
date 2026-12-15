@@ -11,8 +11,8 @@ seeded, so re-running reproduces the numbers exactly (also with several worker p
 
 Seed sets (see ``SEED_SETS``): development and all tuning used ``dev`` only; ``previous_heldout``
 was the held-out set of the earlier report and has been looked at, so it is reported but not used
-for decisions; ``fresh_heldout`` was run once, after the Kalman estimator and the ship rule
-(``SHIP_RULE``) were frozen, and is the only set the ship decision uses.
+for decisions; ``fresh_heldout`` was run once, after every coach setting was frozen, and is the set the
+main results use.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ from datetime import timedelta
 from pathlib import Path
 
 from app.coach.expenditure import estimate_expenditure
-from app.coach.kalman import estimate_expenditure_kalman
 from app.coach.policies import (
     Estimator,
     Policy,
@@ -47,7 +46,6 @@ DEV_SEEDS = (1000, 1499)
 EVAL_FROM_WEEK = 4  # achieved rate measured over weeks 5-12 (days 28..84)
 CHECKPOINT_WEEKS = (4, 8, 12)
 WITHIN_KG_PER_WEEK = 0.1
-NOMINAL_1SD_PCT = 68.0
 RESULTS_DIR = Path(__file__).parent / "results"
 
 
@@ -70,8 +68,8 @@ SEED_SETS: dict[str, SeedSet] = {
     "fresh_heldout": SeedSet(
         70_000,
         N_USERS,
-        "Fresh held-out set, never used before. Run once, after the Kalman estimator, its settings "
-        "and the ship rule were frozen. The ship decision uses only these users.",
+        "Fresh held-out set, never used before. Run once, after every coach setting was frozen. "
+        "The main results use only these users.",
     ),
     "previous_heldout": SeedSet(
         50_000,
@@ -82,27 +80,21 @@ SEED_SETS: dict[str, SeedSet] = {
     "dev": SeedSet(
         DEV_SEEDS[0],
         DEV_SEEDS[1] - DEV_SEEDS[0] + 1,
-        "Development set. All estimator development, including every Kalman design choice and "
-        "noise setting, used only these users.",
+        "Development set. All estimator development and tuning used only these users.",
     ),
 }
 PRIMARY_SET = "fresh_heldout"
 
-ESTIMATORS: dict[str, Estimator] = {
-    "ols": estimate_expenditure,
-    "kalman": estimate_expenditure_kalman,
-}
-ESTIMATOR_LABELS = {"ols": "Regression (current)", "kalman": "Kalman filter"}
+ESTIMATORS: dict[str, Estimator] = {"ols": estimate_expenditure}
+ESTIMATOR_LABELS = {"ols": "Regression (current)"}
 
 DEFAULT_POLICY = "adaptive_ols"
-CANDIDATE_POLICY = "adaptive_kalman"
 POLICIES: dict[str, Policy] = {
     "A_static_formula": static_formula_policy,
     "B_weekly_formula": weekly_formula_policy,
     DEFAULT_POLICY: make_adaptive_policy(estimator=estimate_expenditure),
-    CANDIDATE_POLICY: make_adaptive_policy(estimator=estimate_expenditure_kalman),
     "adaptive_ols_42d": make_adaptive_policy(window_days=42, estimator=estimate_expenditure),
-    # Added after the audit of 2026-12-15, once every coach choice was frozen; not used for any ship decision.
+    # Added after the audit of 2026-12-15, once every coach choice was frozen; not used for any decision.
     "C_weight_feedback": make_weight_feedback_policy(),
     "C_weight_feedback_floor25": make_weight_feedback_policy(deficit_floor=True),
 }
@@ -110,26 +102,10 @@ POLICY_LABELS = {
     "A_static_formula": "A: static formula",
     "B_weekly_formula": "B: weekly formula",
     DEFAULT_POLICY: "Adaptive, regression estimator (28-day window, current default)",
-    CANDIDATE_POLICY: "Adaptive, Kalman estimator (28-day window, candidate)",
     "adaptive_ols_42d": "Adaptive, regression estimator (42-day window)",
     "C_weight_feedback": "C: weight-only controller (sex-based floor only)",
     "C_weight_feedback_floor25": "C: weight-only controller (coach's 25%-deficit floor)",
 }
-
-SHIP_RULE = (
-    "Switch the app to the Kalman estimator only if, on the fresh held-out users (seeds 70000-70499): "
-    "(1) the adaptive policy with the Kalman estimator has a lower MAE vs goal rate than the current "
-    "adaptive policy, with the paired 95% CI of the difference excluding zero; AND (2) the estimate's "
-    "MAE vs truth is no worse at weeks 4, 8 and 12; AND (3) the share of truths within ±1 sd is no "
-    "further from 68% than the current estimator's. Otherwise keep the current estimator."
-)
-SHIP_RULE_DETAILS = (
-    "How the rule is applied (fixed before the fresh run): (1) uses the per-user difference in absolute "
-    "rate error, Kalman minus regression, and requires the upper end of its normal-approximation 95% CI "
-    "to be below zero. (2) and (3) apply both estimators to identical logged histories (the runs of the "
-    "current default adaptive coach), compare unrounded values, and require Kalman MAE <= regression MAE "
-    "at each checkpoint. (3) pools the three checkpoints (1,500 estimates per estimator)."
-)
 
 
 @dataclass(frozen=True)
@@ -182,8 +158,6 @@ def main(argv: Sequence[str] | None = None) -> None:
             },
             "achieved_rate_window": f"weeks {EVAL_FROM_WEEK + 1}-{WEEKS}, true tissue mass",
             "within_kg_per_week": WITHIN_KG_PER_WEEK,
-            "ship_rule": SHIP_RULE,
-            "ship_rule_details": SHIP_RULE_DETAILS,
         },
         "results": {name: evaluate(SEED_SETS[name].seeds, args.workers) for name in args.seed_sets},
     }
@@ -194,7 +168,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 
 def evaluate(seeds: range, workers: int = 1) -> dict:
-    """Run every policy and both estimators on ``seeds`` and summarise."""
+    """Run every policy and the estimator on ``seeds`` and summarise."""
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             per_seed = list(pool.map(_run_seed, seeds, chunksize=8))
@@ -216,9 +190,7 @@ def evaluate(seeds: range, workers: int = 1) -> dict:
         "paired_vs_default": {
             name: _paired(outcomes[DEFAULT_POLICY], rows) for name, rows in outcomes.items() if name != DEFAULT_POLICY
         },
-        "kalman_minus_default": _paired(outcomes[CANDIDATE_POLICY], outcomes[DEFAULT_POLICY]),
         "estimator": {name: _estimator_metrics(rows) for name, rows in estimates.items()},
-        "ship_checks": _ship_checks(outcomes, estimates),
     }
 
 
@@ -369,28 +341,6 @@ def _paired(a_rows: list[OutcomeRow], b_rows: list[OutcomeRow]) -> dict:
     }
 
 
-def _ship_checks(outcomes: dict[str, list[OutcomeRow]], estimates: dict[str, list[EstimateRow]]) -> dict:
-    """The three ship-rule criteria, computed from unrounded values."""
-    _, _, ci_high, _ = _paired_raw(outcomes[CANDIDATE_POLICY], outcomes[DEFAULT_POLICY])
-    mae_ok = {}
-    for week in CHECKPOINT_WEEKS:
-        mae = {name: statistics.fmean(abs(r.error) for r in rows if r.week == week) for name, rows in estimates.items()}
-        mae_ok[str(week)] = mae["kalman"] <= mae["ols"]
-    within = {name: 100.0 * sum(abs(r.error) <= r.sd for r in rows) / len(rows) for name, rows in estimates.items()}
-    calib_ok = abs(within["kalman"] - NOMINAL_1SD_PCT) <= abs(within["ols"] - NOMINAL_1SD_PCT)
-    checks = {
-        "1_lower_mae_vs_goal_ci_excludes_zero": ci_high < 0,
-        "2_estimate_mae_no_worse_weeks_4_8_12": all(mae_ok.values()),
-        "3_within_1sd_no_further_from_68": calib_ok,
-    }
-    return {
-        **checks,
-        "estimate_mae_no_worse_by_week": mae_ok,
-        "within_1sd_pooled_pct": {name: round(v, 1) for name, v in within.items()},
-        "ship": all(checks.values()),
-    }
-
-
 def _estimator_metrics(rows: list[EstimateRow]) -> dict:
     by_week = {}
     for week in CHECKPOINT_WEEKS:
@@ -439,33 +389,6 @@ def _pct(count: float, total: int) -> float:
 # --------------------------------------------------------------------------- report
 
 
-# Development log for the Kalman estimator (dev seeds only). Written by hand from the tuning runs;
-# numbers are dev-set results and are not regenerated by this script.
-KALMAN_DEV_NOTES = [
-    "First version (single AR(1) water term, sd 0.6 kg, persistence 0.7; expenditure random walk "
-    "sd 5 kcal/day; fixed noise level): closed-loop MAE difference vs regression -0.003 kg/wk "
-    "(95% CI -0.007 to +0.000); estimate MAE 209 / 177 / 191 kcal/day at weeks 4 / 8 / 12 vs "
-    "205 / 186 / 202 for regression; 64% vs 60% of truths within ±1 sd.",
-    "Expenditure random-walk sd 0, 2, 10, 20 and 35 kcal/day: larger values reduce the pull towards "
-    "the formula and widen the intervals; the week-4 MAE stayed at 209-211 throughout.",
-    "Assumed water persistence 0.5 / 0.85 and sd 0.45 / 0.75 kg: assuming less noise trusts the data "
-    "more, which helps the closed loop (best: -0.011 kg/wk at sd 0.45) but makes intervals "
-    "over-confident (54% within ±1 sd) and week 4 worse (223 kcal/day).",
-    "Added: personal noise level from normalised innovations (small effect, kept because it mirrors "
-    "the regression estimator's shrunk residual variance). Tried and dropped: down-weighting readings "
-    "more than 2.5 sd from the prediction (no benefit).",
-    "Diagnostic: with the simulator's start-of-diet glycogen shift switched off, the filter's week-4 "
-    "MAE was 164 vs 167 kcal/day for regression, so the week-4 gap is most likely the glycogen shift: the "
-    "filter weights every day's weight change equally, while a regression slope gives little weight "
-    "to the first days of the window, where the shift happens.",
-    "Selection rule on the dev set: among settings that met criteria 1 and 3 of the ship rule on dev, "
-    "take the lowest week-4 MAE. Chosen: persistent water sd 0.45 kg with persistence 0.8 plus 0.35 kg "
-    "of day-specific noise (dev: -0.004 kg/wk, 95% CI -0.007 to -0.001; estimate MAE 209 / 177 / 191 "
-    "vs 205 / 186 / 202; 62% vs 60% within ±1 sd). No setting tried met criterion 2 (week 4) on dev, "
-    "so the rule was expected to fail before the fresh set was run.",
-]
-
-
 def _markdown(report: dict) -> str:
     cfg, results = report["config"], report["results"]
     primary = PRIMARY_SET if PRIMARY_SET in results else next(iter(results))
@@ -478,13 +401,11 @@ def _markdown(report: dict) -> str:
         "",
     ]
     lines += _seed_section(cfg, primary, r)
-    lines += _ship_section(cfg, r, primary)
     lines += _headline(r, primary)
     lines += _goal_table(r["policies"])
     lines += _no_floor_table(r["policies_no_floor"])
     lines += _estimator_section(r["estimator"])
     lines += _other_sets(results, primary)
-    lines += _kalman_findings(r)
     lines += _shortfalls(r)
     lines += _LIMITATIONS
     return "\n".join(lines) + "\n"
@@ -508,10 +429,6 @@ def _seed_section(cfg: dict, primary: str, r: dict) -> list[str]:
         "10% -> 15%, small-sample correction of weigh-in autocorrelation). Seeds 50000-50499 were not "
         "looked at before those choices were fixed; they were the held-out set of the previous report.",
         "",
-        "Kalman filter development (`app/coach/kalman.py`), on the dev seeds only:",
-        "",
-        *[f"- {note}" for note in KALMAN_DEV_NOTES],
-        "",
         f"Main results below are for the **{primary}** set (seeds {cfg['seed_sets'][primary]['seeds']}): "
         f"{N_USERS} simulated users, {cfg['weeks']} weeks each, every user run under every policy with "
         f"identical noise (paired comparison). Goals: {pop['goal_lose_pct']}% lose, "
@@ -520,66 +437,6 @@ def _seed_section(cfg: dict, primary: str, r: dict) -> list[str]:
         f"weekly. Achieved rate = change in the simulator's true tissue mass over "
         f"{cfg['achieved_rate_window'].split(',')[0]} (no scale noise), compared with the goal rate.",
     ]
-    return lines
-
-
-def _ship_section(cfg: dict, r: dict, primary: str) -> list[str]:
-    checks, diff = r["ship_checks"], r["kalman_minus_default"]
-    pol = r["policies"]
-    est = {name: r["estimator"][name]["by_week"] for name in ESTIMATORS}
-
-    def met(flag: bool) -> str:
-        return "yes" if flag else "**no**"
-
-    note = "" if primary == PRIMARY_SET else f" - computed on {primary}, informational only"
-    lines = [
-        "",
-        f"## Ship rule (fixed before the fresh held-out run){note}",
-        "",
-        cfg["ship_rule"],
-        "",
-        cfg["ship_rule_details"],
-        "",
-        "| Criterion | Regression (current) | Kalman | Met? |",
-        "|---|---|---|---|",
-        f"| 1. MAE vs goal rate (kg/wk); paired difference Kalman - regression "
-        f"{diff['mean_diff_kg_per_week']:+.4f} (95% CI {diff['ci95'][0]:+.4f} to {diff['ci95'][1]:+.4f}) "
-        f"| {pol[DEFAULT_POLICY]['mae_kg_per_week']:.3f} | {pol[CANDIDATE_POLICY]['mae_kg_per_week']:.3f} "
-        f"| {met(checks['1_lower_mae_vs_goal_ci_excludes_zero'])} |",
-    ]
-    for week in CHECKPOINT_WEEKS:
-        w = str(week)
-        lines.append(
-            f"| 2. Estimate MAE vs truth, week {week} (kcal/day) | {est['ols'][w]['overall']['mae_kcal']:.1f} | "
-            f"{est['kalman'][w]['overall']['mae_kcal']:.1f} | {met(checks['estimate_mae_no_worse_by_week'][w])} |"
-        )
-    within = checks["within_1sd_pooled_pct"]
-    lines += [
-        f"| 3. Truths within ±1 sd, weeks 4-12 pooled (target 68%) | {within['ols']:.1f}% | "
-        f"{within['kalman']:.1f}% | {met(checks['3_within_1sd_no_further_from_68'])} |",
-        "",
-    ]
-    if checks["ship"]:
-        lines.append(
-            "**Decision: all three criteria are met, so the app switches to the Kalman estimator.** "
-            "`app.coach.estimate_expenditure` is now the Kalman filter; the regression estimator remains "
-            "available as `estimate_expenditure_ols`."
-        )
-    else:
-        failed = [
-            label
-            for key, label in (
-                ("1_lower_mae_vs_goal_ci_excludes_zero", "1"),
-                ("2_estimate_mae_no_worse_weeks_4_8_12", "2"),
-                ("3_within_1sd_no_further_from_68", "3"),
-            )
-            if not checks[key]
-        ]
-        lines.append(
-            f"**Decision: criterion {' and '.join(failed)} not met, so the regression estimator stays the "
-            "default.** The Kalman filter is a mixed result and stays available as "
-            "`app.coach.estimate_expenditure_kalman` for comparison only."
-        )
     return lines
 
 
@@ -601,12 +458,10 @@ def _headline(r: dict, primary: str) -> list[str]:
     lines += [
         "",
         "Paired difference in absolute error, current default (regression) minus each other policy "
-        "(negative = current default better). The Kalman comparison is in the ship-rule table above.",
+        "(negative = current default better).",
         "",
     ]
     for name, d in r["paired_vs_default"].items():
-        if name == CANDIDATE_POLICY:
-            continue
         lines.append(
             f"- vs {POLICY_LABELS[name]}: {d['mean_diff_kg_per_week']:+.3f} kg/wk "
             f"(95% CI {d['ci95'][0]:+.3f} to {d['ci95'][1]:+.3f}); current default closer to goal for "
@@ -652,10 +507,10 @@ def _no_floor_table(no_floor: dict) -> list[str]:
 def _estimator_section(estimator: dict) -> list[str]:
     lines = [
         "",
-        "## Expenditure estimate vs truth (28-day window, both estimators on the same logged histories)",
+        "## Expenditure estimate vs truth (28-day window)",
         "",
-        "Both estimators are applied to the same data: the logs and weigh-ins produced under the current "
-        "default adaptive coach. Truth is the simulator's mean true TDEE over the estimate's 28-day window, "
+        "The estimator is applied to the logs and weigh-ins produced under the current default adaptive "
+        "coach. Truth is the simulator's mean true TDEE over the estimate's 28-day window, "
         "scaled into *logged units* (x (1 - under-reporting)), because that is what a log-based estimate "
         "should recover. 'Formula MAE' is the Mifflin-St Jeor x activity prior against the same truth. "
         "Calibration = share of users whose truth lies within the reported ±1 sd / ±2 sd (ideal for a "
@@ -705,82 +560,22 @@ def _other_sets(results: dict, primary: str) -> list[str]:
         return []
     lines = [
         "",
-        "## Same comparison on the other seed sets (not used for the decision)",
+        "## Same comparison on the other seed sets",
         "",
-        "| Seed set | MAE vs goal: regression / Kalman | Kalman - regression (95% CI) "
-        "| Estimate MAE wk 4/8/12: regression | Kalman | Within ±1 sd pooled: regression / Kalman "
-        "| Rule met on this set? |",
-        "|---|---|---|---|---|---|---|",
+        "| Seed set | MAE vs goal: " + " / ".join(POLICY_LABELS[p].split(" (")[0] for p in POLICIES) + " "
+        "| Estimate MAE wk 4/8/12 (kcal/day) | Within ±1 sd, wk 12 |",
+        "|---|---|---|---|",
     ]
     for name in others:
         r = results[name]
-        pol, diff, checks = r["policies"], r["kalman_minus_default"], r["ship_checks"]
-        mae = {
-            est: " / ".join(
-                f"{r['estimator'][est]['by_week'][str(w)]['overall']['mae_kcal']:.0f}" for w in CHECKPOINT_WEEKS
-            )
-            for est in ESTIMATORS
-        }
-        within = checks["within_1sd_pooled_pct"]
+        est = r["estimator"]["ols"]["by_week"]
+        maes = " / ".join(f"{r['policies'][p]['mae_kg_per_week']:.3f}" for p in POLICIES)
+        wk = " / ".join(f"{est[str(w)]['overall']['mae_kcal']:.0f}" for w in CHECKPOINT_WEEKS)
         lines.append(
-            f"| {name} ({r['seeds'][0]}-{r['seeds'][1]}) | {pol[DEFAULT_POLICY]['mae_kg_per_week']:.3f} / "
-            f"{pol[CANDIDATE_POLICY]['mae_kg_per_week']:.3f} | {diff['mean_diff_kg_per_week']:+.4f} "
-            f"({diff['ci95'][0]:+.4f} to {diff['ci95'][1]:+.4f}) | {mae['ols']} | {mae['kalman']} | "
-            f"{within['ols']:.1f}% / {within['kalman']:.1f}% | {'yes' if checks['ship'] else 'no'} |"
+            f"| {name} ({r['seeds'][0]}-{r['seeds'][1]}) | {maes} | {wk} | "
+            f"{est['12']['overall']['within_1sd_pct']:.0f}% |"
         )
     return lines
-
-
-def _kalman_findings(r: dict) -> list[str]:
-    """What the Kalman filter changes and what it does not, with numbers from the primary set."""
-    est = {name: r["estimator"][name]["by_week"] for name in ESTIMATORS}
-    diff = r["kalman_minus_default"]
-    sched = {name: est[name]["4"]["by_weigh_schedule"] for name in ESTIMATORS}
-    late = {name: est[name]["12"]["overall"] for name in ESTIMATORS}
-    early = {name: est[name]["4"]["overall"] for name in ESTIMATORS}
-    grams = abs(diff["mean_diff_kg_per_week"]) * 1000
-    return [
-        "",
-        "## Kalman filter: what it changes and what it does not",
-        "",
-        "- **Model.** Daily state: tissue weight, expenditure (slow random walk), a persistent water "
-        "offset (AR(1)), the user's error in the 7,700 kcal/kg rule and the offset of unlogged days. Intake "
-        "on unlogged days is the mean logged intake with the spread of logged days as its variance, never "
-        "zero. It starts from the same formula prior and sees the same 28 days of data as the regression.",
-        f"- **Size of the closed-loop effect.** Kalman minus regression is {diff['mean_diff_kg_per_week']:+.4f} "
-        f"kg/wk (95% CI {diff['ci95'][0]:+.4f} to {diff['ci95'][1]:+.4f}), about {grams:.0f} g per week. Even "
-        "where a CI excludes zero, a difference this small is not practically meaningful next to the "
-        f"{r['policies'][DEFAULT_POLICY]['mae_kg_per_week']:.2f} kg/wk overall error.",
-        f"- **Later weeks.** At week 12 the Kalman MAE is {late['kalman']['mae_kcal']:.0f} vs "
-        f"{late['ols']['mae_kcal']:.0f} kcal/day, with {late['kalman']['within_1sd_pct']:.0f}% vs "
-        f"{late['ols']['within_1sd_pct']:.0f}% of truths within ±1 sd.",
-        f"- **Week 4.** The filter is worse in the first month: MAE {early['kalman']['mae_kcal']:.0f} vs "
-        f"{early['ols']['mae_kcal']:.0f} kcal/day and {early['kalman']['within_1sd_pct']:.0f}% vs "
-        f"{early['ols']['within_1sd_pct']:.0f}% within ±1 sd. By weigh-in schedule (filter vs regression): "
-        f"{_pair(sched, 'daily')} daily, {_pair(sched, '3x_week')} 3x/week, {_pair(sched, 'weekly')} weekly. "
-        "The likely cause, supported by the dev-set diagnostic above (switching off the simulator's glycogen "
-        "shift removed the week-4 gap): the filter weights each day's weight change equally, so the "
-        "glycogen/water drop at the start of a diet, which falls inside the first 28-day window, moves it "
-        "more, whereas a regression slope gives the first days of the window little weight.",
-        f"- **Confidence labels.** The filter's reported sd varies less between users, so it labels fewer "
-        f"estimates 'high' confidence ({late['kalman']['high_confidence_pct']:.0f}% vs "
-        f"{late['ols']['high_confidence_pct']:.0f}% at week 12) and more 'medium'.",
-        "- **What neither estimator fixes.** Most of the remaining error is shared: the pull towards the "
-        "formula prior (which predicts true burn, above logged-units burn for under-reporters), the "
-        "start-of-diet glycogen shift, and the per-user energy density of weight change. Both start from "
-        "the same prior; the bias against the perfect-data reference is "
-        f"{early['kalman']['bias_vs_perfect_data_kcal']:+.0f} vs {early['ols']['bias_vs_perfect_data_kcal']:+.0f} "
-        f"kcal/day at week 4 and {late['kalman']['bias_vs_perfect_data_kcal']:+.0f} vs "
-        f"{late['ols']['bias_vs_perfect_data_kcal']:+.0f} at week 12 (filter vs regression).",
-    ]
-
-
-def _pair(sched: dict, group: str) -> str:
-    def mae(name: str) -> str:
-        block = sched[name].get(group)
-        return f"{block['mae_kcal']:.0f}" if block else "-"
-
-    return f"{mae('kalman')} vs {mae('ols')}"
 
 
 def _shortfalls(r: dict) -> list[str]:
@@ -847,15 +642,9 @@ _LIMITATIONS = [
     "log-normal around the reported bucket (sd ~10%, ~3% lower on average); adaptive thermogenesis "
     "up to 5%; AR(1) water noise sd 0.3-0.9 kg with spikes; glycogen shift up to 1.2 kg early in a "
     "diet; under-reporting 0-30%; 0-40% of days unlogged; adherence noise 5-15%/day.",
-    "- The Kalman filter models water as an AR(1) process, the same family the simulator uses to "
-    "generate it (the simulator was written before the filter, but this still favours the filter). "
-    "Real scale noise (menstrual-cycle fluid shifts, irregular weigh-in times, clothing) may fit it "
-    "less well, so the Kalman results are, if anything, optimistic.",
-    "- Kalman noise settings were chosen on 500 development users. Differences of a few kcal/day or a "
-    "few grams per week are within what different but equally defensible settings would change.",
     "- Unlogged days are missing at random in the simulator. Real users often skip logging on "
-    "high-intake days, which would bias any log-based estimate low; both estimators only widen their "
-    "uncertainty for low coverage, they cannot remove that bias.",
+    "high-intake days, which would bias any log-based estimate low; the estimator only widens its "
+    "uncertainty for low coverage, it cannot remove that bias.",
     "- Users are perfectly persistent for 12 weeks (no drop-out, no goal changes, no holidays) and "
     "under-reporting is constant per user. Real logging behaviour drifts.",
     "- Achieved rate is measured on true tissue mass, which a real app cannot observe.",

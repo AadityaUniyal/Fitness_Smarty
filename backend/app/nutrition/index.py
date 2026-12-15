@@ -2,7 +2,7 @@
 
 Scoring every food with rapidfuzz on every lookup costs ~10 ms (1,000+ foods, ~1,800 names). The
 index narrows that to a few dozen candidate foods in well under a millisecond; the (more expensive)
-scorer in catalog.py / ranker.py then only looks at those.
+scorer in catalog.py then only looks at those.
 
 Design
   * Documents are already-normalised strings (food name variants and aliases), each tied to a key
@@ -19,7 +19,7 @@ Design
 
 Failure modes: a query that shares almost no trigrams with the right name (heavy misspelling of a
 short word, e.g. "idly" vs "idli" shares only "  i", " id") can fall outside the top-K. K is set
-generously and recall is measured in eval/bench_search.py and eval/train_ranker.py.
+generously and recall is measured in eval/bench_search.py.
 """
 
 from __future__ import annotations

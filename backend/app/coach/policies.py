@@ -64,8 +64,7 @@ def make_adaptive_policy(window_days: int = 28, estimator: Estimator = estimate_
 
     ``window_days`` trades responsiveness (short) against noise (long); the evaluation
     reports both the 28-day default and a 42-day variant. ``estimator`` is any function with
-    the signature of :func:`estimate_expenditure` (the evaluation compares the regression
-    estimator with the Kalman filter in :mod:`app.coach.kalman`).
+    the signature of :func:`estimate_expenditure`.
     """
 
     def policy(ctx: PolicyContext) -> WeeklyTarget:
