@@ -2,6 +2,8 @@
 pytest>=8.3
 httpx>=0.28
 ruff>=0.8
+# the exact food-suggestion solver (app/her/optimise.py, eval/run_suggestion_eval.py)
+scipy>=1.13
 # only needed to build the food table from the INDB spreadsheet
 pandas>=2.2
 openpyxl>=3.1
