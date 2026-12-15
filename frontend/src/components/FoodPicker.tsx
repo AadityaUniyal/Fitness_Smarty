@@ -23,6 +23,7 @@ export function FoodPicker({ initialQuery, alternatives, onPick, onCancel }: Pro
     const text = query.trim();
     if (text.length < 2) {
       setResults(null);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -51,12 +52,12 @@ export function FoodPicker({ initialQuery, alternatives, onPick, onCancel }: Pro
   const heading = results ? 'Matching foods' : alternatives.length ? 'Other close matches' : null;
 
   return (
-    <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3">
-      <label htmlFor={inputId} className="block text-sm font-medium text-stone-800">
+    <div className="mt-3 rounded-xl border-2 border-ink bg-cream p-3">
+      <label htmlFor={inputId} className="block text-sm font-bold">
         Search the food database
       </label>
       <div className="relative mt-1.5">
-        <Search className="pointer-events-none absolute top-3 left-3 size-4 text-stone-400" aria-hidden />
+        <Search className="pointer-events-none absolute top-3 left-3 size-4 text-ink-soft" aria-hidden />
         <Input
           id={inputId}
           autoFocus
@@ -67,30 +68,30 @@ export function FoodPicker({ initialQuery, alternatives, onPick, onCancel }: Pro
         />
       </div>
 
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
-      {heading && <p className="mt-3 text-sm font-medium text-stone-600">{loading ? 'Searching…' : heading}</p>}
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-tomato-deep">{error}</p>}
+      {heading && <p className="mt-3 text-sm font-bold text-ink-soft">{loading ? 'Searching…' : heading}</p>}
       {results && results.length === 0 && !loading && (
-        <p className="mt-2 text-sm text-stone-600">No foods match. Try another spelling, or enter it yourself.</p>
+        <p className="mt-2 text-sm text-ink-soft">No foods match. Try another spelling, or enter it yourself.</p>
       )}
       {list.length > 0 && (
-        <ul className="mt-2 max-h-72 divide-y divide-stone-200 overflow-y-auto rounded-lg border border-stone-200 bg-white">
+        <ul className="mt-2 max-h-72 divide-y-2 divide-ink/10 overflow-y-auto rounded-xl border-2 border-ink bg-white">
           {list.map((food) => (
             <li key={food.code}>
               <button
                 type="button"
                 onClick={() => onPick(food)}
-                className="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left hover:bg-teal-50"
+                className="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left hover:bg-lime-soft"
               >
                 <span className="min-w-0">
-                  <span className="block text-[15px] text-stone-900">{food.name}</span>
-                  <span className="block text-sm text-stone-500">
+                  <span className="block text-[15px] font-semibold">{food.name}</span>
+                  <span className="block text-sm text-ink-soft">
                     {num(food.kcal_100g)} kcal per 100 g
                     {food.serving_unit && food.serving_g ? ` · 1 ${food.serving_unit} ≈ ${num(food.serving_g)} g` : ''}
                     {` · ${sourceLabel(food.source)}`}
                   </span>
                 </span>
                 {food.quality_flags.length > 0 && (
-                  <AlertTriangle className="mt-1 size-4 shrink-0 text-amber-600" aria-label="Has a data warning" />
+                  <AlertTriangle className="mt-1 size-4 shrink-0 text-ink" aria-label="Has a data warning" />
                 )}
               </button>
             </li>

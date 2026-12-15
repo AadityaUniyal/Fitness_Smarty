@@ -4,28 +4,39 @@ import { ProfileForm } from '@/components/ProfileForm';
 import { Button, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
-import { localToday } from '@/lib/dates';
+import { formatShort, localToday } from '@/lib/dates';
+import { kg } from '@/lib/format';
+import { usePendingMeals } from '@/lib/sync';
 import { useAsync } from '@/lib/useAsync';
 
-export function ProfilePage() {
+export function MePage() {
   const user = useUser();
   const { setUser, signOut } = useAuth();
   const today = useAsync(api.today);
+  const pending = usePendingMeals();
+  const last = today.data?.latest_weight ?? null;
+  // Only today's weigh-in may be prefilled: the form saves this number as today's weight.
+  const weighedToday = last !== null && last.measured_on === today.data?.date;
 
   return (
     <div>
-      <PageHeader title="Profile" />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+      <PageHeader title="Me" subtitle="Your details, your data, and where the numbers come from." mood="waving" />
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <Card title="Your details">
+          <Card title="Your details" tone="cream">
             {today.data ? (
               <>
-                <p className="mb-5 text-[15px] text-stone-600">
+                <p className="mb-5 text-[15px] text-ink-soft">
                   Changing these resets this week’s target. Your weight is saved as today’s weigh-in.
                 </p>
                 <ProfileForm
                   user={user}
-                  currentWeight={today.data.latest_weight?.weight_kg ?? null}
+                  currentWeight={weighedToday ? last.weight_kg : null}
+                  weightHint={
+                    last && !weighedToday
+                      ? `Last weigh-in: ${kg(last.weight_kg)} on ${formatShort(last.measured_on)}. Enter today’s weight.`
+                      : undefined
+                  }
                   submitLabel="Save changes"
                   onSave={async (profile) => setUser(await api.saveProfile(profile))}
                 />
@@ -37,18 +48,25 @@ export function ProfilePage() {
             )}
           </Card>
         </div>
-        <div className="space-y-4 lg:col-span-2">
-          <Card title="Account">
-            <p className="text-[15px] text-stone-700">
+        <div className="space-y-5 lg:col-span-2">
+          <Card title="Account" tone="lime">
+            <p className="text-[15px] text-ink">
               {user.is_demo ? 'Demo account (deleted after 24 hours)' : user.email}
             </p>
+            {pending.length > 0 && (
+              <p className="mt-3 rounded-xl border-2 border-ink bg-sun-soft px-3 py-2 text-sm font-semibold">
+                {pending.length === 1 ? '1 meal hasn’t' : `${pending.length} meals haven’t`} reached the server yet. If you
+                sign out now, {pending.length === 1 ? 'it stays' : 'they stay'} on this device and will be sent the next
+                time you sign in here.
+              </p>
+            )}
             <Button variant="secondary" className="mt-4" onClick={signOut}>
               Sign out
             </Button>
           </Card>
           <DataCard />
-          <Card title="Where the numbers come from">
-            <ul className="space-y-2 text-sm leading-relaxed text-stone-700">
+          <Card title="Where the numbers come from" tone="blue">
+            <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
               <li>
                 Indian dishes: the Indian Nutrient Databank (INDB), 1,014 recipes built on the Indian Food Composition
                 Tables 2017. Recipes with suspicious values are marked with a warning.
@@ -107,14 +125,14 @@ function DataCard() {
 
   return (
     <Card title="Your data">
-      <p className="text-[15px] text-stone-700">Download everything you’ve logged as a JSON file.</p>
+      <p className="text-[15px] text-ink">Download everything you’ve logged as a JSON file.</p>
       <Button variant="secondary" className="mt-3" loading={busy === 'export'} onClick={exportData}>
         Download my data
       </Button>
 
-      <div className="mt-6 border-t border-stone-200 pt-5">
-        <p className="text-[15px] font-medium text-stone-900">Delete account</p>
-        <p className="mt-1 text-sm text-stone-600">
+      <div className="mt-6 rounded-xl border-2 border-ink bg-tomato-soft p-4">
+        <p className="text-[15px] font-extrabold">Delete account</p>
+        <p className="mt-1 text-sm text-ink-soft">
           Permanently deletes your account, food log and weigh-ins. This can’t be undone. Type DELETE to confirm.
         </p>
         <div className="mt-3 flex gap-2">

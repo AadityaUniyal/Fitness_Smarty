@@ -1,0 +1,102 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api, ApiError, clearCache, messageOf, setUnauthorizedHandler, tokenStore } from './api';
+import { outbox } from './outbox';
+import { clearRecents } from './recents';
+import type { User } from './types';
+
+type Status = 'loading' | 'signedOut' | 'signedIn' | 'unreachable';
+
+interface AuthValue {
+  status: Status;
+  user: User | null;
+  error: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  startDemo: () => Promise<void>;
+  signOut: () => void;
+  setUser: (user: User) => void;
+  retry: () => void;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [status, setStatus] = useState<Status>(tokenStore.get() ? 'loading' : 'signedOut');
+  const [error, setError] = useState<string | null>(null);
+
+  const signOut = useCallback(() => {
+    tokenStore.clear();
+    clearCache();
+    clearRecents();
+    setUser(null);
+    setStatus('signedOut');
+  }, []);
+
+  const loadUser = useCallback(async () => {
+    setStatus('loading');
+    try {
+      setUser(await api.me());
+      setStatus('signedIn');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        signOut();
+      } else {
+        setError(messageOf(e));
+        setStatus('unreachable');
+      }
+    }
+  }, [signOut]);
+
+  // Queued meals are only sent with the token of the person who logged them.
+  useEffect(() => outbox.setUser(status === 'signedIn' && user ? user.id : null), [status, user?.id]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(signOut);
+    if (tokenStore.get()) void loadUser();
+    return () => setUnauthorizedHandler(null);
+  }, [signOut, loadUser]);
+
+  const startSession = useCallback(async (token: string) => {
+    tokenStore.set(token);
+    try {
+      setUser(await api.me());
+      setStatus('signedIn');
+    } catch (e) {
+      // Never leave a half-started session behind: the next reload would sign in silently.
+      tokenStore.clear();
+      throw e;
+    }
+  }, []);
+
+  const value = useMemo<AuthValue>(
+    () => ({
+      status,
+      user,
+      error,
+      login: async (email, password) => startSession((await api.login({ email, password })).access_token),
+      register: async (name, email, password) =>
+        startSession((await api.register({ name, email, password })).access_token),
+      startDemo: async () => startSession((await api.demo()).access_token),
+      signOut,
+      setUser,
+      retry: () => void loadUser(),
+    }),
+    [status, user, error, startSession, signOut, loadUser],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthValue {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error('useAuth must be used inside <AuthProvider>');
+  return value;
+}
+
+/** For pages behind the signed-in gate, where a user is guaranteed. */
+export function useUser(): User {
+  const { user } = useAuth();
+  if (!user) throw new Error('useUser called while signed out');
+  return user;
+}

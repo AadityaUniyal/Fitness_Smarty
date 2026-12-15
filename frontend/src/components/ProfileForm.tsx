@@ -4,7 +4,7 @@ import { ACTIVITY_LABELS } from '@/lib/format';
 import type { Activity, GoalKind, ProfileIn, Sex, User } from '@/lib/types';
 import { Button, Field, InlineError, Input, Segmented, Select } from './ui';
 
-const RATES: Record<GoalKind, { value: number; label: string }[]> = {
+export const RATES: Record<GoalKind, { value: number; label: string }[]> = {
   lose: [
     { value: 0.25, label: '0.25 kg a week (gentle)' },
     { value: 0.5, label: '0.5 kg a week (steady)' },
@@ -20,18 +20,20 @@ const RATES: Record<GoalKind, { value: number; label: string }[]> = {
 };
 
 // Same bound as the API (backend/app/schemas.py ProfileIn).
-const MAX_BIRTH_YEAR = 2012;
+export const MAX_BIRTH_YEAR = 2012;
 
-const DEFAULT_RATE: Record<GoalKind, number> = { lose: 0.5, maintain: 0, gain: 0.25 };
+export const DEFAULT_RATE: Record<GoalKind, number> = { lose: 0.5, maintain: 0, gain: 0.25 };
 
 interface Props {
   user: User;
   currentWeight: number | null;
+  /** Shown under the weight field, e.g. the last weigh-in when it wasn't today. */
+  weightHint?: string;
   submitLabel: string;
   onSave: (profile: ProfileIn) => Promise<void>;
 }
 
-export function ProfileForm({ user, currentWeight, submitLabel, onSave }: Props) {
+export function ProfileForm({ user, currentWeight, weightHint, submitLabel, onSave }: Props) {
   const [name, setName] = useState(user.name);
   const [sex, setSex] = useState<Sex>(user.sex ?? 'female');
   const [birthYear, setBirthYear] = useState(user.birth_year ? String(user.birth_year) : '');
@@ -96,7 +98,7 @@ export function ProfileForm({ user, currentWeight, submitLabel, onSave }: Props)
       </Field>
 
       <div className="space-y-1.5">
-        <p className="text-sm font-medium text-stone-800">Sex</p>
+        <p className="text-sm font-bold">Sex</p>
         <Segmented
           label="Sex"
           value={sex}
@@ -106,7 +108,7 @@ export function ProfileForm({ user, currentWeight, submitLabel, onSave }: Props)
             { value: 'male', label: 'Male' },
           ]}
         />
-        <p className="text-sm text-stone-500">Only used by the calorie formula for your starting estimate.</p>
+        <p className="text-sm text-ink-soft">Only used by the calorie formula for your starting estimate.</p>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-3">
@@ -128,7 +130,7 @@ export function ProfileForm({ user, currentWeight, submitLabel, onSave }: Props)
             onChange={(e) => setHeight(e.target.value)}
           />
         </Field>
-        <Field label="Weight today (kg)" htmlFor="pf-weight" error={errors.weight}>
+        <Field label="Weight today (kg)" htmlFor="pf-weight" error={errors.weight} hint={weightHint}>
           <Input
             id="pf-weight"
             inputMode="decimal"
@@ -150,7 +152,7 @@ export function ProfileForm({ user, currentWeight, submitLabel, onSave }: Props)
       </Field>
 
       <div className="space-y-1.5">
-        <p className="text-sm font-medium text-stone-800">Goal</p>
+        <p className="text-sm font-bold">Goal</p>
         <Segmented
           label="Goal"
           value={goal}
@@ -189,7 +191,7 @@ export function ProfileForm({ user, currentWeight, submitLabel, onSave }: Props)
           {submitLabel}
         </Button>
         {saved && (
-          <p role="status" className="text-sm text-teal-700">
+          <p role="status" className="animate-pop-in rounded-full border-2 border-ink bg-lime px-3 py-0.5 text-sm font-bold">
             Saved
           </p>
         )}

@@ -1,83 +1,207 @@
 {
- "dev": {
-  "cases": 40,
-  "items": 50,
-  "segmentation_ok": 40,
-  "food_ok": 50,
-  "top3_ok": 50,
-  "qty_ok": 50,
-  "absent_items": 4,
-  "absent_flagged": 4,
-  "false_unmatched": 0,
-  "food_accuracy": 1.0,
-  "top3_accuracy": 1.0,
-  "quantity_accuracy": 1.0,
-  "segmentation_accuracy": 1.0,
-  "failures": []
+ "shipped_scorer": "handtuned",
+ "handtuned": {
+  "dev": {
+   "cases": 40,
+   "items": 50,
+   "segmentation_ok": 40,
+   "food_ok": 50,
+   "top3_ok": 50,
+   "qty_ok": 50,
+   "absent_items": 4,
+   "absent_flagged": 4,
+   "false_unmatched": 0,
+   "food_accuracy": 1.0,
+   "top3_accuracy": 1.0,
+   "quantity_accuracy": 1.0,
+   "segmentation_accuracy": 1.0,
+   "failures": []
+  },
+  "test": {
+   "cases": 40,
+   "items": 49,
+   "segmentation_ok": 39,
+   "food_ok": 46,
+   "top3_ok": 47,
+   "qty_ok": 48,
+   "absent_items": 3,
+   "absent_flagged": 3,
+   "false_unmatched": 1,
+   "food_accuracy": 0.939,
+   "top3_accuracy": 0.959,
+   "quantity_accuracy": 0.98,
+   "segmentation_accuracy": 0.975,
+   "failures": [
+    {
+     "text": "do kele",
+     "item": 0,
+     "expected": {
+      "codes": [
+       "USDA173944"
+      ],
+      "qty": 2,
+      "unit": null
+     },
+     "got": {
+      "code": "ASC016",
+      "name": "Banana milkshake (Kele milkshake)",
+      "qty": 2.0,
+      "unit": null,
+      "score": 87.5
+     }
+    },
+    {
+     "text": "fish curry chawal",
+     "item": 1,
+     "expected": {
+      "codes": [
+       "ASC113"
+      ],
+      "qty": 1,
+      "unit": null
+     },
+     "got": null
+    },
+    {
+     "text": "kadhi chawal",
+     "item": 0,
+     "expected": {
+      "codes": [
+       "ASC168"
+      ],
+      "qty": 1,
+      "unit": null
+     },
+     "got": {
+      "code": null,
+      "name": null,
+      "qty": 1.0,
+      "unit": null,
+      "score": 76.5
+     }
+    }
+   ]
+  }
  },
- "test": {
-  "cases": 40,
-  "items": 49,
-  "segmentation_ok": 39,
-  "food_ok": 46,
-  "top3_ok": 47,
-  "qty_ok": 48,
-  "absent_items": 3,
-  "absent_flagged": 3,
-  "false_unmatched": 1,
-  "food_accuracy": 0.939,
-  "top3_accuracy": 0.959,
-  "quantity_accuracy": 0.98,
-  "segmentation_accuracy": 0.975,
-  "failures": [
-   {
-    "text": "do kele",
-    "item": 0,
-    "expected": {
-     "codes": [
-      "USDA173944"
-     ],
-     "qty": 2,
-     "unit": null
+ "ranker": {
+  "dev": {
+   "cases": 40,
+   "items": 50,
+   "segmentation_ok": 40,
+   "food_ok": 50,
+   "top3_ok": 50,
+   "qty_ok": 50,
+   "absent_items": 4,
+   "absent_flagged": 4,
+   "false_unmatched": 0,
+   "food_accuracy": 1.0,
+   "top3_accuracy": 1.0,
+   "quantity_accuracy": 1.0,
+   "segmentation_accuracy": 1.0,
+   "failures": []
+  },
+  "test": {
+   "cases": 40,
+   "items": 49,
+   "segmentation_ok": 39,
+   "food_ok": 44,
+   "top3_ok": 48,
+   "qty_ok": 48,
+   "absent_items": 3,
+   "absent_flagged": 3,
+   "false_unmatched": 4,
+   "food_accuracy": 0.898,
+   "top3_accuracy": 0.98,
+   "quantity_accuracy": 0.98,
+   "segmentation_accuracy": 0.975,
+   "failures": [
+    {
+     "text": "do kele",
+     "item": 0,
+     "expected": {
+      "codes": [
+       "USDA173944"
+      ],
+      "qty": 2,
+      "unit": null
+     },
+     "got": {
+      "code": null,
+      "name": null,
+      "qty": 2.0,
+      "unit": null,
+      "score": 9.2
+     }
     },
-    "got": {
-     "code": "ASC016",
-     "name": "Banana milkshake (Kele milkshake)",
-     "qty": 2.0,
-     "unit": null,
-     "score": 87.5
+    {
+     "text": "fish curry chawal",
+     "item": 0,
+     "expected": {
+      "codes": [
+       "ASC246",
+       "BFP223"
+      ],
+      "qty": 1,
+      "unit": null
+     },
+     "got": {
+      "code": null,
+      "name": null,
+      "qty": 1.0,
+      "unit": null,
+      "score": 46.9
+     }
+    },
+    {
+     "text": "fish curry chawal",
+     "item": 1,
+     "expected": {
+      "codes": [
+       "ASC113"
+      ],
+      "qty": 1,
+      "unit": null
+     },
+     "got": null
+    },
+    {
+     "text": "kadhi chawal",
+     "item": 0,
+     "expected": {
+      "codes": [
+       "ASC168"
+      ],
+      "qty": 1,
+      "unit": null
+     },
+     "got": {
+      "code": null,
+      "name": null,
+      "qty": 1.0,
+      "unit": null,
+      "score": 1.1
+     }
+    },
+    {
+     "text": "1 bowl rasam",
+     "item": 0,
+     "expected": {
+      "codes": [
+       "BFP176",
+       "BFP177"
+      ],
+      "qty": 1,
+      "unit": "bowl"
+     },
+     "got": {
+      "code": null,
+      "name": null,
+      "qty": 1.0,
+      "unit": "bowl",
+      "score": 32.8
+     }
     }
-   },
-   {
-    "text": "fish curry chawal",
-    "item": 1,
-    "expected": {
-     "codes": [
-      "ASC113"
-     ],
-     "qty": 1,
-     "unit": null
-    },
-    "got": null
-   },
-   {
-    "text": "kadhi chawal",
-    "item": 0,
-    "expected": {
-     "codes": [
-      "ASC168"
-     ],
-     "qty": 1,
-     "unit": null
-    },
-    "got": {
-     "code": null,
-     "name": null,
-     "qty": 1.0,
-     "unit": null,
-     "score": 76.5
-    }
-   }
-  ]
+   ]
+  }
  }
 }

@@ -9,9 +9,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import models  # noqa: F401  (registers tables on Base.metadata)
 from app.config import get_settings
-from app.db import Base, engine
+from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
 from app.routers import auth, coach, foods, log, me, weights
 
@@ -22,7 +21,7 @@ logger = logging.getLogger("smarty")
 async def lifespan(_: FastAPI):
     settings = get_settings()
     settings.check_production_safety()
-    Base.metadata.create_all(engine)
+    upgrade_database()
     catalog = get_catalog()
     if not settings.foods_path.exists():
         logger.warning(

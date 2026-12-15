@@ -165,6 +165,7 @@ COMBOS = {
     "idli sambar": ["idli", "sambar"],
     "dosa sambar": ["dosa", "sambar"],
     "dal roti": ["dal", "roti"],
+    "roti dal": ["roti", "dal"],
     "puri sabzi": ["poori", "aloo sabzi"],
     "poori sabzi": ["poori", "aloo sabzi"],
     "puri bhaji": ["poori", "aloo sabzi"],
@@ -172,6 +173,10 @@ COMBOS = {
     "bread butter": ["bread", "butter"],
     "bread omelette": ["bread", "omelette"],
 }
+# Combo parts eaten by the piece. A bare count on a combo with one of these ("3 idli sambar",
+# "2 chole bhature") counts that part only; the other part is one serving. "2 plate ..." still means
+# two servings of every part.
+PIECE_PARTS = {"idli", "dosa", "bhatura", "roti", "poori", "bread"}
 
 
 @dataclass
@@ -263,7 +268,10 @@ def read_quantity(tokens: list[str], keep: frozenset[str] = frozenset()) -> tupl
 
 
 def parse_item(text: str, catalog: Catalog) -> ParsedItem:
-    quantity, food_words = read_quantity(_tokenize(text))
+    # An item still containing "with" was kept whole by _expand because the full name (with "with")
+    # matched a dish such as "Poha with curd"; match that same string rather than "poha curd".
+    keep = frozenset({"with"}) if WITH_RE.search(text) else frozenset()
+    quantity, food_words = read_quantity(_tokenize(text), keep=keep)
     food_text = " ".join(food_words)
     matches = catalog.match(food_text, limit=4) if food_text else []
     notes: list[str] = []
@@ -324,8 +332,12 @@ def _expand(item: str, catalog: Catalog) -> list[str]:
             return [part for chunk in WITH_RE.split(item) for part in _expand(chunk, catalog)]
     food_text = normalize(" ".join(food_words))
     if food_text in COMBOS:
+        parts = COMBOS[food_text]
+        pieces = [part for part in parts if part in PIECE_PARTS]
+        if quantity.explicit and quantity.unit in (None, "piece") and len(pieces) == 1:
+            return [f"{quantity.value:g} {part}" if part in pieces else part for part in parts]
         servings = f"{quantity.value:g} " if quantity.explicit or quantity.vague else ""
-        return [f"{servings}{part}" for part in COMBOS[food_text]]
+        return [f"{servings}{part}" for part in parts]
     return [item]
 
 

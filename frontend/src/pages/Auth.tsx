@@ -1,22 +1,40 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Layout';
+import { Mascot, type Mood } from '@/components/Mascot';
 import { Button, Field, InlineError, Input } from '@/components/ui';
 import { messageOf } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
-export function AuthShell({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+export function AuthShell({
+  title,
+  mood,
+  children,
+  footer,
+}: {
+  title: string;
+  mood: Mood;
+  children: ReactNode;
+  footer: ReactNode;
+}) {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-12">
-      <Link to="/" className="mb-8 self-start">
-        <Logo />
-      </Link>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <div className="mt-6">{children}</div>
-      <p className="mt-6 text-[15px] text-stone-600">{footer}</p>
+    <div className="paper-dots min-h-dvh">
+      <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-12">
+        <Link to="/" viewTransition className="mb-6 self-start">
+          <Logo />
+        </Link>
+        <div className="relative rounded-2xl border-2 border-ink bg-white p-6 shadow-pop-lg">
+          <Mascot mood={mood} size={72} className="absolute -top-14 right-4" />
+          <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
+          <div className="mt-6">{children}</div>
+        </div>
+        <p className="mt-6 text-[15px]">{footer}</p>
+      </div>
     </div>
   );
 }
+
+const linkClass = 'font-bold underline decoration-pink decoration-2 underline-offset-4';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -41,11 +59,12 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      title="Sign in"
+      title="Welcome back"
+      mood={error ? 'worried' : 'waving'}
       footer={
         <>
           New here?{' '}
-          <Link to="/register" className="font-medium text-teal-700 hover:underline">
+          <Link to="/register" viewTransition className={linkClass}>
             Create an account
           </Link>
         </>
@@ -53,14 +72,7 @@ export function LoginPage() {
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email" htmlFor="email">
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <Field label="Password" htmlFor="password">
           <Input
@@ -73,7 +85,7 @@ export function LoginPage() {
           />
         </Field>
         <InlineError message={error} />
-        <Button type="submit" loading={busy} className="w-full">
+        <Button type="submit" loading={busy} size="lg" className="w-full">
           Sign in
         </Button>
       </form>
@@ -109,11 +121,12 @@ export function RegisterPage() {
 
   return (
     <AuthShell
-      title="Create your account"
+      title="Make your account"
+      mood={error ? 'worried' : 'happy'}
       footer={
         <>
           Already have one?{' '}
-          <Link to="/login" className="font-medium text-teal-700 hover:underline">
+          <Link to="/login" viewTransition className={linkClass}>
             Sign in
           </Link>
         </>
@@ -121,24 +134,10 @@ export function RegisterPage() {
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Your name" htmlFor="name">
-          <Input
-            id="name"
-            autoComplete="given-name"
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          <Input id="name" autoComplete="given-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Email" htmlFor="email">
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <Field label="Password" htmlFor="password" hint="At least 8 characters.">
           <Input
@@ -153,7 +152,7 @@ export function RegisterPage() {
           />
         </Field>
         <InlineError message={error} />
-        <Button type="submit" loading={busy} className="w-full">
+        <Button type="submit" loading={busy} size="lg" className="w-full">
           Create account
         </Button>
       </form>

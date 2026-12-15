@@ -1,0 +1,66 @@
+// Every public number on the landing page lives here, next to where it comes from, so a re-run of an
+// evaluation changes one file. Sources: backend/eval/results/parser_eval.md and coach_eval.md.
+
+export interface Stat {
+  value: number;
+  decimals?: number;
+  prefix?: string;
+  suffix?: string;
+  label: string;
+  footnote: string;
+}
+
+export const CLAIMS = {
+  parser: {
+    value: 94,
+    suffix: '%',
+    label: 'right food picked',
+    footnote: 'Top-1 food match on the items of 40 held-out test meals the parser was never tuned on.',
+  } satisfies Stat,
+  coach: {
+    value: 0.21,
+    decimals: 2,
+    suffix: ' kg',
+    label: 'weekly miss vs goal',
+    footnote:
+      'Average gap between planned and actual weekly change for 500 fresh simulated users (0.205 kg); a fixed formula missed by 0.444 kg. A simulation, not a clinical trial.',
+  } satisfies Stat,
+  flaggedStat: {
+    value: 286,
+    label: 'suspicious recipes flagged',
+    footnote: 'Of 1,014 INDB recipes, mostly fried foods with all the frying oil counted. Values are never edited; they carry a warning.',
+  } satisfies Stat,
+  foods: {
+    value: 1050,
+    label: 'foods, Indian first',
+    footnote: '1,014 INDB recipes plus 36 USDA staples like milk, eggs and fruit.',
+  } satisfies Stat,
+  flagged: { value: 286, of: '1,014' },
+};
+
+export const ENGINEERING: { title: string; body: string }[] = [
+  {
+    title: 'A parser, not a chatbot',
+    body: 'Tokenising, Hindi and English number words, household units (katori, plate, glass), then a character-trigram index narrows 1,800 food names to 30 candidates for fuzzy scoring: 6.4× faster with the same answers, quick enough for search-as-you-type. Deterministic, so results are repeatable.',
+  },
+  {
+    title: 'A coach that weighs evidence',
+    body: 'The formula estimate is a prior; your intake and weight trend give a data estimate. They are combined by precision weighting, so the target moves to your data only as fast as your data earns it, inside safety caps.',
+  },
+  {
+    title: 'Offline-first logging',
+    body: 'Meals are written to an IndexedDB outbox first and sent with a client-generated id. The server stores each id once per user, so retries after a dropped connection never double-log a meal.',
+  },
+  {
+    title: 'A real app shell',
+    body: 'A hand-written service worker caches the app so it opens without a network, and recent reads are cached on the device. Food search and meal parsing still need a connection.',
+  },
+  {
+    title: 'Production plumbing',
+    body: 'Versioned Alembic migrations (with a drift test), token-bucket rate limits on sign-in, JWT auth, and CI that runs the backend and frontend test suites.',
+  },
+  {
+    title: 'Honest evaluation',
+    body: 'Held-out sets run once, paired confidence intervals, and ship rules written down before the run. A Kalman-filter coach and a learned food-match ranker were built and tested this way. Neither beat the current version on held-out data, so neither shipped, and the reports say so.',
+  },
+];

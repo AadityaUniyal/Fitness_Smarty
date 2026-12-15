@@ -1,0 +1,161 @@
+// Mirrors backend/app/schemas.py. Dates are ISO strings (YYYY-MM-DD).
+
+export type Sex = 'male' | 'female';
+export type Activity = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+export type GoalKind = 'lose' | 'maintain' | 'gain';
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type Confidence = 'high' | 'medium' | 'low';
+
+export interface TokenOut {
+  access_token: string;
+  token_type: string;
+}
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  is_demo: boolean;
+  onboarded: boolean;
+  sex: Sex | null;
+  birth_year: number | null;
+  height_cm: number | null;
+  activity: Activity | null;
+  goal_kind: GoalKind | null;
+  goal_rate_kg_per_week: number | null;
+}
+
+export interface ProfileIn {
+  name: string;
+  sex: Sex;
+  birth_year: number;
+  height_cm: number;
+  weight_kg: number;
+  activity: Activity;
+  goal_kind: GoalKind;
+  goal_rate_kg_per_week: number;
+}
+
+export interface Food {
+  code: string;
+  name: string;
+  kcal_100g: number;
+  protein_100g: number;
+  carbs_100g: number;
+  fat_100g: number;
+  serving_unit: string | null;
+  serving_g: number | null;
+  source: string;
+  quality_flags: string[];
+  quality_notes: string[];
+}
+
+export interface Nutrients {
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
+
+export interface ParsedItem {
+  text: string;
+  quantity: number;
+  unit: string | null;
+  food: Food | null;
+  grams: number;
+  nutrients: Nutrients;
+  confidence: Confidence | 'none';
+  notes: string[];
+  alternatives: Food[];
+}
+
+export interface ParseOut {
+  items: ParsedItem[];
+  totals: Nutrients;
+}
+
+export interface LogItemIn {
+  food_code?: string;
+  grams: number;
+  portion_text?: string;
+  custom_name?: string;
+  custom_kcal?: number;
+  custom_protein_g?: number;
+  custom_carbs_g?: number;
+  custom_fat_g?: number;
+}
+
+export interface LogIn {
+  /** Client-generated id that makes the write idempotent: a retried request is stored once. */
+  client_id?: string;
+  eaten_on: string;
+  meal: Meal;
+  items: LogItemIn[];
+}
+
+export interface LogEntry extends Nutrients {
+  id: number;
+  eaten_on: string;
+  meal: Meal;
+  food_code: string | null;
+  name: string;
+  portion_text: string;
+  grams: number;
+}
+
+export interface Day {
+  date: string;
+  entries: LogEntry[];
+  totals: Nutrients;
+}
+
+export interface DailyTotal {
+  date: string;
+  kcal: number;
+  protein_g: number;
+  entries: number;
+}
+
+export interface Weight {
+  id: number;
+  measured_on: string;
+  weight_kg: number;
+}
+
+export interface TrendPoint {
+  date: string;
+  weight_kg: number | null;
+  trend_kg: number;
+}
+
+export interface Target {
+  week_start: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  tdee: number;
+  tdee_sd: number;
+  confidence: Confidence;
+  explanation: string[];
+}
+
+export interface Coach {
+  target: Target;
+  formula_tdee: number;
+  data_tdee: number | null;
+  weight_slope_kg_per_week: number | null;
+  avg_logged_intake: number | null;
+  logged_days: number;
+  weigh_ins: number;
+  window_days: number;
+  history: Target[];
+}
+
+export interface TodayView {
+  date: string;
+  target: Target;
+  day: Day;
+  latest_weight: Weight | null;
+  trend_kg: number | null;
+}

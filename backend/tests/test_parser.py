@@ -105,6 +105,20 @@ def test_combo_expands_into_parts(catalog):
     assert [(i.food.code, i.quantity, i.unit) for i in items] == [("D1", 2, None), ("C1", 2, None)]
 
 
+def test_bare_count_on_a_combo_counts_the_piece_part_only(catalog):
+    # "3 roti dal" is three rotis and one bowl of dal, not three bowls of dal.
+    items = parse_meal("3 roti dal", catalog)
+    assert [(i.food.code, i.quantity) for i in items] == [("R1", 3), ("D1", 1)]
+    assert items[1].grams == pytest.approx(250)
+    items = parse_meal("teen dal roti", catalog)
+    assert [(i.food.code, i.quantity) for i in items] == [("D1", 1), ("R1", 3)]
+
+
+def test_combo_without_a_piece_part_scales_every_part(catalog):
+    items = parse_meal("2 dal chawal", catalog)
+    assert [(i.food.code, i.quantity) for i in items] == [("D1", 2), ("C1", 2)]
+
+
 def test_flagged_food_is_low_confidence(catalog):
     [item] = parse_meal("1 poori", catalog)
     assert item.food.code == "F1" and item.confidence == "low"

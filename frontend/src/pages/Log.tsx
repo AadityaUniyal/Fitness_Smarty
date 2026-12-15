@@ -1,66 +1,68 @@
-import { Pencil, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Pencil, Plus, Search, Trash2, WifiOff } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { DraftRow } from '@/components/DraftRow';
+import { Mascot } from '@/components/Mascot';
 import {
+  Badge,
   Button,
   Card,
-  EmptyState,
   ErrorState,
   InlineError,
   Input,
-  PageHeader,
   Segmented,
   Spinner,
+  cx,
   inputClass,
 } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
+import { activeItem, withoutActiveItem } from '@/lib/autocomplete';
 import { addDays, defaultMeal, localToday, relativeDay } from '@/lib/dates';
-import { draftFromParsed, draftTotals, emptyDraft, problemWith, toLogItem, type DraftItem } from '@/lib/draft';
-import { MEAL_LABELS, MEALS, kcal, num } from '@/lib/format';
-import type { Day, LogEntry, Meal } from '@/lib/types';
+import {
+  draftFromParsed,
+  draftTotals,
+  emptyDraft,
+  problemWith,
+  toLogItem,
+  withFood,
+  withGrams,
+  type DraftItem,
+} from '@/lib/draft';
+import { MEAL_LABELS, MEALS, kcal, num, sourceLabel } from '@/lib/format';
+import { outbox } from '@/lib/outbox';
+import { rankRecents, recentFoods, rememberFoods } from '@/lib/recents';
+import { useOnline, usePendingMeals, useReloadOnSync } from '@/lib/sync';
+import type { Day, Food, LogEntry, Meal } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 
-const EXAMPLES = ['2 roti, ek katori dal aur thoda chawal', 'poha with curd and chai', '3 idli sambar', '1 plate rajma chawal'];
+const EXAMPLES = ['2 roti, ek katori dal aur thoda chawal', 'poha with curd and chai', 'do paratha aur dahi', '1 plate rajma chawal'];
+
+const isMeal = (m: string | null): m is Meal => m !== null && (MEALS as string[]).includes(m);
 
 export function LogPage() {
   const today = localToday();
+  const [params] = useSearchParams();
   const [date, setDate] = useState(today);
-  const [meal, setMeal] = useState<Meal>(defaultMeal());
+  const [meal, setMeal] = useState<Meal>(() => (isMeal(params.get('meal')) ? (params.get('meal') as Meal) : defaultMeal()));
   const day = useAsync(() => api.day(date), [date]);
+  useReloadOnSync(day.reload);
 
   return (
     <div>
-      <PageHeader title="Log food" subtitle="Type a meal the way you’d say it, check what Smarty found, then add it." />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <div className="space-y-4 lg:col-span-3">
-          <Card>
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="log-date" className="block text-sm font-medium text-stone-800">
-                  Day
-                </label>
-                <input
-                  id="log-date"
-                  type="date"
-                  className={`${inputClass} w-auto py-2`}
-                  value={date}
-                  min={addDays(today, -60)}
-                  max={today}
-                  onChange={(e) => e.target.value && setDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <p className="text-sm font-medium text-stone-800">Meal</p>
-                <Segmented
-                  label="Meal"
-                  value={meal}
-                  onChange={setMeal}
-                  options={MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] }))}
-                />
-              </div>
-            </div>
-          </Card>
-          <Composer date={date} meal={meal} onSaved={day.reload} />
+      <header className="mb-6">
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Bolo, kya khaaya?</h1>
+        <p className="mt-1 text-[15px] text-ink-soft">Type a meal the way you’d say it, check what Smarty found, add it.</p>
+      </header>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <Composer
+            date={date}
+            today={today}
+            meal={meal}
+            onDate={setDate}
+            onMeal={setMeal}
+            initialText={params.get('q') ?? ''}
+          />
         </div>
         <div className="lg:col-span-2">
           <DayLog date={date} today={today} day={day.data} error={day.error} onRetry={day.reload} onChanged={day.reload} />
@@ -70,23 +72,79 @@ export function LogPage() {
   );
 }
 
-function Composer({ date, meal, onSaved }: { date: string; meal: Meal; onSaved: () => void }) {
-  const [text, setText] = useState('');
-  const [items, setItems] = useState<DraftItem[] | null>(null);
+/** Suggestions for the item being typed, fetched as you type (debounced, latest request wins). */
+function useSuggestions(text: string, enabled: boolean) {
+  const [foods, setFoods] = useState<Food[]>([]);
+  const query = activeItem(text).query.trim();
+  useEffect(() => {
+    if (!enabled || query.length < 2) {
+      setFoods([]);
+      return;
+    }
+    let current = true;
+    const timer = setTimeout(() => {
+      api.searchFoods(query, 6).then(
+        (found) => current && setFoods(found),
+        () => current && setFoods([]),
+      );
+    }, 180);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query, enabled]);
+  return foods;
+}
+
+interface ComposerProps {
+  date: string;
+  today: string;
+  meal: Meal;
+  onDate: (date: string) => void;
+  onMeal: (meal: Meal) => void;
+  initialText: string;
+}
+
+function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerProps) {
+  const online = useOnline();
+  const listId = useId();
+  const [text, setText] = useState(initialText);
+  const [items, setItems] = useState<DraftItem[]>([]);
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [recents, setRecents] = useState(() => rankRecents(recentFoods()).slice(0, 8));
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(-1);
+  const suggestions = useSuggestions(text, online && open);
+  const showList = open && suggestions.length > 0;
+  const started = useRef(false);
+
+  // Arriving from Today with a meal already typed: read it straight away.
+  useEffect(() => {
+    if (initialText && !started.current) {
+      started.current = true;
+      void read(initialText);
+    }
+    // Runs once for the text the page was opened with.
+  }, []);
 
   async function read(input: string) {
-    const meal = input.trim();
-    if (!meal) return;
+    const said = input.trim();
+    if (!said || parsing || !online) return;
     setParsing(true);
+    setOpen(false);
     setError(null);
     setNotice(null);
     try {
-      const parsed = await api.parseMeal(meal);
-      setItems(parsed.items.map(draftFromParsed));
+      const parsed = await api.parseMeal(said);
+      if (parsed.items.length === 0) {
+        setError('No foods found in that. Separate foods with commas, like “2 roti, dal, salad”, or search the database.');
+        return;
+      }
+      setItems((list) => [...list, ...parsed.items.map(draftFromParsed)]);
+      setText('');
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -94,25 +152,63 @@ function Composer({ date, meal, onSaved }: { date: string; meal: Meal; onSaved: 
     }
   }
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    void read(text);
+  function pick(food: Food) {
+    const { count } = activeItem(text);
+    let item = withFood(emptyDraft(), food);
+    if (count !== null) {
+      const grams = Math.round(count * (food.serving_g ?? 100));
+      item = { ...withGrams(item, grams), portion: food.serving_unit ? `${count} ${food.serving_unit}` : `${grams} g` };
+    }
+    setItems((list) => [...list, item]);
+    setText(withoutActiveItem(text));
+    setOpen(false);
+    setHighlight(-1);
+    setNotice(null);
   }
 
-  const problem = items?.map(problemWith).find(Boolean) ?? null;
-  const totals = items ? draftTotals(items) : null;
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (showList && e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlight((h) => (h + 1) % suggestions.length);
+    } else if (showList && e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlight((h) => (h <= 0 ? suggestions.length - 1 : h - 1));
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (showList && highlight >= 0) pick(suggestions[highlight]);
+      else void read(text);
+    }
+  }
+
+  function addRecent(index: number) {
+    const r = recents[index];
+    setNotice(null);
+    setItems((list) => [...list, { ...withGrams(withFood(emptyDraft(), r.food), r.grams), portion: r.portion }]);
+  }
+
+  const problem = items.map(problemWith).find(Boolean) ?? null;
+  const totals = draftTotals(items);
 
   async function save() {
-    if (!items?.length || problem) return;
+    if (!items.length || problem) return;
     setSaving(true);
     setError(null);
     try {
-      await api.addToLog({ eaten_on: date, meal, items: items.map(toLogItem) });
+      const where = `${MEAL_LABELS[meal].toLowerCase()}, ${relativeDay(date, today).toLowerCase()}`;
+      // A synced meal reloads the day through the outbox's "synced" event.
+      const result = await outbox.submit({ eaten_on: date, meal, items: items.map(toLogItem) }, MEAL_LABELS[meal], totals);
+      rememberFoods(items.flatMap((i) => (i.food ? [{ food: i.food, grams: i.grams, portion: i.portion }] : [])));
+      setRecents(rankRecents(recentFoods()).slice(0, 8));
       const count = items.length === 1 ? '1 item' : `${items.length} items`;
-      setNotice(`Added ${count} to ${MEAL_LABELS[meal].toLowerCase()}, ${relativeDay(date).toLowerCase()}.`);
-      setItems(null);
+      setNotice(
+        result === 'synced'
+          ? `Added ${count} to ${where}.`
+          : `Saved ${count} for ${where} on this device. It will sync when you’re back online.`,
+      );
+      setItems([]);
       setText('');
-      onSaved();
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -120,53 +216,153 @@ function Composer({ date, meal, onSaved }: { date: string; meal: Meal; onSaved: 
     }
   }
 
-  const update = (key: string, next: DraftItem) => setItems((list) => list!.map((i) => (i.key === key ? next : i)));
-  const remove = (key: string) => setItems((list) => list!.filter((i) => i.key !== key));
+  const update = (key: string, next: DraftItem) => setItems((list) => list.map((i) => (i.key === key ? next : i)));
+  const remove = (key: string) => setItems((list) => list.filter((i) => i.key !== key));
 
   return (
     <Card>
-      <form onSubmit={submit} className="space-y-3">
-        <label htmlFor="meal-text" className="block text-sm font-medium text-stone-800">
-          What did you eat?
-        </label>
-        <textarea
-          id="meal-text"
-          rows={3}
-          maxLength={500}
-          className={`${inputClass} w-full resize-y`}
-          placeholder="2 roti, ek katori dal aur thoda chawal"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void read(text);
-            }
-          }}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" loading={parsing} disabled={!text.trim()}>
-            Find foods
-          </Button>
-          {!items && (
-            <Button variant="ghost" onClick={() => setItems([emptyDraft()])}>
-              Search the database instead
-            </Button>
+      <form
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void read(text);
+        }}
+        className="space-y-3"
+      >
+        <div className="flex items-end gap-3">
+          <Mascot mood={parsing ? 'thinking' : items.length ? 'happy' : 'waving'} size={56} className="shrink-0" />
+          <label htmlFor="meal-text" className="mb-1 block text-lg font-extrabold">
+            {parsing ? 'Reading your meal…' : items.length ? 'Anything else?' : 'What did you eat?'}
+          </label>
+        </div>
+
+        <div className="relative">
+          <textarea
+            id="meal-text"
+            rows={2}
+            maxLength={500}
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={showList && highlight >= 0 ? `${listId}-${highlight}` : undefined}
+            className={`${inputClass} w-full resize-y text-lg`}
+            placeholder={items.length ? 'Add more, like “ek glass lassi”' : '2 roti, ek katori dal aur thoda chawal'}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setOpen(true);
+              setHighlight(-1);
+            }}
+            onBlur={() => setTimeout(() => setOpen(false), 150)}
+            onKeyDown={onKeyDown}
+          />
+          {showList && (
+            <ul
+              id={listId}
+              role="listbox"
+              aria-label="Matching foods"
+              className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border-2 border-ink bg-white shadow-pop"
+            >
+              {suggestions.map((food, i) => (
+                <li
+                  key={food.code}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === highlight}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pick(food);
+                  }}
+                  onMouseEnter={() => setHighlight(i)}
+                  className={cx(
+                    'flex cursor-pointer items-center justify-between gap-3 px-3 py-2',
+                    i === highlight ? 'bg-lime-soft' : '',
+                  )}
+                >
+                  <span className="min-w-0 truncate font-semibold">{food.name}</span>
+                  <span className="shrink-0 text-sm text-ink-soft">
+                    {num(food.kcal_100g)} kcal/100 g · {sourceLabel(food.source)}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-        {!items && !text && (
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Segmented
+            label="Meal"
+            size="sm"
+            value={meal}
+            onChange={onMeal}
+            options={MEALS.map((m) => ({ value: m, label: MEAL_LABELS[m] }))}
+          />
+          <label htmlFor="log-date" className="sr-only">
+            Day
+          </label>
+          <input
+            id="log-date"
+            type="date"
+            className={`${inputClass} w-auto py-1 text-sm font-semibold`}
+            value={date}
+            min={addDays(today, -60)}
+            max={today}
+            onChange={(e) => e.target.value && onDate(e.target.value)}
+          />
+        </div>
+
+        {!online && (
+          <p className="flex items-center gap-2 rounded-xl border-2 border-ink bg-blue-soft px-3 py-2 text-sm font-semibold">
+            <WifiOff className="size-4 shrink-0" aria-hidden />
+            Reading meals and searching foods need a connection. You can still add your usuals or enter a food
+            yourself, and it will sync later.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" loading={parsing} disabled={!text.trim() || !online}>
+            {items.length ? 'Add these' : 'Find foods'}
+          </Button>
+          <Button variant="ghost" onClick={() => setItems((list) => [...list, emptyDraft()])}>
+            {online ? (
+              <>
+                <Search className="size-4" aria-hidden /> Search the database
+              </>
+            ) : (
+              'Enter a food myself'
+            )}
+          </Button>
+        </div>
+
+        {recents.length > 0 && (
           <div>
-            <p className="text-sm text-stone-500">Try one of these:</p>
+            <p className="text-sm font-bold text-ink-soft">Your usuals</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {recents.map((r, i) => (
+                <button
+                  key={r.food.code}
+                  type="button"
+                  onClick={() => addRecent(i)}
+                  className="flex items-center gap-1 rounded-full border-2 border-ink bg-lime-soft px-3 py-1 text-sm font-semibold transition-transform hover:-translate-y-0.5"
+                >
+                  <Plus className="size-3.5" strokeWidth={3} aria-hidden />
+                  {r.food.name} <span className="text-ink-soft">· {r.portion}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {items.length === 0 && !text && online && (
+          <div>
+            <p className="text-sm font-bold text-ink-soft">Or try one of these</p>
             <div className="mt-1.5 flex flex-wrap gap-2">
               {EXAMPLES.map((example) => (
                 <button
                   key={example}
                   type="button"
-                  onClick={() => {
-                    setText(example);
-                    void read(example);
-                  }}
-                  className="rounded-full border border-stone-300 bg-white px-3 py-1 text-sm text-stone-700 hover:border-teal-600 hover:text-teal-800"
+                  onClick={() => void read(example)}
+                  className="rounded-full border-2 border-ink bg-white px-3 py-1 text-sm font-semibold transition-transform hover:-translate-y-0.5 hover:bg-pink-soft"
                 >
                   {example}
                 </button>
@@ -179,65 +375,45 @@ function Composer({ date, meal, onSaved }: { date: string; meal: Meal; onSaved: 
       <div className="mt-3 space-y-3">
         <InlineError message={error} />
         {notice && (
-          <p role="status" className="rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900">
+          <p role="status" className="animate-pop-in rounded-xl border-2 border-ink bg-lime px-3 py-2 text-sm font-bold">
             {notice}
           </p>
         )}
       </div>
 
-      {items && (
-        <div className="mt-5 border-t border-stone-200 pt-5">
-          {items.length === 0 ? (
-            <EmptyState
-              title="No foods found in that"
-              body="List foods separated by commas, like “2 roti, dal, salad”, or search the database."
-              action={
-                <Button variant="secondary" size="sm" onClick={() => setItems([emptyDraft()])}>
-                  Search the database
-                </Button>
-              }
-            />
-          ) : (
-            <ul className="divide-y divide-stone-100">
-              {items.map((item) => (
-                <DraftRow
-                  key={item.key}
-                  item={item}
-                  onChange={(next) => update(item.key, next)}
-                  onRemove={() => remove(item.key)}
-                />
-              ))}
-            </ul>
-          )}
+      {items.length > 0 && (
+        <div className="mt-5 border-t-2 border-dashed border-ink/30 pt-5">
+          <ul className="space-y-3">
+            {items.map((item, i) => (
+              <DraftRow
+                key={item.key}
+                item={item}
+                delayMs={Math.min(i, 5) * 70}
+                onChange={(next) => update(item.key, next)}
+                onRemove={() => remove(item.key)}
+              />
+            ))}
+          </ul>
 
-          <button
-            type="button"
-            className="mt-2 text-sm font-medium text-teal-700 hover:underline"
-            onClick={() => setItems((list) => [...(list ?? []), emptyDraft()])}
-          >
-            + Add another food
-          </button>
-
-          {totals && items.length > 0 && (
-            <div className="mt-5 rounded-lg bg-stone-50 p-4">
-              <div className="flex items-baseline justify-between">
-                <p className="font-medium">Total</p>
-                <p className="text-lg font-semibold tabular-nums">{kcal(totals.kcal)}</p>
-              </div>
-              <p className="mt-1 text-sm text-stone-600">
-                Protein {num(totals.protein_g)} g · Carbs {num(totals.carbs_g)} g · Fat {num(totals.fat_g)} g
-              </p>
-              {problem && <p className="mt-3 text-sm text-amber-900">{problem}</p>}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={save} loading={saving} disabled={Boolean(problem)}>
-                  Add to {MEAL_LABELS[meal].toLowerCase()}
-                </Button>
-                <Button variant="ghost" onClick={() => setItems(null)}>
-                  Discard
-                </Button>
-              </div>
+          <div className="mt-5 rounded-2xl border-2 border-ink bg-sun-soft p-4 shadow-pop-sm">
+            <div className="flex items-baseline justify-between">
+              <p className="font-extrabold">Total</p>
+              <p className="text-2xl font-extrabold tabular-nums">{kcal(totals.kcal)}</p>
             </div>
-          )}
+            <p className="mt-1 text-sm font-semibold">
+              Protein {num(totals.protein_g)} g · Carbs {num(totals.carbs_g)} g · Fat {num(totals.fat_g)} g
+            </p>
+            {problem && <p className="mt-3 text-sm font-semibold">{problem}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button onClick={save} loading={saving} disabled={Boolean(problem)}>
+                Add to {MEAL_LABELS[meal].toLowerCase()}
+                {date !== today && `, ${relativeDay(date, today).toLowerCase()}`}
+              </Button>
+              <Button variant="ghost" onClick={() => setItems([])}>
+                Clear
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </Card>
@@ -255,6 +431,7 @@ interface DayLogProps {
 
 function DayLog({ date, today, day, error, onRetry, onChanged }: DayLogProps) {
   const title = relativeDay(date, today);
+  const waiting = usePendingMeals().filter((p) => p.body.eaten_on === date);
   if (!day) {
     if (error) return <ErrorState message={error} onRetry={onRetry} />;
     return (
@@ -264,15 +441,36 @@ function DayLog({ date, today, day, error, onRetry, onChanged }: DayLogProps) {
     );
   }
   return (
-    <Card title={title} action={<p className="text-[15px] font-medium tabular-nums">{kcal(day.totals.kcal)}</p>}>
+    <Card
+      title={title}
+      tone="cream"
+      action={<p className="rounded-full border-2 border-ink bg-white px-3 py-0.5 font-extrabold tabular-nums">{kcal(day.totals.kcal)}</p>}
+    >
+      {error && (
+        <div className="mb-3">
+          <InlineError message={`Couldn’t refresh this day. ${error}`} />
+        </div>
+      )}
+      {waiting.length > 0 && (
+        <div className="mb-4 space-y-1.5">
+          {waiting.map((p) => (
+            <p key={p.client_id} className="flex items-center justify-between gap-2 text-sm">
+              <span className="font-semibold">
+                {p.label}: {p.body.items.length === 1 ? '1 item' : `${p.body.items.length} items`}
+              </span>
+              <Badge tone="blue">Waiting to sync</Badge>
+            </p>
+          ))}
+        </div>
+      )}
       {day.entries.length === 0 ? (
-        <p className="text-[15px] text-stone-600">Nothing logged for this day yet.</p>
+        <p className="text-[15px] text-ink-soft">Nothing logged for this day yet.</p>
       ) : (
         <div className="space-y-5">
           {MEALS.filter((m) => day.entries.some((e) => e.meal === m)).map((m) => (
             <section key={m}>
-              <h3 className="text-sm font-semibold text-stone-700">{MEAL_LABELS[m]}</h3>
-              <ul className="mt-1 divide-y divide-stone-100">
+              <h3 className="text-sm font-extrabold tracking-wide uppercase">{MEAL_LABELS[m]}</h3>
+              <ul className="mt-1 divide-y-2 divide-dashed divide-ink/15">
                 {day.entries
                   .filter((e) => e.meal === m)
                   .map((entry) => (
@@ -321,19 +519,19 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
     <li className="py-2.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] text-stone-900">{entry.name}</p>
-          <p className="text-sm text-stone-500">
+          <p className="text-[15px] font-semibold">{entry.name}</p>
+          <p className="text-sm text-ink-soft">
             {entry.portion_text && entry.portion_text !== `${entry.grams} g` ? `${entry.portion_text} · ` : ''}
             {num(entry.grams)} g
           </p>
         </div>
-        <p className="shrink-0 text-[15px] tabular-nums">{num(entry.kcal)}</p>
+        <p className="shrink-0 font-bold tabular-nums">{num(entry.kcal)}</p>
         <div className="-mr-2 flex shrink-0">
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
             aria-label={`Change amount of ${entry.name}`}
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+            className="rounded-lg p-1.5 text-ink-soft hover:bg-ink/5 hover:text-ink"
           >
             <Pencil className="size-4" aria-hidden />
           </button>
@@ -342,7 +540,7 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
             disabled={busy}
             onClick={() => void run(() => api.deleteEntry(entry.id))}
             aria-label={`Delete ${entry.name}`}
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-red-50 hover:text-red-700"
+            className="rounded-lg p-1.5 text-ink-soft hover:bg-tomato-soft hover:text-ink"
           >
             <Trash2 className="size-4" aria-hidden />
           </button>
@@ -350,7 +548,7 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
       </div>
       {editing && (
         <form onSubmit={saveGrams} className="mt-2 flex items-center gap-2">
-          <label htmlFor={`entry-${entry.id}`} className="text-sm text-stone-700">
+          <label htmlFor={`entry-${entry.id}`} className="text-sm font-bold">
             Amount
           </label>
           <Input
@@ -361,13 +559,17 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
             value={grams}
             onChange={(e) => setGrams(e.target.value)}
           />
-          <span className="text-sm text-stone-700">g</span>
+          <span className="text-sm">g</span>
           <Button type="submit" size="sm" loading={busy}>
             Save
           </Button>
         </form>
       )}
-      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      {error && (
+        <div className="mt-2">
+          <InlineError message={error} />
+        </div>
+      )}
     </li>
   );
 }

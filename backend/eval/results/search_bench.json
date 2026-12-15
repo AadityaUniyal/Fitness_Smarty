@@ -1,0 +1,360 @@
+{
+ "catalog": {
+  "foods": 1050,
+  "index_docs": 1777,
+  "trigrams": 1871
+ },
+ "candidates_k": 30,
+ "n_match_queries": 250,
+ "n_search_queries": 64,
+ "rounds": 5,
+ "match_latency": {
+  "before": {
+   "p50_ms": 40.701,
+   "p95_ms": 140.97,
+   "mean_ms": 55.348
+  },
+  "indexed": {
+   "p50_ms": 6.404,
+   "p95_ms": 29.221,
+   "mean_ms": 9.675
+  },
+  "ranker": {
+   "p50_ms": 10.183,
+   "p95_ms": 42.664,
+   "mean_ms": 15.123
+  }
+ },
+ "search_latency": {
+  "before": {
+   "p50_ms": 18.121,
+   "p95_ms": 107.71,
+   "mean_ms": 33.456
+  },
+  "indexed": {
+   "p50_ms": 2.423,
+   "p95_ms": 14.472,
+   "mean_ms": 4.146
+  },
+  "ranker": {
+   "p50_ms": 2.405,
+   "p95_ms": 14.376,
+   "mean_ms": 4.354
+  }
+ },
+ "candidate_recall": {
+  "dev_items": "46/46",
+  "synthetic_val": "164/164",
+  "synthetic_val_by_k": {
+   "5": 0.9756,
+   "10": 0.9817,
+   "20": 0.9939,
+   "30": 1.0,
+   "50": 1.0
+  }
+ },
+ "agreement_indexed_vs_before": {
+  "top1": "242/250",
+  "decision": "250/250",
+  "top3": "174/250"
+ },
+ "disagreements": [
+  {
+   "query": "maggi",
+   "before": [
+    [
+     "Ghee",
+     61.5
+    ],
+    [
+     "Finger millet cake (Ragi cake)",
+     51.1
+    ],
+    [
+     "Finger millet biscuit (Ragi biscuit)",
+     51.1
+    ]
+   ],
+   "indexed": [
+    [
+     "Finger millet cake (Ragi cake)",
+     51.1
+    ],
+    [
+     "Finger millet biscuit (Ragi biscuit)",
+     51.1
+    ],
+    [
+     "Mango",
+     49.5
+    ]
+   ]
+  },
+  {
+   "query": "chicken biryani",
+   "before": [
+    [
+     "Chicken walnut sandwich (Chicken aur akhrot ke sandwich)",
+     72.5
+    ],
+    [
+     "Chicken yakhni",
+     72.3
+    ],
+    [
+     "Broccoli chicken ala king",
+     70.0
+    ]
+   ],
+   "indexed": [
+    [
+     "Chicken yakhni",
+     72.3
+    ],
+    [
+     "Chicken breast (roasted)",
+     65.4
+    ],
+    [
+     "Handi chicken",
+     64.1
+    ]
+   ]
+  },
+  {
+   "query": "au pakoda wala",
+   "before": [
+    [
+     "Cauliflower au gratin",
+     64.5
+    ],
+    [
+     "Consomme au vermicelli",
+     58.5
+    ],
+    [
+     "Mixed vegetable pakora/pakoda",
+     58.5
+    ]
+   ],
+   "indexed": [
+    [
+     "Mixed vegetable pakora/pakoda",
+     58.5
+    ],
+    [
+     "Masala green chilli pakora/pakoda (Hari mirch kay pakode)",
+     56.0
+    ],
+    [
+     "Potato pakora/pakoda (Aloo pakoda)",
+     50.5
+    ]
+   ]
+  },
+  {
+   "query": "ghar ka and besan spinahc parantha",
+   "before": [
+    [
+     "Pea parantha/paratha (Matar ka parantha/paratha)",
+     51.0
+    ],
+    [
+     "Potato parantha/paratha (Aloo ka parantha/paratha)",
+     51.0
+    ],
+    [
+     "Radish parantha/paratha (Mooli ka parantha/paratha)",
+     51.0
+    ]
+   ],
+   "indexed": [
+    [
+     "Besan and spinach parantha/paratha (Besan aur palak ka parantha/paratha)",
+     52.7
+    ],
+    [
+     "Pea parantha/paratha (Matar ka parantha/paratha)",
+     51.0
+    ],
+    [
+     "Potato parantha/paratha (Aloo ka parantha/paratha)",
+     51.0
+    ]
+   ]
+  },
+  {
+   "query": "bsn chylla wala",
+   "before": [
+    [
+     "Dalma",
+     41.0
+    ],
+    [
+     "Gram flour chilla/cheela (Besan chilla/cheela)",
+     37.7
+    ],
+    [
+     "Boiled rice (Uble chawal)",
+     32.5
+    ]
+   ],
+   "indexed": [
+    [
+     "Gram flour chilla/cheela (Besan chilla/cheela)",
+     37.7
+    ],
+    [
+     "Boiled rice (Uble chawal)",
+     32.5
+    ],
+    [
+     "Walnuts",
+     27.5
+    ]
+   ]
+  },
+  {
+   "query": "ghar ka black forest gate",
+   "before": [
+    [
+     "Sarson ka saag",
+     48.5
+    ],
+    [
+     "Apple cake (Seb ka cake)",
+     48.5
+    ],
+    [
+     "Egg halwa (Ande ka halwa)",
+     48.5
+    ]
+   ],
+   "indexed": [
+    [
+     "Black forest gateau",
+     51.2
+    ],
+    [
+     "Carrot cake (Gajar ka cake)",
+     48.5
+    ],
+    [
+     "Carrot halwa (Gajar ka halwa)",
+     48.5
+    ]
+   ]
+  },
+  {
+   "query": "homemades chicken and chise souffl",
+   "before": [
+    [
+     "Cheese and mushroom tart",
+     56.5
+    ],
+    [
+     "Cheese pizza",
+     51.0
+    ],
+    [
+     "Chicken stew",
+     51.0
+    ]
+   ],
+   "indexed": [
+    [
+     "Chicken and cheese souffle",
+     64.3
+    ],
+    [
+     "Chicken stew",
+     51.0
+    ],
+    [
+     "Chicken stock",
+     51.0
+    ]
+   ]
+  },
+  {
+   "query": "cihckpea wala",
+   "before": [
+    [
+     "Dalma",
+     49.0
+    ],
+    [
+     "Chicken salad",
+     48.2
+    ],
+    [
+     "Chickpea flour cookies (Sweet besan rounds/cookies)",
+     44.0
+    ]
+   ],
+   "indexed": [
+    [
+     "Chickpea flour cookies (Sweet besan rounds/cookies)",
+     44.0
+    ],
+    [
+     "Chicken walnut sandwich (Chicken aur akhrot ke sandwich)",
+     44.0
+    ],
+    [
+     "Garlic chickpea soup (Lahasun aur chane ka shoraba)",
+     42.3
+    ]
+   ]
+  }
+ ],
+ "prefix_examples": {
+  "pan": [
+   "Pancake",
+   "Paneer soup",
+   "Paneer curry",
+   "Shahi paneer",
+   "Paneer kheer"
+  ],
+  "pane": [
+   "Paneer soup",
+   "Paneer curry",
+   "Shahi paneer",
+   "Paneer kheer",
+   "Kadhai Paneer"
+  ],
+  "chol": [
+   "Chickpeas curry (Safed channa curry)",
+   "Green chickpeas pulao (Choliya pulao/Hare chane ka pulao)",
+   "Pear chocholate sunday",
+   "Vegetable chowmein",
+   "Choux swans"
+  ],
+  "raj": [
+   "Rajbogh",
+   "Kidney bean curry (Rajmah curry)",
+   "Amaranth ladoo (Rajgira ladoo)",
+   "Moti mahal dal (Urad rajmah mix dal)"
+  ],
+  "dal": [
+   "Washed moong dal (Dhuli moong ki dal)",
+   "Dalma",
+   "Mixed dal",
+   "Dal dhokli",
+   "Dal makhani"
+  ],
+  "bhin": [
+   "Okra/Lady's fingers fry (Bhindi sabzi/sabji/subji)",
+   "Stuffed okra (Bharwa bhindi)",
+   "Crispy okra/Crispy lady's fingers (Karare bhindi)",
+   "Potato cauliflower (Aloo gobhi)"
+  ]
+ },
+ "prefix_ok": {
+  "pan": true,
+  "pane": true,
+  "chol": true,
+  "raj": true,
+  "bhin": true
+ }
+}

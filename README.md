@@ -11,6 +11,8 @@ own weigh-ins show you burn.
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
   plain-English explanation and a confidence level.
+- **Works offline:** meals logged without a connection are queued on the device and synced exactly once when
+  the connection returns; the app itself opens offline (service worker + web app manifest).
 - **Honest data:** 286 of the 1,014 Indian Nutrient Databank recipes have values that look wrong (mostly fried
   foods with all the frying oil counted). Smarty shows a warning on those foods instead of hiding the problem.
 
@@ -37,33 +39,66 @@ set only; the test numbers below were not tuned on.
 On the test set, 3 of 3 foods missing from the database were reported as not found rather than guessed; one
 known food ("kadhi") was wrongly reported missing. Full report: [backend/eval/results/parser_eval.md](backend/eval/results/parser_eval.md).
 
-### Adaptive coach (simulation, 500 held-out users)
+### Food search: trigram index (shipped) and a learned ranker (not shipped)
+
+Matching used to run rapidfuzz against every one of the ~1,800 food names and aliases. A character-trigram
+inverted index now picks the 30 most similar foods first, and only those are scored.
+
+| `Catalog.match`, 250 queries × 5 rounds | p50 | p95 |
+|---|---|---|
+| Before (score every name) | 40.7 ms | 141.0 ms |
+| Trigram index + same scorer | 6.4 ms (6.4× faster) | 29.2 ms |
+
+The target food is among the 30 candidates for 46/46 DEV items and 164/164 synthetic queries, and the
+found / not-found decision is identical on 250/250 queries. Typeahead search (`Catalog.search`) is 7.5×
+faster at p50. Absolute times depend on the laptop; the configurations were interleaved, so the ratios are
+the meaningful part. Report: [backend/eval/results/search_bench.md](backend/eval/results/search_bench.md).
+
+A logistic-regression ranker over 19 similarity features was also trained, on 5,951 synthetic misspelled
+queries (transliteration swaps, dropped vowels, typos, plurals, extra words). On held-out synthetic foods
+it lifted top-1 accuracy from 83.5% to 95.4% (difference +11.8 points, 95% CI +8.9 to +14.9). On the 40
+held-out meals written by people it did **not** do better: 44/49 foods matched against 46/49 for the
+hand-tuned scorer, and 4 known foods wrongly reported missing against 1. The project's rule is that an
+upgrade ships only if it beats the current version on held-out data, so the app keeps the hand-tuned scorer.
+The likely reason is that the noise model does not look like real meal descriptions, so the ranker learned
+the generator. Report: [backend/eval/results/ranker_training.md](backend/eval/results/ranker_training.md).
+
+### Adaptive coach (simulation, 500 fresh held-out users)
 
 Each simulated user has a hidden true metabolism, water-weight noise, under-reporting (0–30%), missed logging
 days and imperfect adherence. Every user was run for 12 weeks under each policy with identical noise. Seeds
-1000–1499 were used during development; the 500 users below (seeds 50000–50499) were not looked at until the
-estimator was fixed.
+1000–1499 were used for all development. Seeds 50000–50499 were the held-out set of an earlier report, so they
+have been looked at; the table below uses a fresh set (seeds 70000–70499), run once after every choice was frozen.
 
 | Policy | Average miss vs goal rate (kg/week) | Within ±0.1 kg/week of goal |
 |---|---|---|
-| Static formula (Mifflin-St Jeor × activity) | 0.454 | 9.2% |
-| Formula recomputed weekly | 0.483 | 9.8% |
-| **Adaptive coach (28-day window, shipped)** | **0.224** | **28.4%** |
-| Adaptive variant (42-day window) | 0.188 | 36.2% |
+| Static formula (Mifflin-St Jeor × activity) | 0.444 | 10.4% |
+| Formula recomputed weekly | 0.473 | 10.4% |
+| **Adaptive coach, regression estimator (28-day window, shipped)** | **0.205** | **29.6%** |
+| Adaptive coach, Kalman-filter estimator (candidate, not shipped) | 0.199 | 31.8% |
+| Adaptive variant (42-day window) | 0.173 | 40.6% |
 
-- Adaptive minus static formula: −0.230 kg/week (95% CI −0.251 to −0.210); the adaptive coach was closer to
-  the goal for 85% of users.
-- The burn estimate's error falls from about 411 kcal/day (formula) to about 200–220 kcal/day after 4–12 weeks.
-- Its uncertainty is somewhat over-confident: about 59% of true values fall within ±1 sd (ideal 68%) and 89%
-  within ±2 sd (ideal 95%).
-- The 42-day window did better in this simulation (paired difference +0.035 kg/week in its favour). The 28-day
-  default was kept: a shorter window reacts faster when someone's burn really changes (new job, new training),
-  which the simulator does not model, and switching on the strength of held-out results would be tuning on the
-  test set. Whether 42 days is better for real users is untested.
-- **Disclosure:** the calorie floor was changed after seeing these held-out results. The original floor (never
-  below resting burn) was hit slightly more often (56%) and gave larger errors (0.27 vs 0.22 kg/week). It was
-  replaced with "at most a 25% deficit, never below 1,200 kcal (women) or 1,500 kcal (men)". The table shows the
-  new floor.
+- Shipped coach minus static formula: −0.238 kg/week (95% CI −0.259 to −0.218); the coach was closer to the goal
+  for 87% of users.
+- The burn estimate's error is about 190–200 kcal/day at weeks 4–12. Its uncertainty is somewhat over-confident:
+  63% of true values fall within ±1 sd (ideal 68%) and 92% within ±2 sd (ideal 95%).
+- **Negative result: the Kalman filter did not ship.** An extended Kalman filter (state: tissue weight, burn as a
+  random walk, persistent water, the user's error in the 7,700 kcal/kg rule, and how unlogged days differ) was built
+  to replace the least-squares estimate. A ship rule was written before the fresh run: better closed-loop accuracy
+  (paired 95% CI excluding zero), an estimate no worse at weeks 4, 8 and 12, and calibration no further from 68%.
+  It improved the closed loop by 0.006 kg/week (CI −0.0095 to −0.0025), which is detectable but practically
+  negligible, and was better at weeks 8 and 12, but worse at week 4 (207 vs 199 kcal/day), so it failed the rule.
+  On the dev set the week-4 gap disappeared when the simulator's start-of-diet glycogen shift was switched off,
+  which points to the filter weighting the first days of a diet as much as later ones. It is kept as
+  `estimate_expenditure_kalman` for comparison. Because it models water noise the same way the simulator generates
+  it, its simulated results are if anything optimistic.
+- The 42-day window did better again in this simulation. The 28-day default was kept: a shorter window reacts
+  faster when someone's burn really changes (new job, new training), which the simulator does not model, and
+  switching on the strength of held-out results would be tuning on the test set. Whether 42 days is better for
+  real users is untested.
+- **Disclosure:** the calorie floor was changed after seeing the earlier held-out results (seeds 50000–50499).
+  The original floor (never below resting burn) gave larger errors there (0.27 vs 0.22 kg/week). It was replaced
+  with "at most a 25% deficit, never below 1,200 kcal (women) or 1,500 kcal (men)", which all numbers above use.
 
 Full report, including results by goal type, by logging coverage and by under-reporting:
 [backend/eval/results/coach_eval.md](backend/eval/results/coach_eval.md).
@@ -107,9 +142,11 @@ Vague amounts like "thoda" count as half a serving and are marked as guesses. Un
 
 **Parser** ([backend/app/nutrition/](backend/app/nutrition/)): splits on commas and conjunctions (aur, and,
 plus, then…), and on "with" / "ke saath" unless the whole phrase is a known dish such as "poha with curd". It expands
-combos (rajma chawal → rajma + rice), reads number words (ek, do, dedh, dhai, aadha), units and sizes, then
-matches in order: curated alias → exact name → fuzzy match (rapidfuzz) with penalties for missing words and
-flagged foods. Each item gets a confidence level of high, medium, low or not found. No LLM is involved, so
+combos (rajma chawal → rajma + rice; a bare count goes to the part eaten by the piece, so "3 idli sambar" is
+three idlis and one bowl of sambar), reads number words (ek, do, dedh, dhai, aadha), units and sizes, then
+finds candidate foods with a trigram index, then matches in order: curated alias → exact name → fuzzy match
+(rapidfuzz) with penalties for missing words and flagged foods. The same index powers search-as-you-type in
+the Log composer. Each item gets a confidence level of high, medium, low or not found. No LLM is involved, so
 results are fast, free and reproducible.
 
 **Coach** ([backend/app/coach/](backend/app/coach/), standard library only):
@@ -125,6 +162,23 @@ results are fast, free and reproducible.
 
 Because intake and burn are both measured in *logged* calories, consistent under-reporting cancels out of the
 target.
+
+**Offline-first logging** ([frontend/src/lib/outbox.ts](frontend/src/lib/outbox.ts)): every meal is written to an
+IndexedDB queue first, then sent with a client-generated UUID. The server keeps a unique `(user, client_id)` pair
+and returns the stored entries for a repeat (201 the first time, 200 after), so a retry after a timeout or a dropped
+connection can never log a meal twice. The queue is flushed on start-up, when the browser comes back online, and on
+an exponential backoff with jitter (2 s doubling to 5 minutes). Input the server rejects (4xx) is shown to the user
+instead of being retried; queued meals are only ever sent with the token of the person who logged them.
+
+**App shell and reads:** a hand-written service worker ([frontend/public/sw.js](frontend/public/sw.js)) caches the
+shell (network first for pages, cache first for content-hashed assets), so the app opens with no network. Recent
+API reads are kept in a small LRU cache in `localStorage` and served when the server cannot be reached; it is cleared
+on sign-out. Parsing a meal and searching foods still need the server, so offline the Log page offers your usual foods
+(ranked by use count with a 14-day half-life) and manual entry.
+
+**Backend plumbing:** Alembic migrations run at start-up (existing pre-migration databases are stamped, then
+upgraded) and a test fails if the models drift from the migrations; token-bucket rate limits protect sign-up, sign-in
+and demo creation; JWT auth with bcrypt password hashes.
 
 ## Running it locally
 
@@ -159,6 +213,8 @@ cd backend
 pytest                                   # API, parser, portions, coach (unit + simulation sanity)
 ruff check . && ruff format --check .
 python -m eval.run_parser_eval           # needs the INDB build step
+python -m eval.bench_search              # index speed and candidate recall
+python -m eval.train_ranker              # seeded; trains the ranker and writes the ship decision
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
 
 cd ../frontend
@@ -171,18 +227,22 @@ npm run build                            # type-check + production build
 ```
 backend/
   app/
-    routers/        auth, profile, foods (search + parse), log, weights, coach
-    nutrition/      catalog (matching), parser, portions
-    coach/          profile formula, weight trend, expenditure estimate, targets, simulator, baselines
+    routers/        auth, profile, foods (search + parse), log (idempotent writes), weights, coach
+    nutrition/      catalog (matching), trigram index, ranker (evaluated, not shipped), parser, portions
+    coach/          profile formula, weight trend, expenditure (regression; Kalman for comparison), targets,
+                    simulator, baselines
     services/       weekly target storage, demo accounts
+    migrate.py      runs Alembic at start-up; ratelimit.py token buckets
+  migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
-  eval/             parser test set, coach simulation, results
+  eval/             parser test set, search benchmark, ranker training, coach simulation, results
   tests/
 frontend/
+  public/           service worker, web app manifest, icon
   src/
-    pages/          Landing, Auth, Onboarding, Today, Log, Coach, Progress, Profile
-    components/     UI kit, meal review rows, food search
-    lib/            API client, auth, meal-draft logic
+    pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Coach (incl. progress), Me
+    components/     UI kit, Dabbu the mascot, motion helpers, meal review rows, food search
+    lib/            API client + read cache, auth, outbox (offline queue), recents, meal-draft logic, claims
 ```
 
 ## Limitations

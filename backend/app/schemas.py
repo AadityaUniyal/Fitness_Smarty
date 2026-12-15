@@ -117,6 +117,8 @@ class LogIn(BaseModel):
     eaten_on: date
     meal: Meal
     items: list[LogItemIn] = Field(min_length=1, max_length=30)
+    # Client-generated id (a UUID) that makes retries of the same meal idempotent.
+    client_id: str | None = Field(default=None, min_length=8, max_length=36, pattern=r"^[A-Za-z0-9-]+$")
 
 
 class LogEntryOut(BaseModel):

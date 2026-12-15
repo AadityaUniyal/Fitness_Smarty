@@ -1,12 +1,13 @@
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import LogEntry, User
+from app.models import LogBatch, LogEntry, User
 from app.nutrition.catalog import get_catalog
 from app.routers.dates import client_today
 from app.schemas import DailyTotal, DayOut, LogEntryOut, LogIn, LogItemIn, LogUpdateIn
@@ -59,12 +60,39 @@ def day_summary(db: Session, user: User, day: date) -> DayOut:
     return DayOut(date=day, entries=[LogEntryOut.model_validate(e) for e in entries], totals=totals)
 
 
+def _batch_entries(db: Session, batch: LogBatch) -> list[LogEntry]:
+    return list(db.scalars(select(LogEntry).where(LogEntry.batch_id == batch.id).order_by(LogEntry.id)))
+
+
 @router.post("", response_model=list[LogEntryOut], status_code=status.HTTP_201_CREATED)
-def add_entries(body: LogIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def add_entries(body: LogIn, response: Response, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Log a meal. With a `client_id`, repeating the same request is safe: the first one is stored and
+    later ones return it with 200 instead of logging the meal again (offline sync retries)."""
     entries = [_entry_from_item(user, body.eaten_on, body.meal, item) for item in body.items]
-    db.add_all(entries)
-    db.commit()
-    return entries
+    if body.client_id is None:
+        db.add_all(entries)
+        db.commit()
+        return entries
+
+    existing = db.scalar(select(LogBatch).where(LogBatch.user_id == user.id, LogBatch.client_id == body.client_id))
+    if existing is None:
+        batch = LogBatch(user_id=user.id, client_id=body.client_id)
+        db.add(batch)
+        try:
+            db.flush()  # the unique (user_id, client_id) constraint settles concurrent duplicates here
+        except IntegrityError:
+            db.rollback()
+            existing = db.scalar(
+                select(LogBatch).where(LogBatch.user_id == user.id, LogBatch.client_id == body.client_id)
+            )
+        else:
+            for entry in entries:
+                entry.batch_id = batch.id
+            db.add_all(entries)
+            db.commit()
+            return entries
+    response.status_code = status.HTTP_200_OK
+    return _batch_entries(db, existing)
 
 
 @router.get("/day", response_model=DayOut)

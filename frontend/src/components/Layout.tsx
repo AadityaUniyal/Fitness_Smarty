@@ -1,21 +1,22 @@
-import { CircleUserRound, Gauge, House, LineChart, PlusCircle } from 'lucide-react';
-import { Suspense } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { CircleUserRound, CloudOff, Gauge, House, Plus, RefreshCw } from 'lucide-react';
+import { Suspense, useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useUser } from '@/lib/auth';
-import { cx, Spinner } from './ui';
+import { outbox } from '@/lib/outbox';
+import { useOnline, usePendingMeals } from '@/lib/sync';
+import { Mascot } from './Mascot';
+import { cx, ErrorBoundary, Spinner } from './ui';
 
 const NAV = [
   { to: '/', label: 'Today', icon: House, end: true },
-  { to: '/log', label: 'Log food', icon: PlusCircle },
-  { to: '/coach', label: 'Coach', icon: Gauge },
-  { to: '/progress', label: 'Progress', icon: LineChart },
-  { to: '/profile', label: 'Profile', icon: CircleUserRound },
+  { to: '/coach', label: 'Coach', icon: Gauge, end: false },
+  { to: '/me', label: 'Me', icon: CircleUserRound, end: false },
 ];
 
-export function Logo() {
+export function Logo({ size = 34 }: { size?: number }) {
   return (
-    <span className="flex items-center gap-2 text-lg font-semibold tracking-tight text-stone-900">
-      <img src="/favicon.svg" alt="" className="size-7" />
+    <span className="flex items-center gap-1.5 text-2xl font-extrabold tracking-tight text-ink">
+      <Mascot mood="happy" size={size} animate={false} title="" />
       Smarty
     </span>
   );
@@ -25,15 +26,15 @@ function DemoBanner() {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   return (
-    <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-950">
+    <div className="border-b-2 border-ink bg-sun px-4 py-2 text-sm">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
         <p>
-          <strong className="font-semibold">Demo account.</strong> The 8 weeks of food logs and weigh-ins are simulated.
-          Everything is deleted after 24 hours.
+          <strong className="font-extrabold">Demo account.</strong> The 8 weeks of logs and weigh-ins are simulated and
+          deleted after 24 hours.
         </p>
         <button
           type="button"
-          className="font-medium underline underline-offset-2 hover:text-amber-800"
+          className="font-bold underline underline-offset-2"
           onClick={() => {
             signOut();
             navigate('/register');
@@ -46,63 +47,148 @@ function DemoBanner() {
   );
 }
 
+/** Offline and sync state, so a person always knows whether their meals have reached the server. */
+function SyncStatus() {
+  const online = useOnline();
+  const pending = usePendingMeals();
+  const [dropped, setDropped] = useState<string | null>(null);
+
+  useEffect(
+    () => outbox.on('dropped', (meal, reason) => setDropped(`Couldn't save ${meal.label.toLowerCase()}: ${reason}`)),
+    [],
+  );
+
+  if (dropped) {
+    return (
+      <div role="alert" className="border-b-2 border-ink bg-tomato-soft px-4 py-2 text-sm">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+          <p className="font-semibold">{dropped}. Please log it again.</p>
+          <button type="button" className="font-bold underline" onClick={() => setDropped(null)}>
+            OK
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (online && pending.length === 0) return null;
+  const waiting = pending.length === 1 ? '1 meal is' : `${pending.length} meals are`;
+  return (
+    <div role="status" className="border-b-2 border-ink bg-blue-soft px-4 py-2 text-sm">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1">
+        {online ? <RefreshCw className="size-4" aria-hidden /> : <CloudOff className="size-4" aria-hidden />}
+        <p className="flex-1 font-semibold">
+          {online
+            ? `${waiting} saved on this device, waiting to reach the server.`
+            : pending.length
+              ? `You're offline. ${waiting} saved on this device and will sync when you're back.`
+              : "You're offline. Showing what was saved on this device; meals you log will sync later."}
+        </p>
+        {pending.length > 0 && (
+          <button
+            type="button"
+            className="font-bold underline underline-offset-2"
+            onClick={() => void outbox.retryNow()}
+          >
+            Retry now
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const navItem = (isActive: boolean) =>
+  cx(
+    'flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-[15px] font-bold transition-transform',
+    isActive ? 'border-ink bg-lime shadow-pop-sm' : 'border-transparent hover:-translate-y-0.5',
+  );
+
 export function AppLayout() {
   const user = useUser();
+  const { pathname } = useLocation();
   return (
     <div className="min-h-dvh">
       {user.is_demo && <DemoBanner />}
-      <div className="mx-auto flex max-w-5xl">
-        <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-6 border-r border-stone-200 px-4 py-6 md:flex">
-          <Logo />
-          <nav aria-label="Main" className="flex flex-col gap-1">
+      <header className="sticky top-0 z-20 border-b-2 border-ink bg-paper/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+          <Link to="/" viewTransition aria-label="Smarty, today">
+            <Logo />
+          </Link>
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cx(
-                    'flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] font-medium transition-colors',
-                    isActive ? 'bg-teal-50 text-teal-800' : 'text-stone-700 hover:bg-stone-100',
-                  )
-                }
-              >
-                <Icon className="size-5" aria-hidden />
+              <NavLink key={to} to={to} end={end} viewTransition className={({ isActive }) => navItem(isActive)}>
+                <Icon className="size-4" aria-hidden />
                 {label}
               </NavLink>
             ))}
+            <NavLink
+              to="/log"
+              viewTransition
+              className={({ isActive }) =>
+                cx(
+                  'press ml-2 flex items-center gap-1.5 rounded-full border-2 border-ink px-4 py-1.5 font-bold shadow-pop-sm',
+                  isActive ? 'bg-lime' : 'bg-pink',
+                )
+              }
+            >
+              <Plus className="size-4" strokeWidth={3} aria-hidden />
+              Log food
+            </NavLink>
           </nav>
-        </aside>
-        <main className="min-w-0 flex-1 px-4 pt-6 pb-28 sm:px-6 md:pb-12">
-          <div className="mb-6 md:hidden">
-            <Logo />
-          </div>
+        </div>
+        <SyncStatus />
+      </header>
+
+      <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-6 md:pb-16">
+        <ErrorBoundary resetKey={pathname}>
           <Suspense fallback={<Spinner />}>
             <Outlet />
           </Suspense>
-        </main>
-      </div>
+        </ErrorBoundary>
+      </main>
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-4 items-end rounded-2xl border-2 border-ink bg-white px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-pop md:hidden"
       >
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) =>
-              cx(
-                'flex flex-col items-center gap-0.5 py-2 text-xs font-medium',
-                isActive ? 'text-teal-700' : 'text-stone-600',
-              )
-            }
-          >
-            <Icon className="size-5" aria-hidden />
-            {label === 'Log food' ? 'Log' : label}
-          </NavLink>
-        ))}
+        {[NAV[0], { to: '/log', label: 'Log', icon: Plus, end: false }, NAV[1], NAV[2]].map(({ to, label, icon: Icon, end }) =>
+          to === '/log' ? (
+            <NavLink key={to} to={to} viewTransition aria-label="Log food" className="flex flex-col items-center pb-1">
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={cx(
+                      'press -mt-6 flex size-14 items-center justify-center rounded-full border-2 border-ink shadow-pop',
+                      isActive ? 'bg-lime' : 'bg-pink',
+                    )}
+                  >
+                    <Icon className="size-7" strokeWidth={3} aria-hidden />
+                  </span>
+                  <span className="text-xs font-bold">{label}</span>
+                </>
+              )}
+            </NavLink>
+          ) : (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              viewTransition
+              className={({ isActive }) =>
+                cx('flex flex-col items-center gap-0.5 py-2 text-xs font-bold', isActive ? 'text-ink' : 'text-ink-soft')
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={cx('rounded-full px-3 py-0.5', isActive && 'bg-lime')}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  {label}
+                </>
+              )}
+            </NavLink>
+          ),
+        )}
       </nav>
     </div>
   );

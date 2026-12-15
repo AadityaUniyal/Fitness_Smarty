@@ -1,0 +1,191 @@
+import { localToday } from './dates';
+import type {
+  Coach,
+  DailyTotal,
+  Day,
+  Food,
+  LogEntry,
+  LogIn,
+  ParseOut,
+  ProfileIn,
+  TodayView,
+  TokenOut,
+  TrendPoint,
+  User,
+  Weight,
+} from './types';
+
+const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+const TOKEN_KEY = 'smarty.token';
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+let onUnauthorized: (() => void) | null = null;
+
+/** Called when a signed-in request comes back 401 (expired or revoked token). */
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
+}
+
+interface ValidationIssue {
+  loc?: (string | number)[];
+  msg?: string;
+}
+
+function describeIssue(issue: ValidationIssue): string {
+  const field = issue.loc?.filter((p) => typeof p === 'string' && p !== 'body' && p !== 'query').pop();
+  const msg = (issue.msg ?? 'is invalid').replace(/^Value error, /, '');
+  if (!field) return msg;
+  const label = String(field).replace(/_/g, ' ');
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}`;
+}
+
+export async function errorMessage(res: Response): Promise<string> {
+  try {
+    const data = await res.json();
+    if (typeof data?.detail === 'string') return data.detail;
+    if (Array.isArray(data?.detail)) return data.detail.map(describeIssue).join('. ');
+  } catch {
+    // Not JSON; fall through to the generic message.
+  }
+  return `Something went wrong on the server (error ${res.status}).`;
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : 'Something went wrong.';
+}
+
+// ── Offline read cache ─────────────────────────────────────────────────────
+// Successful GETs are kept in localStorage so the app still opens offline. Writes go through the outbox.
+const CACHE_PREFIX = 'smarty.cache:';
+const CACHE_INDEX = 'smarty.cache-index';
+const CACHE_LIMIT = 40; // least recently written entries are evicted past this
+const UNCACHED = ['/api/foods/', '/api/me/export'];
+
+function cacheWrite(path: string, data: unknown) {
+  if (UNCACHED.some((p) => path.startsWith(p))) return;
+  try {
+    const index: string[] = JSON.parse(localStorage.getItem(CACHE_INDEX) ?? '[]');
+    const next = [path, ...index.filter((k) => k !== path)];
+    for (const evicted of next.splice(CACHE_LIMIT)) localStorage.removeItem(CACHE_PREFIX + evicted);
+    localStorage.setItem(CACHE_PREFIX + path, JSON.stringify(data));
+    localStorage.setItem(CACHE_INDEX, JSON.stringify(next));
+  } catch {
+    // Storage full or disabled: the cache is an optimisation, never a requirement.
+  }
+}
+
+function cacheRead<T>(path: string): T | undefined {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + path);
+    return raw === null ? undefined : (JSON.parse(raw) as T);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Forget every cached response (on sign-out, so the next person on this device sees none of it). */
+export function clearCache() {
+  const index: string[] = JSON.parse(localStorage.getItem(CACHE_INDEX) ?? '[]');
+  for (const key of index) localStorage.removeItem(CACHE_PREFIX + key);
+  localStorage.removeItem(CACHE_INDEX);
+}
+
+// ── Connection state ───────────────────────────────────────────────────────
+type Listener = (online: boolean) => void;
+const listeners = new Set<Listener>();
+let reachable = true;
+
+function setReachable(value: boolean) {
+  if (value === reachable) return;
+  reachable = value;
+  listeners.forEach((l) => l(value));
+}
+
+/** Whether the last request reached the server. Pages show an offline banner when it didn't. */
+export const connection = {
+  get online() {
+    return reachable;
+  },
+  subscribe(listener: Listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  markOnline: () => setReachable(true),
+};
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = tokenStore.get();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    setReachable(false);
+    const cached = method === 'GET' && token ? cacheRead<T>(path) : undefined;
+    if (cached !== undefined) return cached;
+    throw new ApiError(0, "Can't reach the server. Check your connection, or that the backend is running.");
+  }
+  setReachable(true);
+  if (res.status === 401 && token) onUnauthorized?.();
+  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  if (res.status === 204) return undefined as T;
+  const data = (await res.json()) as T;
+  // Skip if the person signed out (or someone else signed in) while this request was in flight.
+  if (method === 'GET' && token && tokenStore.get() === token) cacheWrite(path, data);
+  return data;
+}
+
+const q = encodeURIComponent;
+
+export const api = {
+  register: (body: { email: string; password: string; name: string }) =>
+    request<TokenOut>('POST', '/api/auth/register', body),
+  login: (body: { email: string; password: string }) => request<TokenOut>('POST', '/api/auth/login', body),
+  demo: () => request<TokenOut>('POST', '/api/auth/demo'),
+
+  me: () => request<User>('GET', '/api/me'),
+  saveProfile: (body: ProfileIn) => request<User>('PUT', `/api/me/profile?today=${localToday()}`, body),
+  exportData: () => request<unknown>('GET', '/api/me/export'),
+  deleteAccount: () => request<void>('DELETE', '/api/me?confirm=DELETE'),
+
+  today: () => request<TodayView>('GET', `/api/today?today=${localToday()}`),
+  coach: () => request<Coach>('GET', `/api/coach?today=${localToday()}`),
+
+  searchFoods: (text: string, limit = 8) => request<Food[]>('GET', `/api/foods/search?q=${q(text)}&limit=${limit}`),
+  parseMeal: (text: string) => request<ParseOut>('POST', '/api/foods/parse', { text }),
+
+  addToLog: (body: LogIn) => request<LogEntry[]>('POST', '/api/log', body),
+  day: (date: string) => request<Day>('GET', `/api/log/day?date=${date}`),
+  summary: (days: number) => request<DailyTotal[]>('GET', `/api/log/summary?days=${days}&today=${localToday()}`),
+  updateEntry: (id: number, grams: number, portion_text?: string) =>
+    request<LogEntry>('PATCH', `/api/log/${id}`, { grams, portion_text }),
+  deleteEntry: (id: number) => request<void>('DELETE', `/api/log/${id}`),
+
+  saveWeight: (measured_on: string, weight_kg: number) =>
+    request<Weight>('PUT', '/api/weights', { measured_on, weight_kg }),
+  weights: (days: number) => request<Weight[]>('GET', `/api/weights?days=${days}`),
+  trend: (days: number) => request<TrendPoint[]>('GET', `/api/weights/trend?days=${days}`),
+  deleteWeight: (id: number) => request<void>('DELETE', `/api/weights/${id}`),
+};

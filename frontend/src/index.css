@@ -1,24 +1,155 @@
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
 @import 'tailwindcss';
 
-/* One accent (teal), warm neutrals, amber only for warnings, red only for errors and deletes. */
+/*
+ * Smarty "pop" theme: paper background, ink outlines, hard offset shadows and five loud colours,
+ * each with one job.
+ *   pink   primary actions        lime  progress and success   blue  the coach and information
+ *   sun    warnings and guesses   tomato  errors, deletes, over target
+ * Text is always ink on colour (all pairs pass WCAG AA), except white on blue.
+ */
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+
+  --color-paper: #fffdf5;
+  --color-cream: #fff4d6;
+  --color-ink: #121212;
+  --color-ink-soft: #4a4a48;
+  --color-pink: #ff5ca8;
+  --color-pink-soft: #ffd3e7;
+  --color-lime: #c6f432;
+  --color-lime-soft: #ecfbb8;
+  --color-blue: #3b5bff;
+  --color-blue-soft: #d9e0ff;
+  --color-sun: #ffc93c;
+  --color-sun-soft: #fff0c2;
+  --color-tomato: #ff4d3d;
+  --color-tomato-soft: #ffd9d4;
+  /* Error text: #ff4d3d is only 3.3:1 on white, this is 6:1. */
+  --color-tomato-deep: #b3261e;
+
+  --shadow-pop-sm: 2px 2px 0 0 #121212;
+  --shadow-pop: 4px 4px 0 0 #121212;
+  --shadow-pop-lg: 7px 7px 0 0 #121212;
+
+  --animate-bob: bob 3.2s ease-in-out infinite;
+  --animate-blink: blink 4.5s infinite;
+  --animate-wave: wave 1.6s ease-in-out infinite;
+  --animate-float: float 2.4s ease-in-out infinite;
+  --animate-pop-in: pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-marquee: marquee 38s linear infinite;
+  --animate-wiggle: wiggle 0.5s ease-in-out;
+
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.1); }
+  }
+  @keyframes wave {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(-28deg); }
+  }
+  @keyframes float {
+    0% { transform: translateY(4px); opacity: 0; }
+    30% { opacity: 1; }
+    100% { transform: translateY(-14px); opacity: 0; }
+  }
+  @keyframes pop-in {
+    from { transform: scale(0.6) translateY(10px); opacity: 0; }
+    to { transform: scale(1) translateY(0); opacity: 1; }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-4deg); }
+    75% { transform: rotate(4deg); }
+  }
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+  @apply bg-paper font-sans text-ink antialiased;
+  font-optical-sizing: auto;
+}
+
+::selection {
+  background: var(--color-lime);
+  color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-teal-600);
-  outline-offset: 2px;
+  outline: 3px solid var(--color-blue);
+  outline-offset: 3px;
 }
 
-/* Number inputs: no spinners, they are too small to hit and easy to scroll by accident. */
+/* Subtle dotted paper texture for big sections. */
+.paper-dots {
+  background-image: radial-gradient(rgb(18 18 18 / 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Chunky "press" feedback for anything clickable with a hard shadow. */
+.press {
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease,
+    background-color 0.15s ease;
+}
+.press:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 0 var(--color-ink);
+}
+.press:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 0 var(--color-ink);
+}
+
+/* Scroll reveals (see components/motion.tsx). Hidden only once JS has marked the page as able to animate. */
+.motion-ready .reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.motion-ready .reveal[data-reveal='scale'] {
+  transform: scale(0.92);
+}
+.motion-ready .reveal[data-reveal='left'] {
+  transform: translateX(-36px);
+}
+.motion-ready .reveal[data-reveal='right'] {
+  transform: translateX(36px);
+}
+.motion-ready .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Page changes use the View Transitions API where the browser supports it. */
+::view-transition-old(root) {
+  animation: 0.18s ease both vt-out;
+}
+::view-transition-new(root) {
+  animation: 0.28s cubic-bezier(0.22, 1, 0.36, 1) both vt-in;
+}
+@keyframes vt-out {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes vt-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -29,10 +160,22 @@ input[type='number'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .motion-ready .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
   }
 }

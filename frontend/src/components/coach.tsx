@@ -8,7 +8,7 @@ export const CONFIDENCE_TEXT: Record<Confidence, string> = {
 };
 
 export function ConfidenceBadge({ confidence }: { confidence: Confidence }) {
-  const tone = confidence === 'high' ? 'accent' : confidence === 'medium' ? 'neutral' : 'warn';
+  const tone = confidence === 'high' ? 'lime' : confidence === 'medium' ? 'blue' : 'sun';
   const label = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' }[confidence];
   return <Badge tone={tone}>{label}</Badge>;
 }

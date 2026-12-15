@@ -1,4 +1,7 @@
-"""Database tables. Deliberately small: users, foods, food logs, weigh-ins, weekly targets."""
+"""Database tables: users, food-log batches and entries, weigh-ins, weekly targets.
+
+The food catalog is not a table: it is read-only reference data loaded into memory (see app.nutrition).
+"""
 
 from datetime import UTC, date, datetime
 
@@ -30,6 +33,7 @@ class User(Base):
     goal_kind: Mapped[str | None] = mapped_column(String(10))
     goal_rate_kg_per_week: Mapped[float | None] = mapped_column(Float)
 
+    batches: Mapped[list["LogBatch"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     entries: Mapped[list["LogEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     weights: Mapped[list["WeightEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     targets: Mapped[list["WeeklyTarget"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -39,22 +43,19 @@ class User(Base):
         return None not in (self.sex, self.birth_year, self.height_cm, self.activity, self.goal_kind)
 
 
-class Food(Base):
-    """One dish or food from the Indian Nutrient Databank (values per 100 g)."""
+class LogBatch(Base):
+    """One meal as the client submitted it. Its client-generated id makes POST /api/log idempotent,
+    so the offline sync queue can retry a request without logging the meal twice."""
 
-    __tablename__ = "foods"
+    __tablename__ = "log_batches"
+    __table_args__ = (UniqueConstraint("user_id", "client_id"),)
 
-    code: Mapped[str] = mapped_column(String(20), primary_key=True)
-    name: Mapped[str] = mapped_column(String(255))
-    kcal_100g: Mapped[float] = mapped_column(Float)
-    protein_100g: Mapped[float] = mapped_column(Float)
-    carbs_100g: Mapped[float] = mapped_column(Float)
-    fat_100g: Mapped[float] = mapped_column(Float)
-    fibre_100g: Mapped[float] = mapped_column(Float, default=0.0)
-    serving_unit: Mapped[str | None] = mapped_column(String(50))
-    serving_g: Mapped[float | None] = mapped_column(Float)
-    source: Mapped[str] = mapped_column(String(50))
-    quality_flags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    user: Mapped[User] = relationship(back_populates="batches")
 
 
 class LogEntry(Base):
@@ -64,7 +65,8 @@ class LogEntry(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     eaten_on: Mapped[date] = mapped_column(Date, index=True)
     meal: Mapped[str] = mapped_column(String(10))
-    food_code: Mapped[str | None] = mapped_column(ForeignKey("foods.code"))
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("log_batches.id", ondelete="CASCADE"), index=True)
+    food_code: Mapped[str | None] = mapped_column(String(20))
     name: Mapped[str] = mapped_column(String(255))
     portion_text: Mapped[str] = mapped_column(String(100))
     grams: Mapped[float] = mapped_column(Float)

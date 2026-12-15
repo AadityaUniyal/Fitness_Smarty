@@ -13,6 +13,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_tmp / 'test.db'}"
 os.environ["FOODS_PATH"] = str(_tmp / "no-indb.json")
 os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256"
 os.environ["ENVIRONMENT"] = "test"
+os.environ["RATE_LIMIT_ENABLED"] = "false"  # every test registers a user; test_ratelimit.py turns it on
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

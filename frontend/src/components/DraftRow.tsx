@@ -16,9 +16,11 @@ interface Props {
   item: DraftItem;
   onChange: (item: DraftItem) => void;
   onRemove: () => void;
+  /** Stagger for the pop-in animation when a parsed meal appears. */
+  delayMs?: number;
 }
 
-export function DraftRow({ item, onChange, onRemove }: Props) {
+export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
   const id = useId();
   const [picking, setPicking] = useState(!item.food && !item.text);
   const nutrients = itemNutrients(item);
@@ -29,30 +31,33 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
     onChange({ ...item, custom: { ...(item.custom ?? { name: '', kcal: '', protein_g: '' }), ...patch } });
 
   return (
-    <li className="py-4 first:pt-0">
+    <li
+      className="animate-pop-in rounded-2xl border-2 border-ink bg-white p-4 shadow-pop-sm"
+      style={{ animationDelay: `${delayMs}ms` }}
+    >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          {item.text && <p className="text-sm text-stone-500">You wrote “{item.text}”</p>}
+          {item.text && <p className="text-sm text-ink-soft">You wrote “{item.text}”</p>}
           {item.food ? (
-            <p className="mt-0.5 font-medium text-stone-900">
+            <p className="mt-0.5 font-extrabold">
               {item.food.name} <Badge>{sourceLabel(item.food.source)}</Badge>
             </p>
           ) : item.custom ? (
-            <p className="mt-0.5 font-medium text-stone-900">Your own food</p>
+            <p className="mt-0.5 font-extrabold">Your own food</p>
           ) : (
-            <p className="mt-0.5 font-medium text-stone-900">
+            <p className="mt-0.5 font-extrabold">
               {item.text ? 'Not found in the food database' : 'Add a food'}
             </p>
           )}
         </div>
-        <p className="shrink-0 pt-0.5 text-[15px] font-medium tabular-nums">
+        <p className="shrink-0 pt-0.5 text-lg font-extrabold tabular-nums">
           {unresolved ? '–' : kcal(nutrients.kcal)}
         </p>
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${item.food?.name ?? item.text ?? 'item'}`}
-          className="-mt-1 -mr-2 rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          className="-mt-1 -mr-2 rounded-lg p-2 text-ink-soft hover:bg-ink/5 hover:text-ink"
         >
           <X className="size-4" aria-hidden />
         </button>
@@ -61,7 +66,7 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
       {item.food && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex items-center gap-2">
-            <label htmlFor={`${id}-grams`} className="text-sm text-stone-700">
+            <label htmlFor={`${id}-grams`} className="text-sm font-bold">
               Amount
             </label>
             <Input
@@ -73,15 +78,15 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
               value={item.grams || ''}
               onChange={(e) => onChange(withGrams(item, Math.round(Number(e.target.value) || 0)))}
             />
-            <span className="text-sm text-stone-700">g</span>
+            <span className="text-sm text-ink">g</span>
           </div>
           {item.notes.length > 0 && (
-            <p className="text-sm text-stone-600">Read as {item.notes.join(' ').replace(/ x /g, ' × ')}</p>
+            <p className="text-sm text-ink-soft">Read as {item.notes.join(' ').replace(/ x /g, ' × ')}</p>
           )}
           {!picking && (
             <button
               type="button"
-              className="text-sm font-medium text-teal-700 hover:underline"
+              className="text-sm font-bold underline underline-offset-2"
               onClick={() => setPicking(true)}
             >
               Not the right food?
@@ -95,7 +100,7 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
           {warning && <Warning>{warning}</Warning>}
           {item.food?.quality_notes.map((note) => (
             <Warning key={note}>
-              <strong className="font-medium">Data warning:</strong> {note}
+              <strong className="font-bold">Data warning:</strong> {note}
             </Warning>
           ))}
         </div>
@@ -115,7 +120,7 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
       {item.custom && (
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <div className="sm:col-span-2">
-            <label htmlFor={`${id}-name`} className="block text-sm text-stone-700">
+            <label htmlFor={`${id}-name`} className="block text-sm font-bold">
               Name
             </label>
             <Input
@@ -127,7 +132,7 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
             />
           </div>
           <div>
-            <label htmlFor={`${id}-kcal`} className="block text-sm text-stone-700">
+            <label htmlFor={`${id}-kcal`} className="block text-sm font-bold">
               Calories (total)
             </label>
             <Input
@@ -140,7 +145,7 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
             />
           </div>
           <div>
-            <label htmlFor={`${id}-protein`} className="block text-sm text-stone-700">
+            <label htmlFor={`${id}-protein`} className="block text-sm font-bold">
               Protein (g)
             </label>
             <Input
@@ -153,11 +158,11 @@ export function DraftRow({ item, onChange, onRemove }: Props) {
               onChange={(e) => setCustom({ protein_g: e.target.value })}
             />
           </div>
-          <p className="text-sm text-stone-500 sm:col-span-4">
+          <p className="text-sm text-ink-soft sm:col-span-4">
             Check the packet or the restaurant’s menu. Weight is saved as {num(item.grams)} g;{' '}
             <button
               type="button"
-              className="font-medium text-teal-700 hover:underline"
+              className="font-bold underline underline-offset-2"
               onClick={() => {
                 onChange({ ...item, custom: null });
                 setPicking(true);

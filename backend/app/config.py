@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     access_token_minutes: int = 60 * 24 * 7
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     foods_path: Path = BACKEND_DIR / "nutrition_data" / "generated" / "foods.json"
+    # Token-bucket limits on sign-in, sign-up and demo creation (see app/ratelimit.py).
+    rate_limit_enabled: bool = True
 
     @field_validator("database_url")
     @classmethod

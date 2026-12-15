@@ -1,18 +1,18 @@
 import { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/Layout';
+import { Mascot } from './components/Mascot';
 import { Button, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import { Landing } from './pages/Landing';
 import { LogPage } from './pages/Log';
 import { LoginPage, RegisterPage } from './pages/Auth';
+import { MePage } from './pages/Me';
 import { Onboarding } from './pages/Onboarding';
-import { ProfilePage } from './pages/Profile';
 import { TodayPage } from './pages/Today';
 
-// The two chart pages pull in recharts (~110 kB gzipped); load them only when opened.
+// The coach page pulls in recharts (~110 kB gzipped); load it only when opened.
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
-const ProgressPage = lazy(() => import('./pages/Progress').then((m) => ({ default: m.ProgressPage })));
 
 export function App() {
   const { status, user, error, retry } = useAuth();
@@ -21,9 +21,10 @@ export function App() {
 
   if (status === 'unreachable') {
     return (
-      <div className="mx-auto max-w-md px-4 py-24 text-center">
-        <h1 className="text-xl font-semibold">Can't reach Smarty</h1>
-        <p className="mt-2 text-stone-600">{error}</p>
+      <div className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center">
+        <Mascot mood="worried" size={110} />
+        <h1 className="mt-4 text-2xl font-extrabold">Can't reach Smarty</h1>
+        <p className="mt-2 text-ink-soft">{error}</p>
         <Button className="mt-6" onClick={retry}>
           Try again
         </Button>
@@ -57,8 +58,10 @@ export function App() {
         <Route index element={<TodayPage />} />
         <Route path="log" element={<LogPage />} />
         <Route path="coach" element={<CoachPage />} />
-        <Route path="progress" element={<ProgressPage />} />
-        <Route path="profile" element={<ProfilePage />} />
+        <Route path="me" element={<MePage />} />
+        {/* Old addresses from before Coach and Progress were merged. */}
+        <Route path="progress" element={<Navigate to="/coach" replace />} />
+        <Route path="profile" element={<Navigate to="/me" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

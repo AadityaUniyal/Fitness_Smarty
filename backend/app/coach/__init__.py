@@ -7,6 +7,7 @@ Pure standard-library Python. Typical use::
 """
 
 from .expenditure import ExpenditureEstimate, estimate_expenditure
+from .kalman import estimate_expenditure_kalman
 from .policies import (
     Policy,
     PolicyContext,
@@ -36,6 +37,7 @@ __all__ = [
     "compute_target",
     "demo_history",
     "estimate_expenditure",
+    "estimate_expenditure_kalman",
     "make_adaptive_policy",
     "profile_with_current_weight",
     "prior_tdee",
