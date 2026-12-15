@@ -3,6 +3,14 @@
 Smarty lets you log Indian meals the way you would say them, and sets your calorie target from what your
 own weigh-ins show you burn.
 
+**Live:** [smarty-fawn-ten.vercel.app](https://smarty-fawn-ten.vercel.app). Click **Try the demo** for an
+account with 8 weeks of simulated history (no sign-up). The API runs on a free Render instance that sleeps
+when idle, so the first request after a quiet spell can take up to a minute.
+Frontend on Vercel, FastAPI on Render, Postgres on Neon.
+
+The previous version of this project (v1) is kept on the
+[`archive/v1`](https://github.com/AadityaUniyal/Fitness_Smarty/tree/archive/v1) branch.
+
 - **Type a meal in Hinglish:** "2 roti, ek katori dal aur thoda chawal", "poha with curd and chai",
   "1 plate rajma chawal". A deterministic parser splits the meal, reads Hindi and English quantities and
   household units (katori, plate, glass, chammach), and matches each food to the Indian Nutrient Databank.
