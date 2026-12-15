@@ -1,5 +1,5 @@
 // The meal being reviewed on the Log page before it is saved: parsed items the user can correct.
-import type { Confidence, Food, LogItemIn, Nutrients, ParsedItem } from './types';
+import type { Confidence, Food, LogItemIn, MatchFeedbackIn, Nutrients, ParsedItem } from './types';
 
 export interface CustomFood {
   name: string;
@@ -17,6 +17,8 @@ export interface DraftItem {
   notes: string[];
   alternatives: Food[];
   custom: CustomFood | null;
+  /** For items read from a typed meal: the parser's suggestion, kept through every edit and sent on save. */
+  origin: MatchFeedbackIn | null;
 }
 
 let nextKey = 0;
@@ -34,6 +36,12 @@ export function draftFromParsed(item: ParsedItem): DraftItem {
     notes: item.notes,
     alternatives: item.alternatives,
     custom: null,
+    origin: {
+      said: item.text.slice(0, 200),
+      suggested_code: item.food?.code ?? null,
+      candidates: [item.food, ...item.alternatives].flatMap((f) => (f ? [f.code] : [])).slice(0, 10),
+      parsed_grams: Math.max(0, Math.min(5000, item.grams)),
+    },
   };
 }
 
@@ -48,6 +56,7 @@ export function emptyDraft(text = ''): DraftItem {
     notes: [],
     alternatives: [],
     custom: null,
+    origin: null,
   };
 }
 
@@ -129,10 +138,12 @@ export function problemWith(item: DraftItem): string | null {
 
 export function toLogItem(item: DraftItem): LogItemIn {
   const portion_text = (item.portion || `${item.grams} g`).slice(0, 100);
-  if (item.food) return { food_code: item.food.code, grams: item.grams, portion_text };
+  const feedback = item.origin ? { feedback: item.origin } : {};
+  if (item.food) return { food_code: item.food.code, grams: item.grams, portion_text, ...feedback };
   const custom = item.custom!;
   const protein = custom.protein_g.trim() === '' ? 0 : Number(custom.protein_g);
   return {
+    ...feedback,
     grams: item.grams,
     portion_text,
     custom_name: custom.name.trim(),

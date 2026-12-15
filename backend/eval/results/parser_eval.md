@@ -16,6 +16,7 @@ so differences of a few points between scorers are within noise.
 | Food items | 50 | 50 | 49 | 49 |
 | Items split correctly | 100% (40/40) | 100% (40/40) | 98% (39/40) | 98% (39/40) |
 | Food matched (top-1) | 100% (50/50) | 100% (50/50) | 94% (46/49) | 90% (44/49) |
+| Top-1, 95% CI (Wilson) | 93% to 100% | 93% to 100% | 83% to 98% | 78% to 96% |
 | Correct food in top 3 | 100% (50/50) | 100% (50/50) | 96% (47/49) | 98% (48/49) |
 | Quantity + unit read correctly | 100% (50/50) | 100% (50/50) | 98% (48/49) | 98% (48/49) |
 | Missing foods reported as not found | 4/4 | 4/4 | 3/3 | 3/3 |
@@ -34,3 +35,10 @@ so differences of a few points between scorers are within noise.
 - `fish curry chawal` item 1: expected ['ASC113'] (qty 1 None), got None
 - `kadhi chawal` item 0: expected ['ASC168'] (qty 1 None), got {'code': None, 'name': None, 'qty': 1.0, 'unit': None, 'score': 1.1}
 - `1 bowl rasam` item 0: expected ['BFP176', 'BFP177'] (qty 1 bowl), got {'code': None, 'name': None, 'qty': 1.0, 'unit': 'bowl', 'score': 32.8}
+
+## Paired comparison on TEST: ranker vs hand-tuned
+
+Same 49 items scored by both. Only the ranker right: 0; only the
+hand-tuned scorer right: 2. McNemar exact p = 0.5. Top-1 difference
+(ranker minus hand-tuned) -4.1%, 95% CI -10.2% to +0.0% (bootstrap over meals,
+10,000 resamples). See power.md for how many items a conclusive comparison would need.

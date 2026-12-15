@@ -100,6 +100,15 @@ class ParseOut(BaseModel):
 
 
 # ── Food log ───────────────────────────────────────────────────────────────
+class FeedbackIn(BaseModel):
+    """What the parser suggested for this item, sent along when the item came from a parsed meal."""
+
+    said: str = Field(min_length=1, max_length=200)
+    suggested_code: str | None = Field(default=None, max_length=20)
+    candidates: list[str] = Field(default_factory=list, max_length=10)
+    parsed_grams: float = Field(ge=0, le=5000)
+
+
 class LogItemIn(BaseModel):
     """Either a catalog food (food_code + grams) or a custom food with its own nutrients."""
 
@@ -111,6 +120,7 @@ class LogItemIn(BaseModel):
     custom_protein_g: float | None = Field(default=None, ge=0, le=1000)
     custom_carbs_g: float | None = Field(default=None, ge=0, le=1000)
     custom_fat_g: float | None = Field(default=None, ge=0, le=1000)
+    feedback: FeedbackIn | None = None
 
 
 class LogIn(BaseModel):
@@ -206,3 +216,59 @@ class TodayOut(BaseModel):
     day: DayOut
     latest_weight: WeightOut | None
     trend_kg: float | None
+
+
+# ── Labelling (blind labels for the held-out test set) ──────────────────────
+# The parser's unit names (parser.UNIT_WORDS values); a bare count ("2 roti") has no unit.
+LabelUnit = Literal[
+    "g",
+    "kg",
+    "ml",
+    "l",
+    "katori",
+    "bowl",
+    "plate",
+    "glass",
+    "cup",
+    "piece",
+    "slice",
+    "tbsp",
+    "tsp",
+    "handful",
+    "serving",
+]
+
+
+class LabelItemIn(BaseModel):
+    """One food in a meal, in eval/parser_eval.jsonl form. `codes` lists every acceptable catalog food;
+    an empty list means the food is not in the database."""
+
+    said: str = Field(default="", max_length=200)
+    codes: list[str] = Field(default_factory=list, max_length=8)
+    qty: float = Field(gt=0, le=100)
+    unit: LabelUnit | None = None
+
+
+class LabelIn(BaseModel):
+    items: list[LabelItemIn] = Field(min_length=1, max_length=15)
+
+
+class LabelImportIn(BaseModel):
+    # A contributor code (C01, C02, ...), never a name; its number fixes the dev/test split (eval/stats.py).
+    author: str = Field(pattern=r"^C\d{2,3}$")
+    texts: list[str] = Field(min_length=1, max_length=500)
+
+
+class LabelImportOut(BaseModel):
+    added: int
+    skipped: int
+
+
+class LabelledMealOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    author: str
+    text: str
+    status: str
+    items: list[dict] | None

@@ -124,3 +124,7 @@ backend/data/
 backend/nutrition_data/cache/
 backend/nutrition_data/generated/
 backend/smarty.db
+
+# Contributed meals and logged corrections: other people's data. Commit only with their consent (see
+# docs/CONTRIBUTING_DATA.md).
+backend/eval/data/

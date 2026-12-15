@@ -32,7 +32,7 @@ set only; the test numbers below were not tuned on.
 | Metric | Dev (40 meals, 50 items) | Test (40 meals, 49 items) |
 |---|---|---|
 | Items split correctly | 100% | 98% |
-| Right food chosen (top 1) | 100% | 94% |
+| Right food chosen (top 1) | 100% | 94% (95% CI 83–98%) |
 | Right food in top 3 suggestions | 100% | 96% |
 | Quantity and unit read correctly | 100% | 98% |
 
@@ -62,6 +62,31 @@ hand-tuned scorer, and 4 known foods wrongly reported missing against 1. The pro
 upgrade ships only if it beats the current version on held-out data, so the app keeps the hand-tuned scorer.
 The likely reason is that the noise model does not look like real meal descriptions, so the ranker learned
 the generator. Report: [backend/eval/results/ranker_training.md](backend/eval/results/ranker_training.md).
+
+### Next: a test set written by other people (in progress)
+
+The 80-meal set has two limits. It was written by the developer, so it only measures one person's style,
+and its test half is too small to compare matchers. With 49 items, McNemar's test can only confirm a gain of
+about 17 points, while the shipped matcher has 6 points of headroom left
+([power.md](backend/eval/results/power.md)). The ranker's 2-item loss there has p = 0.5: it is
+inconclusive, not proof that the ranker is worse.
+
+So the next step is real data, collected under a protocol written before any of it exists
+([PROTOCOL.md](backend/eval/PROTOCOL.md)):
+
+- **Contributed meals, labelled blind.** Classmates write meals under pseudonymous codes. They are labelled
+  on a Label page that never shows the parser's answer, so the labels can't lean towards it, and about 10%
+  are labelled twice to measure agreement.
+- **Split by author.** Whole writers are held out for test, so tuning can't learn a test writer's style.
+  A test meal whose text also appears in dev is dropped.
+- **Paired statistics.** Wilson intervals for accuracy; an exact McNemar test plus a bootstrap over meals
+  for comparisons; a target of at least 400 test items.
+- **A ship rule set in advance.** Every test run is logged with the commit it evaluated.
+- **Corrections while logging.** When someone changes a suggested food or amount, the app stores the
+  suggestion next to their choice. This is analysed as implicit feedback (mean reciprocal rank, real
+  portion error), not used as a test set, because people tend to keep the first suggestion.
+
+How to collect the data: [docs/CONTRIBUTING_DATA.md](docs/CONTRIBUTING_DATA.md).
 
 ### Adaptive coach (simulation, 500 fresh held-out users)
 
@@ -215,6 +240,10 @@ ruff check . && ruff format --check .
 python -m eval.run_parser_eval           # needs the INDB build step
 python -m eval.bench_search              # index speed and candidate recall
 python -m eval.train_ranker              # seeded; trains the ranker and writes the ship decision
+python -m eval.power                     # test-set size needed to detect a gain
+python -m eval.export_labels             # contributed meals -> eval/data/collected.jsonl (author split)
+python -m eval.run_parser_eval --data eval/data/collected.jsonl
+python -m eval.export_feedback           # analysis of corrections made while logging
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
 
 cd ../frontend
@@ -227,7 +256,8 @@ npm run build                            # type-check + production build
 ```
 backend/
   app/
-    routers/        auth, profile, foods (search + parse), log (idempotent writes), weights, coach
+    routers/        auth, profile, foods (search + parse), log (idempotent writes, correction capture),
+                    weights, coach, labels (blind labelling)
     nutrition/      catalog (matching), trigram index, ranker (evaluated, not shipped), parser, portions
     coach/          profile formula, weight trend, expenditure (regression; Kalman for comparison), targets,
                     simulator, baselines
@@ -235,7 +265,8 @@ backend/
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
-  eval/             parser test set, search benchmark, ranker training, coach simulation, results
+  eval/             parser test set, protocol, statistics, label export, search benchmark, ranker training,
+                    coach simulation, results
   tests/
 frontend/
   public/           service worker, web app manifest, icon

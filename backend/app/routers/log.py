@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import LogBatch, LogEntry, User
+from app.models import LogBatch, LogEntry, MatchFeedback, User
 from app.nutrition.catalog import get_catalog
 from app.routers.dates import client_today
 from app.schemas import DailyTotal, DayOut, LogEntryOut, LogIn, LogItemIn, LogUpdateIn
@@ -52,6 +52,29 @@ def _entry_from_item(user: User, eaten_on: date, meal: str, item: LogItemIn) -> 
     )
 
 
+def _feedback_rows(user: User, items: list[LogItemIn], entries: list[LogEntry]) -> list[MatchFeedback]:
+    """One row per saved item that came from a parsed meal: the parser's suggestion next to the user's choice.
+    Demo accounts are skipped (their logs are simulated)."""
+    if user.is_demo:
+        return []
+    scorer = get_catalog().scorer
+    return [
+        MatchFeedback(
+            user_id=user.id,
+            entry=entry,
+            said=item.feedback.said,
+            suggested_code=item.feedback.suggested_code,
+            candidates=item.feedback.candidates,
+            chosen_code=entry.food_code,
+            parsed_grams=item.feedback.parsed_grams,
+            final_grams=entry.grams,
+            scorer=scorer,
+        )
+        for item, entry in zip(items, entries, strict=True)
+        if item.feedback is not None
+    ]
+
+
 def day_summary(db: Session, user: User, day: date) -> DayOut:
     entries = db.scalars(
         select(LogEntry).where(LogEntry.user_id == user.id, LogEntry.eaten_on == day).order_by(LogEntry.created_at)
@@ -69,8 +92,9 @@ def add_entries(body: LogIn, response: Response, user: User = Depends(get_curren
     """Log a meal. With a `client_id`, repeating the same request is safe: the first one is stored and
     later ones return it with 200 instead of logging the meal again (offline sync retries)."""
     entries = [_entry_from_item(user, body.eaten_on, body.meal, item) for item in body.items]
+    feedback = _feedback_rows(user, body.items, entries)
     if body.client_id is None:
-        db.add_all(entries)
+        db.add_all([*entries, *feedback])
         db.commit()
         return entries
 
@@ -88,7 +112,7 @@ def add_entries(body: LogIn, response: Response, user: User = Depends(get_curren
         else:
             for entry in entries:
                 entry.batch_id = batch.id
-            db.add_all(entries)
+            db.add_all([*entries, *feedback])
             db.commit()
             return entries
     response.status_code = status.HTTP_200_OK

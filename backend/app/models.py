@@ -1,4 +1,5 @@
-"""Database tables: users, food-log batches and entries, weigh-ins, weekly targets.
+"""Database tables: users, food-log batches and entries, weigh-ins, weekly targets, and the two sources of
+real matching data: corrections captured while logging (match_feedback) and blind labels (labelled_meals).
 
 The food catalog is not a table: it is read-only reference data loaded into memory (see app.nutrition).
 """
@@ -37,6 +38,8 @@ class User(Base):
     entries: Mapped[list["LogEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     weights: Mapped[list["WeightEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     targets: Mapped[list["WeeklyTarget"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    feedback: Mapped[list["MatchFeedback"]] = relationship(cascade="all, delete-orphan")
+    labels: Mapped[list["LabelledMeal"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -111,3 +114,45 @@ class WeeklyTarget(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     user: Mapped[User] = relationship(back_populates="targets")
+
+
+class MatchFeedback(Base):
+    """What the parser suggested for one typed item and what the user saved instead (implicit feedback).
+
+    `candidates` keeps the order the foods were shown in, because users mostly accept the first one:
+    an unchanged suggestion is weak evidence that it was right (position bias), a correction is strong
+    evidence that it was wrong. The analysis in eval/export_feedback.py treats the two differently."""
+
+    __tablename__ = "match_feedback"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    entry_id: Mapped[int | None] = mapped_column(ForeignKey("log_entries.id", ondelete="SET NULL"))
+    said: Mapped[str] = mapped_column(String(200))
+    suggested_code: Mapped[str | None] = mapped_column(String(20))
+    candidates: Mapped[list[str]] = mapped_column(JSON, default=list)
+    chosen_code: Mapped[str | None] = mapped_column(String(20))
+    parsed_grams: Mapped[float] = mapped_column(Float)
+    final_grams: Mapped[float] = mapped_column(Float)
+    scorer: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    entry: Mapped[LogEntry | None] = relationship()
+
+
+class LabelledMeal(Base):
+    """A meal description written by a contributor (`author`, a pseudonymous code) and labelled blind by
+    `labeller_id`: the labeller picks the foods without seeing the parser's answer, so the test set is not
+    biased towards it. `items` follows the eval/parser_eval.jsonl item format."""
+
+    __tablename__ = "labelled_meals"
+    __table_args__ = (UniqueConstraint("labeller_id", "author", "text"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    labeller_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    author: Mapped[str] = mapped_column(String(40))
+    text: Mapped[str] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(10), default="todo")
+    items: Mapped[list[dict] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    labelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

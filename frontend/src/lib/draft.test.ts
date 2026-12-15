@@ -46,11 +46,32 @@ describe('meal draft', () => {
       custom_name: 'Momos',
       custom_kcal: 280,
       custom_protein_g: 0,
+      // The parser found nothing and the user typed the food in: recorded as a miss.
+      feedback: { said: 'momos', suggested_code: null, candidates: [], parsed_grams: 80 },
     });
   });
 
   it('sends catalog foods as a code and grams, never client-side nutrients', () => {
-    expect(toLogItem(draftFromParsed(parsed()))).toEqual({ food_code: 'T1', grams: 80, portion_text: '2 roti' });
+    expect(toLogItem(draftFromParsed(parsed()))).toEqual({
+      food_code: 'T1',
+      grams: 80,
+      portion_text: '2 roti',
+      feedback: { said: '2 roti', suggested_code: 'T1', candidates: ['T1'], parsed_grams: 80 },
+    });
+  });
+
+  it('keeps the parser’s suggestion through corrections, so the save records both', () => {
+    const item = draftFromParsed(parsed({ alternatives: [food({ code: 'T2' }), food({ code: 'T3' })] }));
+    const corrected = withGrams(withFood(item, food({ code: 'T3', serving_g: 50 })), 120);
+    expect(toLogItem(corrected)).toMatchObject({
+      food_code: 'T3',
+      grams: 120,
+      feedback: { suggested_code: 'T1', candidates: ['T1', 'T2', 'T3'], parsed_grams: 80 },
+    });
+  });
+
+  it('sends no feedback for foods that never came from a typed meal', () => {
+    expect(toLogItem(withFood(emptyDraft(), food()))).not.toHaveProperty('feedback');
   });
 
   it('asks for a food before an amount for unmatched items', () => {

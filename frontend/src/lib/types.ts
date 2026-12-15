@@ -74,6 +74,15 @@ export interface ParseOut {
   totals: Nutrients;
 }
 
+/** What the parser suggested for an item that came from a typed meal, saved next to the user's choice
+ * so matching can be measured on real corrections. */
+export interface MatchFeedbackIn {
+  said: string;
+  suggested_code: string | null;
+  candidates: string[];
+  parsed_grams: number;
+}
+
 export interface LogItemIn {
   food_code?: string;
   grams: number;
@@ -83,6 +92,7 @@ export interface LogItemIn {
   custom_protein_g?: number;
   custom_carbs_g?: number;
   custom_fat_g?: number;
+  feedback?: MatchFeedbackIn;
 }
 
 export interface LogIn {
@@ -158,4 +168,26 @@ export interface TodayView {
   day: Day;
   latest_weight: Weight | null;
   trend_kg: number | null;
+}
+
+// ── Blind labelling (held-out test set) ─────────────────────────────────────
+export const LABEL_UNITS = [
+  'katori', 'bowl', 'plate', 'glass', 'cup', 'piece', 'slice', 'tbsp', 'tsp', 'handful', 'serving', 'g', 'kg', 'ml', 'l',
+] as const;
+export type LabelUnit = (typeof LABEL_UNITS)[number];
+
+export interface LabelItem {
+  said: string;
+  /** Every acceptable catalog food; empty means "not in the database". */
+  codes: string[];
+  qty: number;
+  unit: LabelUnit | null;
+}
+
+export interface LabelledMeal {
+  id: number;
+  author: string;
+  text: string;
+  status: 'todo' | 'done' | 'skipped';
+  items: LabelItem[] | null;
 }

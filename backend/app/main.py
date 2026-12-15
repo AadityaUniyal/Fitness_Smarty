@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
-from app.routers import auth, coach, foods, log, me, weights
+from app.routers import auth, coach, foods, labels, log, me, weights
 
 logger = logging.getLogger("smarty")
 
@@ -46,7 +46,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-for module in (auth, me, foods, log, weights, coach):
+for module in (auth, me, foods, log, weights, coach, labels):
     app.include_router(module.router)
 
 

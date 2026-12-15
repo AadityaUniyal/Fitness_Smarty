@@ -4,6 +4,8 @@ import type {
   DailyTotal,
   Day,
   Food,
+  LabelItem,
+  LabelledMeal,
   LogEntry,
   LogIn,
   ParseOut,
@@ -74,7 +76,7 @@ export function messageOf(error: unknown): string {
 const CACHE_PREFIX = 'smarty.cache:';
 const CACHE_INDEX = 'smarty.cache-index';
 const CACHE_LIMIT = 40; // least recently written entries are evicted past this
-const UNCACHED = ['/api/foods/', '/api/me/export'];
+const UNCACHED = ['/api/foods/', '/api/me/export', '/api/labels'];
 
 function cacheWrite(path: string, data: unknown) {
   if (UNCACHED.some((p) => path.startsWith(p))) return;
@@ -175,6 +177,7 @@ export const api = {
 
   searchFoods: (text: string, limit = 8) => request<Food[]>('GET', `/api/foods/search?q=${q(text)}&limit=${limit}`),
   parseMeal: (text: string) => request<ParseOut>('POST', '/api/foods/parse', { text }),
+  food: (code: string) => request<Food>('GET', `/api/foods/${q(code)}`),
 
   addToLog: (body: LogIn) => request<LogEntry[]>('POST', '/api/log', body),
   day: (date: string) => request<Day>('GET', `/api/log/day?date=${date}`),
@@ -188,4 +191,11 @@ export const api = {
   weights: (days: number) => request<Weight[]>('GET', `/api/weights?days=${days}`),
   trend: (days: number) => request<TrendPoint[]>('GET', `/api/weights/trend?days=${days}`),
   deleteWeight: (id: number) => request<void>('DELETE', `/api/weights/${id}`),
+
+  labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
+  importLabels: (author: string, texts: string[]) =>
+    request<{ added: number; skipped: number }>('POST', '/api/labels/import', { author, texts }),
+  saveLabels: (id: number, items: LabelItem[]) => request<LabelledMeal>('PUT', `/api/labels/${id}`, { items }),
+  skipLabel: (id: number) => request<LabelledMeal>('POST', `/api/labels/${id}/skip`),
+  deleteLabel: (id: number) => request<void>('DELETE', `/api/labels/${id}`),
 };

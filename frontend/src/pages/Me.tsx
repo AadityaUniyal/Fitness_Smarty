@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProfileForm } from '@/components/ProfileForm';
-import { Button, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
+import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
@@ -65,6 +65,18 @@ export function MePage() {
             </Button>
           </Card>
           <DataCard />
+          <Card title="Help measure Smarty" tone="sun">
+            <p className="text-sm leading-relaxed">
+              When you change a food or an amount Smarty suggested, it saves what it suggested next to what you chose.
+              That is how its matching is measured on real meals. It is part of your data export and goes when you
+              delete your account.
+            </p>
+            {!user.is_demo && (
+              <ButtonLink to="/label" variant="secondary" size="sm" className="mt-3">
+                Label contributed meals
+              </ButtonLink>
+            )}
+          </Card>
           <Card title="Where the numbers come from" tone="blue">
             <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
               <li>

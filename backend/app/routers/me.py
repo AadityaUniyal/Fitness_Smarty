@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import LogEntry, User, WeeklyTarget, WeightEntry
+from app.models import LabelledMeal, LogEntry, MatchFeedback, User, WeeklyTarget, WeightEntry
 from app.routers.dates import client_today
 from app.schemas import LogEntryOut, ProfileIn, UserOut, WeightOut
 from app.services.coach_service import reset_current_target
@@ -50,6 +50,8 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
     targets = db.scalars(
         select(WeeklyTarget).where(WeeklyTarget.user_id == user.id).order_by(WeeklyTarget.week_start)
     ).all()
+    feedback = db.scalars(select(MatchFeedback).where(MatchFeedback.user_id == user.id).order_by(MatchFeedback.id))
+    labels = db.scalars(select(LabelledMeal).where(LabelledMeal.labeller_id == user.id).order_by(LabelledMeal.id))
     return {
         "profile": UserOut.model_validate(user).model_dump(),
         "food_log": [LogEntryOut.model_validate(e).model_dump(mode="json") for e in entries],
@@ -64,6 +66,20 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
             }
             for t in targets
         ],
+        # Suggestion vs. choice for items logged from a typed meal (used to measure food matching).
+        "match_feedback": [
+            {
+                "said": f.said,
+                "suggested_code": f.suggested_code,
+                "candidates": f.candidates,
+                "chosen_code": f.chosen_code,
+                "parsed_grams": f.parsed_grams,
+                "final_grams": f.final_grams,
+                "created_at": f.created_at.isoformat(),
+            }
+            for f in feedback
+        ],
+        "labelled_meals": [{"author": m.author, "text": m.text, "status": m.status, "items": m.items} for m in labels],
     }
 
 

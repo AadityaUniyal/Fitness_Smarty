@@ -13,6 +13,7 @@ import { TodayPage } from './pages/Today';
 
 // The coach page pulls in recharts (~110 kB gzipped); load it only when opened.
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
+const LabelPage = lazy(() => import('./pages/Label').then((m) => ({ default: m.LabelPage })));
 
 export function App() {
   const { status, user, error, retry } = useAuth();
@@ -59,6 +60,7 @@ export function App() {
         <Route path="log" element={<LogPage />} />
         <Route path="coach" element={<CoachPage />} />
         <Route path="me" element={<MePage />} />
+        <Route path="label" element={<LabelPage />} />
         {/* Old addresses from before Coach and Progress were merged. */}
         <Route path="progress" element={<Navigate to="/coach" replace />} />
         <Route path="profile" element={<Navigate to="/me" replace />} />
