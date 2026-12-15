@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.age import is_adult, latest_adult_birth_year
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import LabelledMeal, LogEntry, MatchFeedback, User, WeeklyTarget, WeightEntry
@@ -26,6 +27,8 @@ def update_profile(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if not is_adult(body.birth_year, today):
+        raise HTTPException(422, f"Smarty is for adults: born in {latest_adult_birth_year(today)} or earlier.")
     for field in ("name", "sex", "birth_year", "height_cm", "activity", "goal_kind", "goal_rate_kg_per_week"):
         setattr(user, field, getattr(body, field))
     if body.goal_kind == "maintain":

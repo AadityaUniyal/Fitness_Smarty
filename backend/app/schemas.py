@@ -41,7 +41,7 @@ class TokenOut(BaseModel):
 class ProfileIn(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     sex: Sex
-    birth_year: int = Field(ge=1920, le=2012)
+    birth_year: int = Field(ge=1920, description="Adults only; the profile route checks it against today's date")
     height_cm: float = Field(ge=120, le=230)
     weight_kg: float = Field(ge=30, le=300, description="Current weight; saved as today's weigh-in")
     activity: Activity

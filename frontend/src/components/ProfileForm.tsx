@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { messageOf } from '@/lib/api';
+import { birthYearError } from '@/lib/age';
 import { ACTIVITY_LABELS } from '@/lib/format';
 import type { Activity, GoalKind, ProfileIn, Sex, User } from '@/lib/types';
 import { Button, Field, InlineError, Input, Segmented, Select } from './ui';
@@ -18,9 +19,6 @@ export const RATES: Record<GoalKind, { value: number; label: string }[]> = {
     { value: 0.5, label: '0.5 kg a week (fast)' },
   ],
 };
-
-// Same bound as the API (backend/app/schemas.py ProfileIn).
-export const MAX_BIRTH_YEAR = 2012;
 
 export const DEFAULT_RATE: Record<GoalKind, number> = { lose: 0.5, maintain: 0, gain: 0.25 };
 
@@ -58,7 +56,8 @@ export function ProfileForm({ user, currentWeight, weightHint, submitLabel, onSa
     const h = Number(height);
     const w = Number(weight);
     if (!name.trim()) e.name = 'Enter your name.';
-    if (!Number.isInteger(by) || by < 1920 || by > MAX_BIRTH_YEAR) e.birthYear = `Enter a year between 1920 and ${MAX_BIRTH_YEAR}.`;
+    const yearError = birthYearError(by);
+    if (yearError) e.birthYear = yearError;
     if (!(h >= 120 && h <= 230)) e.height = 'Enter your height in centimetres (120 to 230).';
     if (!(w >= 30 && w <= 300)) e.weight = 'Enter your weight in kilograms (30 to 300).';
     return e;

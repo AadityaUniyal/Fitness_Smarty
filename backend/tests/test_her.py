@@ -1,12 +1,11 @@
-from dataclasses import replace
 from datetime import date
 from types import SimpleNamespace
 
 import pytest
 
-from app.her import service
+from app.age import MIN_YEAR_GAP
 from app.her.reference import ADULT_WOMEN
-from app.her.service import MIN_YEAR_GAP, eligibility
+from app.her.service import eligibility
 from app.nutrition.catalog import FoodRecord, get_catalog
 
 MILK = "USDA171265"
@@ -41,11 +40,32 @@ def test_men_and_unfinished_profiles_are_not_let_in(client, auth):
     assert r.status_code == 403 and r.json()["detail"] == status["reason"]
 
 
-def test_minors_are_not_let_in(client, auth):
-    _profile(client, auth, birth_year=2010)
-    status = client.get("/api/her/status", headers=auth).json()
-    assert status["eligible"] is False and "adults" in status["reason"]
-    assert client.get("/api/her/nutrients", headers=auth).status_code == 403
+def test_profiles_can_only_be_saved_by_adults(client, auth):
+    youngest = date.today().year - MIN_YEAR_GAP
+    r = client.put(
+        "/api/me/profile",
+        headers=auth,
+        json={
+            "name": "Asha",
+            "sex": "female",
+            "birth_year": youngest + 1,
+            "height_cm": 160,
+            "weight_kg": 62,
+            "activity": "light",
+            "goal_kind": "maintain",
+            "goal_rate_kg_per_week": 0,
+        },
+    )
+    assert r.status_code == 422 and r.json()["detail"] == f"Smarty is for adults: born in {youngest} or earlier."
+    assert client.get("/api/me", headers=auth).json()["onboarded"] is False  # nothing was saved
+    _profile(client, auth, birth_year=youngest)
+    assert client.get("/api/her/status", headers=auth).json()["eligible"] is True
+
+
+def test_accounts_saved_before_the_age_rule_still_cannot_open_sakhi():
+    today = date(2026, 6, 1)
+    ok, reason = eligibility(SimpleNamespace(onboarded=True, sex="female", birth_year=2010), today)
+    assert not ok and reason == "Sakhi is for adults: born in 2007 or earlier."
 
 
 @pytest.mark.parametrize(("birth_year", "eligible"), [(2007, True), (2008, False)])
@@ -63,16 +83,13 @@ def test_micronutrients_scale_with_grams_and_stay_unknown_when_missing():
     assert plain.micronutrients_for(10) == {"iron_mg": None, "calcium_mg": None, "folate_ug": None}
 
 
-def test_nutrient_summary_averages_logged_days_and_reports_coverage(client, onboarded, monkeypatch):
-    # The test catalog has no INDB table and USDA staples carry no micronutrients yet, so give milk some.
-    milk = replace(get_catalog().get(MILK), iron_mg_100g=0.0, calcium_mg_100g=120.0, folate_ug_100g=5.0)
-    monkeypatch.setattr(
-        service, "get_catalog", lambda: SimpleNamespace(get=lambda code: milk if code == MILK else None)
-    )
+def test_nutrient_summary_averages_logged_days_and_reports_coverage(client, onboarded):
+    milk = get_catalog().get(MILK)  # USDA: 61 kcal, 113 mg calcium and 5 ug food folate per 100 g
+    assert (milk.calcium_mg_100g, milk.folate_ug_100g) == (113.0, 5.0)
 
     today = date.today()
     log = [
-        {"food_code": MILK, "grams": 500},  # 305 kcal, 600 mg calcium
+        {"food_code": MILK, "grams": 500},  # 305 kcal, 565 mg calcium, 25 ug folate
         {"grams": 100, "custom_name": "Ghar ka halwa", "custom_kcal": 305},  # custom: micronutrients unknown
     ]
     r = client.post("/api/log", headers=onboarded, json={"eaten_on": today.isoformat(), "meal": "lunch", "items": log})
@@ -84,12 +101,17 @@ def test_nutrient_summary_averages_logged_days_and_reports_coverage(client, onbo
     assert out["source"].startswith("ICMR-NIN 2020")
     by_key = {n["key"]: n for n in out["nutrients"]}
     assert [n["key"] for n in out["nutrients"]] == [r.key for r in ADULT_WOMEN]
-    assert by_key["calcium_mg"]["average"] == 600.0
+    assert by_key["calcium_mg"]["average"] == 565.0
     assert by_key["calcium_mg"]["days_at_ear"] == 0  # EAR is 800 mg
     assert (by_key["iron_mg"]["ear"], by_key["iron_mg"]["rda"]) == (15, 29)
-    assert out["daily"] == [
-        {"date": today.isoformat(), "iron_mg": 0.0, "calcium_mg": 600.0, "folate_ug": 25.0, "kcal": 610.0}
-    ]
+    [day] = out["daily"]
+    assert (day["date"], day["calcium_mg"], day["folate_ug"], day["kcal"]) == (today.isoformat(), 565.0, 25.0, 610.0)
+
+
+def test_us_enriched_staples_have_food_folate_but_unknown_iron_and_calcium():
+    bread = next(f for f in get_catalog().foods.values() if f.name == "White bread")
+    assert bread.folate_ug_100g == 25.0  # food folate only; USDA's total adds 86 ug of folic acid
+    assert bread.iron_mg_100g is None and bread.calcium_mg_100g is None
 
 
 def test_nutrient_summary_is_empty_without_logs(client, onboarded):

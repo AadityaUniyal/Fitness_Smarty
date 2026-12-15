@@ -26,6 +26,12 @@ NUTRIENTS = {
     "1005": "carbs_100g",
     "1004": "fat_100g",
     "1079": "fibre_100g",
+    "1089": "iron_mg_100g",
+    "1087": "calcium_mg_100g",
+    # Food folate, not "Folate, total": total includes folic acid that US flour is enriched with, which Indian
+    # products usually aren't, and INDB (built on Indian food composition tables) reports natural folate.
+    "1187": "folate_ug_100g",
+    "1186": "folic_acid_100g",
 }
 
 
@@ -62,6 +68,9 @@ def build(sr_dir: Path) -> list[dict]:
                 f"{row['name']} ({fdc}): portion {row['usda_portion']!r} not found. Available: {available}"
             )
         n = nutrients[fdc]
+        # Added folic acid marks a US-enriched product (white bread, Marie biscuit). Its iron and calcium include
+        # enrichment that can't be separated out, so they are left unknown rather than credited to an Indian loaf.
+        enriched = n.get("folic_acid_100g", 0.0) > 0
         staples.append(
             {
                 "code": f"USDA{fdc}",
@@ -72,6 +81,9 @@ def build(sr_dir: Path) -> list[dict]:
                 "carbs_100g": n.get("carbs_100g", 0.0),
                 "fat_100g": n.get("fat_100g", 0.0),
                 "fibre_100g": n.get("fibre_100g", 0.0),
+                "iron_mg_100g": None if enriched else n.get("iron_mg_100g"),
+                "calcium_mg_100g": None if enriched else n.get("calcium_mg_100g"),
+                "folate_ug_100g": n.get("folate_ug_100g"),
                 "serving_unit": row["serving_unit"],
                 "serving_g": round(grams / float(row["per"]), 1),
                 "source": "usda_sr_legacy",

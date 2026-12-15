@@ -86,8 +86,8 @@ function Coverage({ coverage }: { coverage: number | null }) {
     <SoftCard tone="marigold" className="py-4">
       <p className="text-[15px] leading-relaxed">
         <strong className="font-semibold">These totals are low by an unknown amount.</strong> Only {pct}% of the calories
-        you logged came from foods whose iron, calcium and folate are known. Milk, curd, eggs, fruit and foods you typed in
-        yourself don't have these values yet and count as zero.
+        you logged came from foods whose iron, calcium and folate are known. Foods you typed in yourself, and iron and
+        calcium in white bread and Marie biscuit, count as zero.
       </p>
     </SoftCard>
   );

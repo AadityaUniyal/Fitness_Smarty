@@ -8,13 +8,10 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.age import is_adult, latest_adult_birth_year
 from app.her.reference import ADULT_WOMEN, SOURCE
 from app.models import LogEntry, User
 from app.nutrition.catalog import get_catalog
-
-# Birth year alone can't tell a 17-year-old from an 18-year-old, so the gate needs a 19-year gap in calendar
-# years: everyone let in is at least 18 on the day they open it.
-MIN_YEAR_GAP = 19
 
 
 def eligibility(user: User, today: date) -> tuple[bool, str | None]:
@@ -22,8 +19,9 @@ def eligibility(user: User, today: date) -> tuple[bool, str | None]:
         return False, "Finish setting up your profile first."
     if user.sex != "female":
         return False, "Sakhi is a space for women. Your profile says male."
-    if today.year - user.birth_year < MIN_YEAR_GAP:
-        return False, f"Sakhi is for adults: born in {today.year - MIN_YEAR_GAP} or earlier."
+    # Profiles can no longer be saved with a younger birth year, but accounts made before that rule could exist.
+    if not is_adult(user.birth_year, today):
+        return False, f"Sakhi is for adults: born in {latest_adult_birth_year(today)} or earlier."
     return True, None
 
 

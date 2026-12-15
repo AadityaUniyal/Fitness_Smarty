@@ -57,7 +57,7 @@ class FoodRecord:
     serving_g: float | None
     source: str
     quality_flags: tuple[str, ...] = field(default=())
-    # Per 100 g; None when the source has no value (USDA staples, for now).
+    # Per 100 g; None when unknown (custom foods, and iron and calcium in US-enriched staples).
     iron_mg_100g: float | None = None
     calcium_mg_100g: float | None = None
     folate_ug_100g: float | None = None

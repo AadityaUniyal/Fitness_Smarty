@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Layout';
 import { Mascot, type Mood } from '@/components/Mascot';
-import { DEFAULT_RATE, MAX_BIRTH_YEAR, RATES } from '@/components/ProfileForm';
+import { DEFAULT_RATE, RATES } from '@/components/ProfileForm';
+import { birthYearError } from '@/lib/age';
 import { Button, Field, InlineError, Input, ProgressBar, cx, radioGroupKeys } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
@@ -71,7 +72,8 @@ export function Onboarding() {
     if (at === 0 && !name.trim()) e.name = 'Enter your name.';
     if (at === 1) {
       const by = Number(birthYear);
-      if (!Number.isInteger(by) || by < 1920 || by > MAX_BIRTH_YEAR) e.birthYear = `Enter a year between 1920 and ${MAX_BIRTH_YEAR}.`;
+      const yearError = birthYearError(by);
+      if (yearError) e.birthYear = yearError;
       if (!(Number(height) >= 120 && Number(height) <= 230)) e.height = 'Enter your height in centimetres (120 to 230).';
       if (!(Number(weight) >= 30 && Number(weight) <= 300)) e.weight = 'Enter your weight in kilograms (30 to 300).';
     }
