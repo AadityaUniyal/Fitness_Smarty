@@ -31,7 +31,7 @@ import { api, messageOf } from '@/lib/api';
 import { addDays, formatLong, formatShort, localToday } from '@/lib/dates';
 import { kcal, kg, num, num1, signedKg } from '@/lib/format';
 import { useReloadOnSync } from '@/lib/sync';
-import type { Coach, DailyTotal, TrendPoint, Weight } from '@/lib/types';
+import type { Coach, DailyTotal, Forecast, TrendPoint, Weight } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 
 // Same thresholds as backend/app/coach/expenditure.py.
@@ -361,6 +361,7 @@ function Progress({ coach }: { coach: Coach }) {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-5" aria-busy={loading}>
           <div className="space-y-5 lg:col-span-3">
             <WeightChart trend={data[0]} />
+            <ForecastCard forecast={coach.forecast} />
             <IntakeChart days={data[2]} coach={coach} />
           </div>
           <div className="lg:col-span-2">
@@ -419,6 +420,111 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
       <p className="mt-3 text-sm text-ink-soft">
         Dots are daily weigh-ins; the line is the smoothed trend. Water and salt move the scale by a kilo or more from day
         to day, so watch the line.
+      </p>
+    </Card>
+  );
+}
+
+// Share of later weigh-ins inside the 80% band for 500 fresh simulated users (eval/results/insights_eval.md).
+const FORECAST_TESTED_COVERAGE = "83%";
+
+function ForecastCard({ forecast }: { forecast: Forecast | null }) {
+  if (!forecast) {
+    return (
+      <Card title="Where your weight is heading">
+        <EmptyState
+          title="Not enough weigh-ins for a forecast"
+          body="Weigh in on at least 4 mornings spread over 10 days, and the next 8 weeks will appear here."
+        />
+      </Card>
+    );
+  }
+  const chart = [
+    {
+      label: "Now",
+      mean: forecast.level_kg,
+      band: null as [number, number] | null,
+    },
+    ...forecast.points.map((p) => ({
+      label: formatShort(p.date),
+      mean: p.mean_kg,
+      band: [p.low80_kg, p.high80_kg] as [number, number],
+    })),
+  ];
+  return (
+    <Card title="Where your weight is heading">
+      <p className="-mt-2 mb-3 text-sm">
+        If you stick to {kcal(forecast.target_calories)} a day for the next 8
+        weeks.
+      </p>
+      <div
+        className="h-60"
+        role="img"
+        aria-label="Forecast weight for each of the next 8 weeks, with the range 8 in 10 weigh-ins should fall in"
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart
+            data={chart}
+            margin={{ top: 8, right: 8, bottom: 0, left: -8 }}
+          >
+            <CartesianGrid stroke={GRID} vertical={false} />
+            <XAxis
+              dataKey="label"
+              tick={axisTick}
+              tickLine={false}
+              axisLine={false}
+              minTickGap={20}
+            />
+            <YAxis
+              tick={axisTick}
+              tickLine={false}
+              axisLine={false}
+              width={44}
+              domain={[
+                (min: number) => Math.floor(min - 0.5),
+                (max: number) => Math.ceil(max + 0.5),
+              ]}
+            />
+            <Tooltip
+              formatter={(value, name) =>
+                Array.isArray(value)
+                  ? [
+                      `${num1(Number(value[0]))} to ${num1(Number(value[1]))} kg`,
+                      "8 in 10 weigh-ins",
+                    ]
+                  : [kg(Number(value)), name]
+              }
+              contentStyle={tooltipStyle}
+            />
+            <Area
+              dataKey="band"
+              name="8 in 10 weigh-ins"
+              fill={BLUE_SOFT}
+              stroke={BLUE}
+              strokeWidth={1}
+              isAnimationActive={false}
+            />
+            <Line
+              dataKey="mean"
+              name="Most likely"
+              stroke={INK}
+              strokeWidth={3}
+              strokeDasharray="6 4"
+              dot={{ r: 3, fill: INK }}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <ol className="mt-3 space-y-2 text-[15px] leading-relaxed">
+        {forecast.explanation.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm text-ink-soft">
+        Tested on 500 simulated users who kept their target:{" "}
+        {FORECAST_TESTED_COVERAGE} of later weigh-ins landed inside the shaded
+        band. If your eating or activity changes, the forecast will be off until
+        it catches up.
       </p>
     </Card>
   );

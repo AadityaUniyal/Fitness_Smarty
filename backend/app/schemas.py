@@ -211,6 +211,22 @@ class TargetOut(BaseModel):
     explanation: list[str]
 
 
+class ForecastPointOut(BaseModel):
+    date: date
+    mean_kg: float
+    low80_kg: float
+    high80_kg: float
+
+
+class ForecastOut(BaseModel):
+    as_of: date
+    level_kg: float
+    target_calories: int
+    burn: float
+    points: list[ForecastPointOut]
+    explanation: list[str]
+
+
 class CoachOut(BaseModel):
     target: TargetOut
     formula_tdee: float
@@ -221,6 +237,7 @@ class CoachOut(BaseModel):
     weigh_ins: int
     window_days: int
     history: list[TargetOut]
+    forecast: ForecastOut | None = None
 
 
 class TodayOut(BaseModel):

@@ -1,5 +1,5 @@
 // Every public number on the landing page lives here, next to where it comes from, so a re-run of an
-// evaluation changes one file. Sources: backend/eval/results/parser_eval.md and coach_eval.md.
+// evaluation changes one file. Sources: backend/eval/results/parser_eval.md, coach_eval.md and insights_eval.md.
 
 export interface Stat {
   value: number;
@@ -49,6 +49,10 @@ export const ENGINEERING: { title: string; body: string }[] = [
     body: 'The formula estimate is a prior; your intake and weight trend give a data estimate. They are combined by precision weighting, so the target moves to your data only as fast as your data earns it, inside safety caps.',
   },
   {
+    title: 'A forecast with honest error bars',
+    body: 'Where your weight should be each week for 8 weeks, with a band 8 in 10 weigh-ins should land in. On 500 fresh simulated users the band held 83% of later weigh-ins and beat simply extending the weigh-in trend.',
+  },
+  {
     title: 'Offline-first logging',
     body: 'Meals are written to an IndexedDB outbox first and sent with a client-generated id. The server stores each id once per user, so retries after a dropped connection never double-log a meal.',
   },
@@ -62,6 +66,6 @@ export const ENGINEERING: { title: string; body: string }[] = [
   },
   {
     title: 'Honest evaluation',
-    body: 'Baselines next to every headline number, paired confidence intervals, and ship rules written down before the run. A Kalman-filter coach and a learned food-match ranker were built and tested this way; neither beat the current version, so neither shipped. The reports also say where the shipped version loses: to an alias lookup on part of the parser score, and to a weight-only controller in the coach simulation.',
+    body: 'Baselines next to every headline number, paired confidence intervals, and ship rules written down before the run. A Kalman-filter coach, a learned food-match ranker and a Bayesian plateau detector were built and tested this way; none met its bar, so none shipped. The reports also say where the shipped version loses: to an alias lookup on part of the parser score, and to a weight-only controller in the coach simulation.',
   },
 ];

@@ -160,6 +160,24 @@ export interface Coach {
   weigh_ins: number;
   window_days: number;
   history: Target[];
+  forecast: Forecast | null;
+}
+
+export interface ForecastPoint {
+  date: string;
+  mean_kg: number;
+  low80_kg: number;
+  high80_kg: number;
+}
+
+/** Eight-week weight forecast if the user keeps this week's target (backend/app/coach/forecast.py). */
+export interface Forecast {
+  as_of: string;
+  level_kg: number;
+  target_calories: number;
+  burn: number;
+  points: ForecastPoint[];
+  explanation: string[];
 }
 
 export interface TodayView {

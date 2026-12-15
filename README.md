@@ -163,6 +163,50 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
 Full report, including results by goal type, by logging coverage and by under-reporting:
 [backend/eval/results/coach_eval.md](backend/eval/results/coach_eval.md).
 
+### Weight forecast (shipped) and plateau check (not shipped)
+
+Both were built and judged the same way: settings chosen on 200 development users (seeds 1000–1199), ship rules
+written down, then one run on 500 fresh simulated users (seeds 80000–80499).
+
+**Forecast.** The Progress tab shows where your weight should be each week for 8 weeks if you keep this week's
+target, with a band that 8 in 10 weigh-ins should fall in. It is an energy balance: today's weight level from a
+line through the last 28 days of weigh-ins, the coach's burn estimate, your recent logged intake against target,
+and burn that falls as weight falls. The band adds up four uncertainties (today's level, your burn, how much
+you'll really eat, and day-to-day water). Pure Python, about a millisecond.
+
+| Forecast, 14,023 later weigh-ins | Inside 80% band | Mean abs error | CRPS (lower is better) |
+|---|---|---|---|
+| **This forecast** | **83%** (1–2 wk 82%, 3–4 wk 81%, 5–8 wk 84%) | **1.15 kg** | **0.819** |
+| No change (today's level; band from level and water noise) | 48% | 1.29 kg | 1.025 |
+| Extend the weigh-in trend | 49% | 1.75 kg | 1.368 |
+
+CRPS per user against "no change": −0.191 (95% CI −0.252 to −0.130). The ship rule (80% band holding 75–85%,
+CRPS below both baselines with the CI below zero) was met.
+
+- **Disclosure:** as first derived, the band was too narrow: 65% of weigh-ins fell inside the 80% band on the
+  development users. Water spikes give heavier tails than a normal curve, and the burn estimate is pulled
+  towards the formula. The two parts of the spread were scaled (×1.2 for today's level and water, ×1.5 for the
+  part that grows with time) by minimising CRPS on development users only, a standard post-hoc recalibration.
+  The two baselines were not recalibrated, which flatters the CRPS comparison; the forecast's lower mean
+  absolute error does not depend on the band.
+- The simulated users all keep their target. Real people don't, so real coverage will be lower.
+
+**Plateau check: "has my rate really changed, or is it water?"** A Bayesian comparison of one straight line
+against a line that bends once, averaged over every possible bend date. It runs in about 15 ms but did not meet
+its ship rule, so the app does not show it.
+
+| Plateau check, P(changed) ≥ 0.8 | Said "changed" |
+|---|---|
+| Rate did not change | 9% (rule: at most 10%) |
+| Burn fell 15% (≈0.3 kg/week), daily weighers | 23% (rule: at least 50%) |
+| Burn fell 15%, all schedules | 19% |
+
+Its probabilities are also too confident: of users given 0.8 or more, 68% had really changed. On the development
+users no threshold or prior setting got past about 32% detection, even when it accepted 20% false alarms, and it
+never said "no change". A 0.3 kg/week change seen for 2 to 6 weeks is close to what day-to-day water swings hide.
+The code (`app/coach/changepoint.py`) is kept for comparison. Full report:
+[backend/eval/results/insights_eval.md](backend/eval/results/insights_eval.md).
+
 ## Food data
 
 | Source | What | Licence | In this repo |
@@ -280,6 +324,7 @@ python -m eval.export_labels             # contributed meals -> eval/data/collec
 python -m eval.run_parser_eval --data eval/data/collected.jsonl
 python -m eval.export_feedback           # analysis of corrections made while logging
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
+python -m eval.run_insights_eval --set fresh   # forecast and plateau check (--set dev for tuning)
 
 cd ../frontend
 npm test                                 # vitest
@@ -295,7 +340,7 @@ backend/
                     weights, coach, labels (blind labelling)
     nutrition/      catalog (matching), trigram index, ranker (evaluated, not shipped), parser, portions
     coach/          profile formula, weight trend, expenditure (regression; Kalman for comparison), targets,
-                    simulator, baselines
+                    weight forecast, plateau check (evaluated, not shipped), simulator, baselines
     services/       weekly target storage, demo accounts
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions

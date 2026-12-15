@@ -114,6 +114,16 @@ def test_demo_account_has_history_and_adaptive_estimate(client):
     assert coach["data_tdee"] is not None
     assert len(coach["history"]) >= 7
     assert client.get("/api/me", headers=headers).json()["is_demo"] is True
+    forecast = coach["forecast"]
+    assert forecast is not None and len(forecast["points"]) == 8
+    assert all(p["low80_kg"] < p["mean_kg"] < p["high80_kg"] for p in forecast["points"])
+    widths = [p["high80_kg"] - p["low80_kg"] for p in forecast["points"]]
+    assert widths == sorted(widths)  # less certain the further ahead
+    assert len(forecast["explanation"]) == 3
+
+
+def test_new_user_has_no_forecast(client, onboarded):
+    assert client.get("/api/coach", headers=onboarded).json()["forecast"] is None
 
 
 def test_export_and_delete_account(client):

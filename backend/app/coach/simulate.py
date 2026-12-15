@@ -149,8 +149,14 @@ def simulate_user(
     policy: Policy,
     start: date = DEFAULT_START,
     user: SimUser | None = None,
+    burn_change: tuple[int, float] | None = None,
 ) -> SimResult:
-    """Run one closed-loop simulation of ``weeks`` weeks starting on ``start``."""
+    """Run one closed-loop simulation of ``weeks`` weeks starting on ``start``.
+
+    ``burn_change=(day, factor)`` multiplies true expenditure by ``factor`` from that day on (a new desk job,
+    an injury, more training). It draws no random numbers, so every other part of the run is unchanged; the
+    rate-change check is evaluated against it.
+    """
     user = user or sample_user(seed)
     truth, profile = user.truth, user.profile
     rng = random.Random(f"coach-sim-days:{seed}")
@@ -192,6 +198,8 @@ def simulate_user(
             logged[today] = round(aimed_logged * (1.0 + REPORT_NOISE_SD * draws.report_z))
 
         tdee = _true_tdee(profile, truth, tissue[-1])
+        if burn_change is not None and t >= burn_change[0]:
+            tdee *= burn_change[1]
         true_tdee.append(tdee)
         actual_intake.append(actual)
         tissue.append(tissue[-1] + (actual - tdee) / truth.kcal_per_kg)

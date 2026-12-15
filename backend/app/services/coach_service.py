@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior_tdee, weight_trend
+from app.coach.forecast import ADHERENCE_DAYS, WeightForecast, forecast_weight
 from app.models import LogEntry, User, WeeklyTarget, WeightEntry
 
 WINDOW_DAYS = 28
@@ -108,12 +109,53 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
     return row
 
 
+def weight_forecast(db: Session, user: User, today: date, target_calories: int, history) -> WeightForecast | None:
+    """Eight-week weight forecast if the user keeps this week's target (see app.coach.forecast).
+
+    Uses data up to yesterday, as the evaluation did: today's log is usually unfinished, and a half-logged day
+    would look like eating under target.
+    """
+    as_of = today - timedelta(days=1)
+    weights = weights_between(db, user, as_of - timedelta(days=WINDOW_DAYS * 3), as_of)
+    intakes = daily_intakes(db, user, as_of - timedelta(days=WINDOW_DAYS), as_of)
+    profile, estimate = _estimate(db, user, as_of)
+    daily_targets: dict[date, float] = {}
+    for row in history:
+        for i in range(7):
+            day = row.week_start + timedelta(days=i)
+            if as_of - timedelta(days=ADHERENCE_DAYS) < day <= as_of:
+                daily_targets[day] = float(row.calories)
+    return forecast_weight(profile, estimate, target_calories, intakes, weights, daily_targets, as_of)
+
+
+def _forecast_out(forecast: WeightForecast | None) -> dict | None:
+    if forecast is None:
+        return None
+    return {
+        "as_of": forecast.as_of,
+        "level_kg": round(forecast.level.level_kg, 2),
+        "target_calories": forecast.target_calories,
+        "burn": round(forecast.burn, 1),
+        "points": [
+            {
+                "date": p.day,
+                "mean_kg": round(p.mean_kg, 2),
+                "low80_kg": round(p.low80, 2),
+                "high80_kg": round(p.high80, 2),
+            }
+            for p in forecast.points
+        ],
+        "explanation": forecast.explanation,
+    }
+
+
 def coach_summary(db: Session, user: User, today: date) -> dict:
     target = target_for_week(db, user, week_start(today))
     profile, estimate = _estimate(db, user, week_start(today) - timedelta(days=1))
     history = db.scalars(
         select(WeeklyTarget).where(WeeklyTarget.user_id == user.id).order_by(WeeklyTarget.week_start)
     ).all()
+    forecast = weight_forecast(db, user, today, target.calories, history)
     return {
         "target": target,
         "formula_tdee": round(prior_tdee(profile)[0], 1),
@@ -124,6 +166,7 @@ def coach_summary(db: Session, user: User, today: date) -> dict:
         "weigh_ins": estimate.weigh_ins,
         "window_days": estimate.window_days,
         "history": history,
+        "forecast": _forecast_out(forecast),
     }
 
 
