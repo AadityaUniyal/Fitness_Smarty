@@ -28,6 +28,26 @@
   /* Error text: #ff4d3d is only 3.3:1 on white, this is 6:1. */
   --color-tomato-deep: #b3261e;
 
+  /*
+   * Sakhi, the women's section, has its own look: soft serif headings, no ink outlines, plum on blush.
+   *   rose  actions   sage  met the target   marigold  below the target or uncertain
+   * Its fonts load only with the section (see her/sakhi.css). Text pairs pass WCAG AA: plum on blush 13.7:1,
+   * plum-soft on blush 7.2:1, white on rose 6.1:1, sage and marigold text on white, blush or their soft tints 4.8:1 or more.
+   */
+  --font-sakhi: 'Figtree Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-sakhi-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --color-plum: #3d1a35;
+  --color-plum-soft: #6b4560;
+  --color-blush: #fbf3f0;
+  --color-petal: #f5e1e3;
+  --color-rose: #a8395f;
+  --color-rose-deep: #862a4a;
+  --color-sage: #3f6545;
+  --color-sage-soft: #e1ecdf;
+  --color-marigold: #965800;
+  --color-marigold-soft: #fbecd0;
+  --shadow-soft: 0 1px 2px rgb(61 26 53 / 0.06), 0 8px 24px -12px rgb(61 26 53 / 0.18);
+
   --shadow-pop-sm: 2px 2px 0 0 #121212;
   --shadow-pop: 4px 4px 0 0 #121212;
   --shadow-pop-lg: 7px 7px 0 0 #121212;

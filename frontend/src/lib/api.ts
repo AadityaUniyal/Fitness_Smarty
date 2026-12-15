@@ -4,6 +4,8 @@ import type {
   DailyTotal,
   Day,
   Food,
+  HerNutrients,
+  HerStatus,
   LabelItem,
   LabelledMeal,
   LogEntry,
@@ -204,6 +206,10 @@ export const api = {
   weights: (days: number) => request<Weight[]>('GET', `/api/weights?days=${days}`),
   trend: (days: number) => request<TrendPoint[]>('GET', `/api/weights/trend?days=${days}`),
   deleteWeight: (id: number) => request<void>('DELETE', `/api/weights/${id}`),
+
+  herStatus: () => request<HerStatus>('GET', `/api/her/status?today=${localToday()}`),
+  herNutrients: (days: number) =>
+    request<HerNutrients>('GET', `/api/her/nutrients?days=${days}&today=${localToday()}`),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

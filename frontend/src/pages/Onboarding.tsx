@@ -156,7 +156,9 @@ export function Onboarding() {
                     Male
                   </Choice>
                 </div>
-                <p className="text-sm text-ink-soft">Only used by the calorie formula for your starting estimate.</p>
+                <p className="text-sm text-ink-soft">
+                  Used by the calorie formula for your starting estimate, and to open Sakhi, the section for adult women.
+                </p>
               </div>
             </>
           )}

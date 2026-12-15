@@ -209,3 +209,35 @@ export interface LabelledMeal {
   status: 'todo' | 'done' | 'skipped';
   items: LabelItem[] | null;
 }
+
+// ── Sakhi, the women's section ─────────────────────────────────────────────
+export interface HerStatus {
+  eligible: boolean;
+  reason: string | null;
+}
+
+export type HerNutrientKey = 'iron_mg' | 'calcium_mg' | 'folate_ug';
+
+export interface HerNutrient {
+  key: HerNutrientKey;
+  label: string;
+  unit: string;
+  /** Estimated Average Requirement: ICMR-NIN's figure for planning one person's diet. */
+  ear: number;
+  rda: number;
+  /** Per logged day; null with no logs in the window. */
+  average: number | null;
+  days_at_ear: number;
+}
+
+export type HerDay = { date: string; kcal: number } & Record<HerNutrientKey, number>;
+
+export interface HerNutrients {
+  days: number;
+  logged_days: number;
+  /** Share of logged calories from foods whose iron, calcium and folate are known. */
+  coverage: number | null;
+  source: string;
+  nutrients: HerNutrient[];
+  daily: HerDay[];
+}

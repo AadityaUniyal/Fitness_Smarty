@@ -240,6 +240,38 @@ class CoachOut(BaseModel):
     forecast: ForecastOut | None = None
 
 
+class HerStatusOut(BaseModel):
+    eligible: bool
+    reason: str | None
+
+
+class HerNutrientOut(BaseModel):
+    key: str
+    label: str
+    unit: str
+    ear: float
+    rda: float
+    average: float | None
+    days_at_ear: int
+
+
+class HerDayOut(BaseModel):
+    date: date
+    iron_mg: float
+    calcium_mg: float
+    folate_ug: float
+    kcal: float
+
+
+class HerNutrientsOut(BaseModel):
+    days: int
+    logged_days: int
+    coverage: float | None
+    source: str
+    nutrients: list[HerNutrientOut]
+    daily: list[HerDayOut]
+
+
 class TodayOut(BaseModel):
     date: date
     target: TargetOut

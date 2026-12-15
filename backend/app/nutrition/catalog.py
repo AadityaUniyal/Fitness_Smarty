@@ -57,6 +57,10 @@ class FoodRecord:
     serving_g: float | None
     source: str
     quality_flags: tuple[str, ...] = field(default=())
+    # Per 100 g; None when the source has no value (USDA staples, for now).
+    iron_mg_100g: float | None = None
+    calcium_mg_100g: float | None = None
+    folate_ug_100g: float | None = None
 
     def nutrients_for(self, grams: float) -> dict[str, float]:
         f = grams / 100
@@ -65,6 +69,19 @@ class FoodRecord:
             "protein_g": round(self.protein_100g * f, 1),
             "carbs_g": round(self.carbs_100g * f, 1),
             "fat_g": round(self.fat_100g * f, 1),
+        }
+
+    def micronutrients_for(self, grams: float) -> dict[str, float | None]:
+        """Iron (mg), calcium (mg) and folate (µg) in ``grams`` of this food; None where unknown."""
+        f = grams / 100
+
+        def scaled(per_100g: float | None) -> float | None:
+            return None if per_100g is None else per_100g * f
+
+        return {
+            "iron_mg": scaled(self.iron_mg_100g),
+            "calcium_mg": scaled(self.calcium_mg_100g),
+            "folate_ug": scaled(self.folate_ug_100g),
         }
 
 

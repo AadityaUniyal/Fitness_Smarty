@@ -1,6 +1,7 @@
-import { CircleUserRound, CloudOff, Gauge, House, Plus, RefreshCw } from 'lucide-react';
+import { CircleUserRound, CloudOff, Gauge, House, Moon, Plus, RefreshCw } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { canOpenSakhi } from '@/her/eligibility';
 import { useAuth, useUser } from '@/lib/auth';
 import { outbox } from '@/lib/outbox';
 import { useOnline, usePendingMeals } from '@/lib/sync';
@@ -121,6 +122,15 @@ export function AppLayout() {
                 {label}
               </NavLink>
             ))}
+            {canOpenSakhi(user) && (
+              <Link
+                to="/her"
+                className="flex items-center gap-2 rounded-full border-2 border-transparent px-4 py-1.5 text-[15px] font-bold hover:-translate-y-0.5"
+              >
+                <Moon className="size-4" aria-hidden />
+                Sakhi
+              </Link>
+            )}
             <NavLink
               to="/log"
               viewTransition

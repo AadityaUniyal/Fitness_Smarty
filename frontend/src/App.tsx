@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/Layout';
 import { Mascot } from './components/Mascot';
@@ -14,6 +14,10 @@ import { TodayPage } from './pages/Today';
 // The coach page pulls in recharts (~110 kB gzipped); load it only when opened.
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
 const LabelPage = lazy(() => import('./pages/Label').then((m) => ({ default: m.LabelPage })));
+// Sakhi, the women's section, has its own fonts and styles; none of it loads until someone opens it.
+const SakhiLayout = lazy(() => import('./her/SakhiLayout').then((m) => ({ default: m.SakhiLayout })));
+const SakhiHomePage = lazy(() => import('./her/SakhiHome').then((m) => ({ default: m.SakhiHomePage })));
+const NourishPage = lazy(() => import('./her/Nourish').then((m) => ({ default: m.NourishPage })));
 
 export function App() {
   const { status, user, error, retry } = useAuth();
@@ -64,6 +68,17 @@ export function App() {
         {/* Old addresses from before Coach and Progress were merged. */}
         <Route path="progress" element={<Navigate to="/coach" replace />} />
         <Route path="profile" element={<Navigate to="/me" replace />} />
+      </Route>
+      <Route
+        path="her"
+        element={
+          <Suspense fallback={<Spinner label="Opening Sakhi" />}>
+            <SakhiLayout />
+          </Suspense>
+        }
+      >
+        <Route index element={<SakhiHomePage />} />
+        <Route path="nourish" element={<NourishPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

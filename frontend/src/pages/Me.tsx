@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProfileForm } from '@/components/ProfileForm';
 import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
+import { canOpenSakhi } from '@/her/eligibility';
 import { api, messageOf } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
@@ -50,6 +51,16 @@ export function MePage() {
           </Card>
         </div>
         <div className="space-y-5 lg:col-span-2">
+          {canOpenSakhi(user) && (
+            <Card title="Sakhi, for women" tone="pink">
+              <p className="text-sm leading-relaxed">
+                A separate section for adult women: iron, calcium and folate from your meals, against ICMR-NIN targets.
+              </p>
+              <ButtonLink to="/her" variant="secondary" size="sm" className="mt-3">
+                Open Sakhi
+              </ButtonLink>
+            </Card>
+          )}
           <Card title="Account" tone="lime">
             <p className="text-[15px] text-ink">
               {user.is_demo ? 'Demo account (deleted after 24 hours)' : user.email}

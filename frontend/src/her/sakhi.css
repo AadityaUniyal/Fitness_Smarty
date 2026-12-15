@@ -1,0 +1,30 @@
+/* Loaded with the Sakhi chunk only, so the rest of Smarty never downloads these fonts. */
+@import '@fontsource-variable/fraunces/soft.css';
+@import '@fontsource-variable/figtree/wght.css';
+
+.sakhi {
+  background:
+    radial-gradient(60rem 30rem at 110% -10%, rgb(168 57 95 / 0.1), transparent 70%),
+    radial-gradient(40rem 24rem at -10% 10%, rgb(63 101 69 / 0.08), transparent 70%),
+    var(--color-blush);
+  color: var(--color-plum);
+  font-family: var(--font-sakhi);
+}
+
+.sakhi ::selection {
+  background: var(--color-petal);
+  color: var(--color-plum);
+}
+
+.sakhi :focus-visible {
+  outline: 2px solid var(--color-rose);
+  outline-offset: 3px;
+}
+
+/* Rounded, soft serif for headings: the SOFT axis rounds Fraunces' corners. */
+.sakhi-display {
+  font-family: var(--font-sakhi-display);
+  font-variation-settings: 'SOFT' 100;
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
+}

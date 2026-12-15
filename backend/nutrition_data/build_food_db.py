@@ -55,6 +55,11 @@ def _num(value) -> float | None:
     return None if math.isnan(f) else f
 
 
+def _rounded(value, digits: int) -> float | None:
+    f = _num(value)
+    return None if f is None else round(f, digits)
+
+
 def quality_flags(
     kcal: float, protein: float, carbs: float, fat: float, serving_g: float | None, serving_kcal: float | None
 ) -> list[str]:
@@ -91,6 +96,10 @@ def build_rows(df) -> list[dict]:
                 "carbs_100g": round(carbs, 2),
                 "fat_100g": round(fat, 2),
                 "fibre_100g": round(_num(r.fibre_g) or 0.0, 2),
+                # Micronutrients for the women's section. INDB's folate_ug and vitb9_ug columns are identical.
+                "iron_mg_100g": _rounded(r.iron_mg, 2),
+                "calcium_mg_100g": _rounded(r.calcium_mg, 1),
+                "folate_ug_100g": _rounded(r.folate_ug, 1),
                 "serving_unit": unit.strip().lower() if unit else None,
                 "serving_g": round(serving_g, 1) if serving_g else None,
                 "source": r.primarysource,
