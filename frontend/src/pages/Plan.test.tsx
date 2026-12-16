@@ -97,6 +97,22 @@ describe('Plan page', () => {
     expect(localStorage.getItem('smarty.plan.veg')).toBe('1');
   });
 
+  it('colours a macro red only where the plan missed by its own rule', async () => {
+    const fill = (name: string) =>
+      screen.getByRole('progressbar', { name: `${name} planned against target` }).firstElementChild;
+    // Carbs a hair over (not judged), fat at 112% (allowed up to 115%), protein over (fine).
+    mocks.mealPlan.mockResolvedValue({ ...PLAN, totals: { kcal: 1790, protein: 80, carbs: 230.4, fat: 56 } });
+    const first = renderPage();
+    await screen.findByText('Vegetable poha');
+    for (const name of ['Protein', 'Carbs', 'Fat']) expect(fill(name)).not.toHaveClass('bg-tomato');
+    first.unmount();
+
+    mocks.mealPlan.mockResolvedValue({ ...PLAN, meets_target: false, totals: { ...PLAN.totals, fat: 58 } });
+    renderPage();
+    await screen.findByText('Vegetable poha');
+    expect(fill('Fat')).toHaveClass('bg-tomato'); // 116%
+  });
+
   it('logs a planned meal with its foods and grams', async () => {
     mocks.mealPlan.mockResolvedValue(PLAN);
     renderPage();

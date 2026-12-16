@@ -182,9 +182,10 @@ function PlanView({
           {num(t.kcal)} <span className="text-lg">of {num(g.kcal)} kcal</span>
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Macro label="Protein" value={t.protein} target={g.protein} overIsBad={false} />
+          {/* Red only where the plan's own success rule says it missed: carbs aren't judged, fat may reach 115%. */}
+          <Macro label="Protein" value={t.protein} target={g.protein} />
           <Macro label="Carbs" value={t.carbs} target={g.carbs} />
-          <Macro label="Fat" value={t.fat} target={g.fat} />
+          <Macro label="Fat" value={t.fat} target={g.fat} redAbove={1.15} />
         </div>
         <ul className="mt-4 space-y-1 text-sm">
           {plan.notes.map((n) => (
@@ -224,12 +225,13 @@ function Macro({
   label,
   value,
   target,
-  overIsBad = true,
+  redAbove = Infinity,
 }: {
   label: string;
   value: number;
   target: number;
-  overIsBad?: boolean;
+  /** Share of the target above which the bar turns red; by default it never does. */
+  redAbove?: number;
 }) {
   return (
     <div>
@@ -239,7 +241,12 @@ function Macro({
           {num(value)} / {num(target)} g
         </span>
       </div>
-      <ProgressBar value={value} max={target} label={`${label} planned against target`} overIsBad={overIsBad} />
+      <ProgressBar
+        value={value}
+        max={target}
+        label={`${label} planned against target`}
+        overIsBad={value > target * redAbove}
+      />
     </div>
   );
 }
