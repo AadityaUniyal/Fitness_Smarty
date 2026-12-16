@@ -81,3 +81,8 @@ of planned days, and not compared to any simulated figure.
   test problem the single-meal step stopped short of the brute-force optimum, and the two-meal step reached it.
   For speed the planner drops meal combinations below 0.25 or above 2 times that meal's calorie share. The exact
   method keeps every combination, so it remains the ceiling.
+- **16 December 2026, after the development run (ship rule passed on dev: planner and exact both 70.0%, best
+  logged day 6.0%, planner p95 465 ms).** The first fresh run was stopped by a session restart before it printed
+  or wrote anything, so no fresh result was seen. The evaluation script now saves each person's result to a
+  git-ignored checkpoint (`eval/data/`), keyed by commit, so an interrupted run resumes. The planner, the
+  simulated people, the measures and the ship rule are unchanged; the fresh run is repeated from the start.

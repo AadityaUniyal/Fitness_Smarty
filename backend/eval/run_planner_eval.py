@@ -21,6 +21,7 @@ import argparse
 import json
 import random
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,6 +48,7 @@ VEG_SHARE = 0.6
 HISTORY_DAYS = 14
 BOOTSTRAP = 10_000
 RESULTS = Path(__file__).resolve().parent / "results"
+CHECKPOINTS = Path(__file__).resolve().parent / "data"  # git-ignored
 LEVELS = (0.5, 1.0, 1.5, 2.0)
 
 
@@ -172,12 +174,30 @@ def paired_ci(a: np.ndarray, b: np.ndarray, rng: np.random.Generator) -> tuple[f
     return float(d.mean()), float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
-def evaluate(seeds: range) -> dict:
+def _checkpoint(name: str, head: str) -> tuple[Path, dict[int, dict]]:
+    """Rows already computed for this seed set at this commit (git-ignored), so an interrupted run resumes."""
+    path = CHECKPOINTS / f"planner_{name}_{head}.jsonl"
+    done: dict[int, dict] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                done[row["seed"]] = row
+    return path, done
+
+
+def evaluate(seeds: range, name: str = "dev") -> dict:
     catalog = get_catalog()
     foods = catalog.foods
     pool = food_pool()
-    rows = []
+    path, done = _checkpoint(name, commit())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = [done[s] for s in seeds if s in done]
+    if rows:
+        print(f"resuming: {len(rows)} of {len(seeds)} people already done ({path.name})", file=sys.stderr)
     for seed in seeds:
+        if seed in done:
+            continue
         person = make_person(seed, pool)
         history = [e for d in person.history for e in d]
         problem = build_problem(person.targets, history, person.veg, set(), foods)
@@ -204,6 +224,10 @@ def evaluate(seeds: range) -> dict:
                 "best_day_protein_ratio": best_logged_day(person)["protein"] / t.protein,
             }
         )
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rows[-1]) + "\n")
+        if len(rows) % 50 == 0:
+            print(f"{len(rows)} of {len(seeds)} people done", file=sys.stderr, flush=True)
     return summarise(rows)
 
 
@@ -297,7 +321,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", choices=sorted(SEED_SETS), default="dev")
     args = ap.parse_args()
-    s = evaluate(SEED_SETS[args.set])
+    s = evaluate(SEED_SETS[args.set], args.set)
     s["commit"] = commit()
     s["set"] = args.set
     print(json.dumps(s, indent=2))
