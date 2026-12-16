@@ -86,7 +86,8 @@ describe('crypto', () => {
   });
 });
 
-describe('vault', () => {
+// Each test derives keys at the real 600k PBKDF2 iterations, which can pass 5 s when the suite runs in parallel.
+describe('vault', { timeout: 30_000 }, () => {
   it('creates, saves and reopens; the server only ever sees ciphertext', async () => {
     const server = fakeServer();
     let session = await createVault(1, 'correct horse battery', server.api);
