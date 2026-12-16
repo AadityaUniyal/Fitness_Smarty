@@ -7,9 +7,7 @@ def test_activity_upsert_bounds_and_cardio(client, onboarded):
     today = date.today().isoformat()
 
     # Bounds validation
-    assert (
-        client.put("/api/activity/day", headers=onboarded, json={"day": today, "steps": 150_000}).status_code == 422
-    )
+    assert client.put("/api/activity/day", headers=onboarded, json={"day": today, "steps": 150_000}).status_code == 422
     assert (
         client.put("/api/activity/day", headers=onboarded, json={"day": today, "sleep_min": 2_000}).status_code == 422
     )

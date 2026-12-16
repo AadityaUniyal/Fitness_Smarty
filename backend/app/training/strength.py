@@ -110,10 +110,7 @@ def track_calibrated(history: list[SetLog]) -> list[StrengthState]:
     bias = estimate_rir_bias(history)
     if bias == 0.0:
         return track(history)
-    calibrated = [
-        SetLog(s.day, s.weight_kg, s.reps, max(0, int(round(s.rir - bias))))
-        for s in history
-    ]
+    calibrated = [SetLog(s.day, s.weight_kg, s.reps, max(0, int(round(s.rir - bias)))) for s in history]
     return track(calibrated)
 
 

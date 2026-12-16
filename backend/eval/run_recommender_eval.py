@@ -87,10 +87,7 @@ def _make_users(rng: random.Random, n: int) -> tuple[list[SimUser], dict[str, fl
     for _ in range(n):
         eq = rng.choice(("none", "dumbbells", "gym"))
         lvl = rng.choice((1, 2, 3))
-        prefs = {
-            k: min(0.95, max(0.05, p + rng.gauss(0.0, 0.22)))
-            for k, p in pop_appeal.items()
-        }
+        prefs = {k: min(0.95, max(0.05, p + rng.gauss(0.0, 0.22))) for k, p in pop_appeal.items()}
         users.append(
             SimUser(
                 equipment=eq,
@@ -161,9 +158,11 @@ def _simulate_user(
                         # Mean empirical rate (default 0.5 for untried)
                         pick = max(
                             opts,
-                            key=lambda e: (sc[e.key][0] / (sc[e.key][0] + sc[e.key][1]))
-                            if (sc[e.key][0] + sc[e.key][1]) > 0
-                            else 0.5,
+                            key=lambda e: (
+                                (sc[e.key][0] / (sc[e.key][0] + sc[e.key][1]))
+                                if (sc[e.key][0] + sc[e.key][1]) > 0
+                                else 0.5
+                            ),
                         )
                 elif method == "thompson":
                     if slot not in week_picks or week_picks[slot].key in used:

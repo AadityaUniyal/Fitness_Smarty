@@ -1,6 +1,6 @@
 """Replay real workout_sets histories from the database through the RIR rule and Kalman tracker.
 
-    python -m eval.replay_strength_logs
+python -m eval.replay_strength_logs
 """
 
 from __future__ import annotations
@@ -25,9 +25,7 @@ def replay() -> dict:
     by_user_ex: dict[tuple[int, str], list[SetLog]] = defaultdict(list)
     for r in rows:
         if r.weight_kg:
-            by_user_ex[(r.user_id, r.exercise_key)].append(
-                SetLog(r.performed_on, r.weight_kg, r.reps, r.rir)
-            )
+            by_user_ex[(r.user_id, r.exercise_key)].append(SetLog(r.performed_on, r.weight_kg, r.reps, r.rir))
 
     trajectories = 0
     for (_, ex_key), logs in by_user_ex.items():

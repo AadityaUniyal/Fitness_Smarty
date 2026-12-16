@@ -232,9 +232,7 @@ class ExerciseFeedback(Base):
     """Per-day exercise rating in a program slot; feeds the Thompson-sampling recommender."""
 
     __tablename__ = "exercise_feedback"
-    __table_args__ = (
-        UniqueConstraint("user_id", "exercise_key", "rated_on", name="uq_exercise_feedback_user_ex_day"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "exercise_key", "rated_on", name="uq_exercise_feedback_user_ex_day"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

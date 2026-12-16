@@ -87,13 +87,9 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
         .where(ExerciseFeedback.user_id == user.id)
         .order_by(ExerciseFeedback.rated_on, ExerciseFeedback.id)
     )
-    daily_metrics = db.scalars(
-        select(DailyMetric).where(DailyMetric.user_id == user.id).order_by(DailyMetric.day)
-    )
+    daily_metrics = db.scalars(select(DailyMetric).where(DailyMetric.user_id == user.id).order_by(DailyMetric.day))
     cardio_sessions = db.scalars(
-        select(CardioSession)
-        .where(CardioSession.user_id == user.id)
-        .order_by(CardioSession.day, CardioSession.id)
+        select(CardioSession).where(CardioSession.user_id == user.id).order_by(CardioSession.day, CardioSession.id)
     )
     return {
         "profile": UserOut.model_validate(user).model_dump(),

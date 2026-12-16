@@ -1,6 +1,6 @@
 """Train and evaluate the Stage-2 IPS food re-ranker on parser_eval.jsonl (dev -> test).
 
-    python -m eval.train_ranker
+python -m eval.train_ranker
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Offline evaluation of activity-aware TDEE (exogenous step/cardio covariate) vs baseline OLS.
 
-    python -m eval.run_activity_coach_eval --set dev
-    python -m eval.run_activity_coach_eval --set fresh
+python -m eval.run_activity_coach_eval --set dev
+python -m eval.run_activity_coach_eval --set fresh
 """
 
 from __future__ import annotations
