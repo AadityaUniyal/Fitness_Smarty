@@ -1,5 +1,6 @@
 """Application settings, read from environment variables (or backend/.env)."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -21,6 +22,11 @@ class Settings(BaseSettings):
     foods_path: Path = BACKEND_DIR / "nutrition_data" / "generated" / "foods.json"
     # Token-bucket limits on sign-in, sign-up and demo creation (see app/ratelimit.py).
     rate_limit_enabled: bool = True
+    # Where rate limiting reads the caller's IP: "peer" (the TCP connection, for local runs), "cf-connecting-ip"
+    # (Render, behind Cloudflare, which refuses requests that bring their own) or "xff-last" (Lambda function
+    # URLs append the caller's address last). Empty picks by platform. The leftmost X-Forwarded-For entry is
+    # written by the client and is never used.
+    client_ip_source: str = ""
 
     @field_validator("database_url")
     @classmethod
@@ -35,6 +41,16 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
+
+    @property
+    def client_ip_mode(self) -> str:
+        if self.client_ip_source:
+            return self.client_ip_source
+        if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
+            return "cf-connecting-ip"
+        if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+            return "xff-last"
+        return "peer"
 
     @property
     def cors_origin_list(self) -> list[str]:

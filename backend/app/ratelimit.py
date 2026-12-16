@@ -6,10 +6,15 @@ sustained rate, and costs O(1) time and memory per client.
 
 Limits are per process: with several server instances each keeps its own buckets. That is enough
 for a single small instance; a shared store (Redis) would be the next step at scale.
+
+The client IP comes from `client_ip`, never from the leftmost X-Forwarded-For entry: proxies append to
+that header, so its first entry is whatever the client sent, and changing it on every request used to
+skip the limit entirely.
 """
 
 from __future__ import annotations
 
+import logging
 import math
 import threading
 import time
@@ -20,6 +25,26 @@ from fastapi import HTTPException, Request
 from app.config import get_settings
 
 MAX_TRACKED_CLIENTS = 10_000
+logger = logging.getLogger("smarty")
+_warned_missing_header = False
+
+
+def client_ip(request: Request) -> str:
+    """The caller's address as set by infrastructure the client can't write to (see Settings.client_ip_source)."""
+    global _warned_missing_header
+    mode = get_settings().client_ip_mode
+    if mode == "cf-connecting-ip":
+        ip = request.headers.get("cf-connecting-ip", "").strip()
+        if ip:
+            return ip
+        if not _warned_missing_header:
+            _warned_missing_header = True
+            logger.warning("CF-Connecting-IP missing: rate limits fall back to the connection address")
+    elif mode == "xff-last":
+        hosts = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+        if hosts:
+            return hosts[-1]
+    return request.client.host if request.client else "unknown"
 
 
 class TokenBucket:
@@ -57,8 +82,7 @@ def rate_limit(name: str, capacity: int, per_seconds: float) -> Callable[[Reques
     def dependency(request: Request) -> None:
         if not get_settings().rate_limit_enabled:
             return
-        client = request.client.host if request.client else "unknown"
-        wait = bucket.take(f"{name}:{client}")
+        wait = bucket.take(f"{name}:{client_ip(request)}")
         if wait > 0:
             raise HTTPException(
                 429,

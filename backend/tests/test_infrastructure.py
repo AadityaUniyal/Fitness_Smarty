@@ -8,7 +8,7 @@ from alembic.migration import MigrationContext
 from app import models  # noqa: F401
 from app.config import get_settings
 from app.db import Base, engine
-from app.ratelimit import TokenBucket
+from app.ratelimit import TokenBucket, client_ip
 
 
 def test_migrations_match_the_models(client):
@@ -67,6 +67,60 @@ def test_demo_endpoint_is_rate_limited(client, monkeypatch):
     codes = [client.post("/api/auth/demo").status_code for _ in range(4)]
     assert codes[:3] == [201, 201, 201]
     assert codes[3] == 429
+
+
+def _request(headers: dict[str, str], peer: str = "10.0.0.1"):
+    from starlette.requests import Request
+
+    raw = [(k.lower().encode(), v.encode()) for k, v in headers.items()]
+    return Request({"type": "http", "headers": raw, "client": (peer, 1234)})
+
+
+def test_client_ip_never_trusts_what_the_client_wrote(monkeypatch):
+    settings = get_settings()
+    forged = {"X-Forwarded-For": "203.0.113.9, 198.51.100.4, 172.68.0.1, 10.1.2.3"}
+
+    monkeypatch.setattr(settings, "client_ip_source", "cf-connecting-ip")
+    assert client_ip(_request({**forged, "CF-Connecting-IP": "198.51.100.4"})) == "198.51.100.4"
+    assert client_ip(_request(forged)) == "10.0.0.1"  # header missing: the connection, not the forged entry
+
+    monkeypatch.setattr(settings, "client_ip_source", "xff-last")
+    assert client_ip(_request({"X-Forwarded-For": "203.0.113.9, 198.51.100.4"})) == "198.51.100.4"
+    assert client_ip(_request({})) == "10.0.0.1"
+
+    monkeypatch.setattr(settings, "client_ip_source", "peer")
+    assert client_ip(_request(forged)) == "10.0.0.1"
+
+
+def test_client_ip_source_follows_the_platform(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "client_ip_source", "")
+    for name in ("RENDER", "RENDER_SERVICE_ID", "AWS_LAMBDA_FUNCTION_NAME"):
+        monkeypatch.delenv(name, raising=False)
+    assert settings.client_ip_mode == "peer"
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "smarty-api")
+    assert settings.client_ip_mode == "xff-last"
+    monkeypatch.setenv("RENDER", "true")
+    assert settings.client_ip_mode == "cf-connecting-ip"
+
+
+def test_forging_x_forwarded_for_does_not_skip_the_sign_in_limit(client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "client_ip_source", "cf-connecting-ip")
+    body = {"email": "nobody-forged-xff@example.com", "password": "not the password"}
+    codes = [
+        client.post(
+            "/api/auth/login",
+            json=body,
+            headers={"CF-Connecting-IP": "198.51.100.77", "X-Forwarded-For": f"203.0.113.{i}"},
+        ).status_code
+        for i in range(11)
+    ]
+    assert codes[:10] == [401] * 10
+    assert codes[10] == 429
+    other = client.post("/api/auth/login", json=body, headers={"CF-Connecting-IP": "198.51.100.78"})
+    assert other.status_code == 401  # a different caller still has their own allowance
 
 
 def test_telemetry_and_metrics_endpoint(client, onboarded):

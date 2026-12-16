@@ -100,17 +100,6 @@ def health():
     return {"status": "ok", "foods": len(get_catalog().foods), "commit": commit}
 
 
-@app.get("/debug/forwarded")
-def debug_forwarded(request: Request):
-    # TEMPORARY: shows the caller only their own forwarding headers, to learn how many proxies sit in front.
-    # Removed in the next commit.
-    names = ("x-forwarded-for", "cf-connecting-ip", "true-client-ip", "x-real-ip", "forwarded")
-    return {
-        "headers": {n: request.headers.get(n) for n in names},
-        "client_host": request.client.host if request.client else None,
-    }
-
-
 @app.get("/metrics")
 def metrics():
     catalog = get_catalog()
