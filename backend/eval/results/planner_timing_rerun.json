@@ -1,0 +1,13 @@
+{
+  "people": 1000,
+  "checkpoint": "planner_fresh_d1241db.jsonl",
+  "commit": "bc12d3e",
+  "identical_plans": 1000,
+  "run_p50_ms": 147.6357500002905,
+  "run_p95_ms": 766.7366450000599,
+  "quiet_p50_ms": 206.44010000023627,
+  "quiet_p95_ms": 383.0524299992248,
+  "quiet_max_ms": 640.8615999998801,
+  "quiet_over_500_ms": 7,
+  "p95_ms_at_most_500": true
+}
