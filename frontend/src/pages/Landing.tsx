@@ -77,6 +77,11 @@ export function Landing() {
           Food data: Indian Nutrient Databank (INDB) and USDA FoodData Central (SR Legacy). Smarty is a student project,
           not medical advice.
         </p>
+        <p className="mt-2">
+          <Link to="/privacy" className="font-bold text-paper underline underline-offset-4">
+            Privacy: what Smarty stores and where
+          </Link>
+        </p>
       </footer>
     </div>
   );

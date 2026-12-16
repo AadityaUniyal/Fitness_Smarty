@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 
+from sqlalchemy import select
+
 
 def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
@@ -161,3 +163,21 @@ def test_export_and_delete_account(client):
     assert client.delete("/api/me?confirm=nope", headers=headers).status_code == 422
     assert client.delete("/api/me?confirm=DELETE", headers=headers).status_code == 204
     assert client.get("/api/me", headers=headers).status_code == 401
+
+
+def test_expired_demo_accounts_are_removed(client):
+    from datetime import UTC, datetime
+
+    from app.db import SessionLocal
+    from app.models import User
+    from app.services.demo_service import DEMO_TTL, remove_expired_demo_users
+
+    with SessionLocal() as db:
+        old = User(email="old-demo@demo.local", password_hash="x", name="Demo", is_demo=True)
+        fresh = User(email="fresh-demo@demo.local", password_hash="x", name="Demo", is_demo=True)
+        old.created_at = datetime.now(UTC) - DEMO_TTL - timedelta(minutes=1)
+        db.add_all([old, fresh])
+        db.commit()
+        remove_expired_demo_users(db)
+        emails = set(db.scalars(select(User.email).where(User.email.like("%-demo@demo.local"))))
+    assert emails == {"fresh-demo@demo.local"}

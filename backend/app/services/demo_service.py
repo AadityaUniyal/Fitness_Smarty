@@ -52,7 +52,8 @@ DAY_TEMPLATES = [
 ]
 
 
-def _remove_expired_demo_users(db: Session) -> None:
+def remove_expired_demo_users(db: Session) -> None:
+    """Delete demo accounts older than DEMO_TTL. Runs when a demo starts and when the server starts."""
     cutoff = datetime.now(UTC) - DEMO_TTL
     for user in db.query(User).filter(User.is_demo.is_(True)).all():
         created = user.created_at if user.created_at.tzinfo else user.created_at.replace(tzinfo=UTC)
@@ -102,7 +103,7 @@ def _day_entries(
 
 
 def create_demo_user(db: Session, today: date) -> User:
-    _remove_expired_demo_users(db)
+    remove_expired_demo_users(db)
     history = demo_history(seed=7, weeks=DEMO_WEEKS, start=today - timedelta(days=DEMO_WEEKS * 7))
     profile, goal = history["profile"], history["goal"]
     user = User(

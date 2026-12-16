@@ -155,6 +155,13 @@ export function RegisterPage() {
         <Button type="submit" loading={busy} size="lg" className="w-full">
           Create account
         </Button>
+        <p className="text-center text-sm text-ink-soft">
+          See{' '}
+          <Link to="/privacy" className={linkClass}>
+            what Smarty stores
+          </Link>{' '}
+          and how to delete it.
+        </p>
       </form>
     </AuthShell>
   );

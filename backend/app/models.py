@@ -54,6 +54,7 @@ class User(Base):
     exercise_feedback: Mapped[list["ExerciseFeedback"]] = relationship(cascade="all, delete-orphan")
     daily_metrics: Mapped[list["DailyMetric"]] = relationship(cascade="all, delete-orphan")
     cardio_sessions: Mapped[list["CardioSession"]] = relationship(cascade="all, delete-orphan")
+    meal_plans: Mapped[list["MealPlan"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:

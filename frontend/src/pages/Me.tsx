@@ -104,6 +104,9 @@ export function MePage() {
               </li>
               <li>This is not medical advice. Talk to a doctor before big changes, especially if you are unwell.</li>
             </ul>
+            <ButtonLink to="/privacy" variant="secondary" size="sm" className="mt-3">
+              Privacy: what is stored and where
+            </ButtonLink>
           </Card>
         </div>
       </div>

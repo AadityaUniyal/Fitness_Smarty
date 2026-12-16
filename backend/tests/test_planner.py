@@ -236,3 +236,12 @@ def test_plan_api_flow(client, onboarded):
 
     export = client.get("/api/me/export", headers=onboarded).json()
     assert len(export["meal_plans"]) == 1 and export["meal_plans"][0]["day"] == today.isoformat()
+
+    # Deleting the account takes the plans with it, on SQLite too (no foreign-key cascade there).
+    from app.db import SessionLocal
+    from app.models import MealPlan
+
+    user_id = client.get("/api/me", headers=onboarded).json()["id"]
+    assert client.delete("/api/me?confirm=DELETE", headers=onboarded).status_code == 204
+    with SessionLocal() as db:
+        assert db.query(MealPlan).filter(MealPlan.user_id == user_id).count() == 0

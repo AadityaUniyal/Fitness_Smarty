@@ -12,9 +12,11 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.db import SessionLocal
 from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
 from app.routers import activity, auth, coach, foods, her, labels, log, me, planner, training, weights
+from app.services.demo_service import remove_expired_demo_users
 from app.telemetry import telemetry
 
 logger = logging.getLogger("smarty")
@@ -25,6 +27,9 @@ async def lifespan(_: FastAPI):
     settings = get_settings()
     settings.check_production_safety()
     upgrade_database()
+    # The privacy page promises demo accounts go after 24 hours; without this they waited for the next demo.
+    with SessionLocal() as db:
+        remove_expired_demo_users(db)
     catalog = get_catalog()
     if not settings.foods_path.exists():
         logger.warning(

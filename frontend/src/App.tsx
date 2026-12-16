@@ -9,6 +9,7 @@ import { LogPage } from './pages/Log';
 import { LoginPage, RegisterPage } from './pages/Auth';
 import { MePage } from './pages/Me';
 import { Onboarding } from './pages/Onboarding';
+import { PrivacyPage, PublicPrivacyPage } from './pages/Privacy';
 import { TodayPage } from './pages/Today';
 
 // The coach page pulls in recharts (~110 kB gzipped); load it only when opened.
@@ -47,6 +48,7 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/privacy" element={<PublicPrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
@@ -56,6 +58,7 @@ export function App() {
     return (
       <Routes>
         <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/privacy" element={<PublicPrivacyPage />} />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
       </Routes>
     );
@@ -70,6 +73,7 @@ export function App() {
         <Route path="train" element={<TrainPage />} />
         <Route path="me" element={<MePage />} />
         <Route path="label" element={<LabelPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
         {/* Old addresses from before Coach and Progress were merged. */}
         <Route path="progress" element={<Navigate to="/coach" replace />} />
         <Route path="profile" element={<Navigate to="/me" replace />} />
