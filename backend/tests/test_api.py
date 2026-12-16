@@ -12,6 +12,26 @@ def test_health_reports_the_deployed_commit(client, monkeypatch):
     assert client.get("/health").json()["commit"] == "8642ab9"
 
 
+def test_api_responses_carry_security_headers(client):
+    r = client.get("/api/me")  # an error response still carries them
+    assert r.status_code == 401
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["cache-control"] == "no-store"
+    assert "cache-control" not in client.get("/health").headers
+    # Local runs keep Swagger UI working: no policy or HSTS off the deployed server.
+    assert "content-security-policy" not in r.headers
+
+
+def test_deployed_api_adds_a_policy_and_hsts():
+    from app.main import security_headers
+
+    headers = security_headers("/api/log", deployed=True)
+    assert headers["Content-Security-Policy"] == "default-src 'none'; frame-ancestors 'none'"
+    assert headers["Strict-Transport-Security"].startswith("max-age=31536000")
+
+
 def test_register_login_and_duplicate(client):
     body = {"email": "Ravi@Example.com", "password": "long enough pw", "name": "Ravi"}
     assert client.post("/api/auth/register", json=body).status_code == 201

@@ -51,6 +51,27 @@ app.add_middleware(
 )
 
 
+def security_headers(path: str, deployed: bool) -> dict[str, str]:
+    """Headers for every API response. It only returns JSON, so nothing it sends may run, be framed or be sniffed."""
+    headers = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"}
+    if path.startswith("/api"):
+        # Responses carry personal data: no browser or proxy may keep a copy (the app caches reads itself).
+        headers["Cache-Control"] = "no-store"
+    if deployed:
+        # Local /docs loads Swagger UI from a CDN, so the policy and HSTS apply only when deployed.
+        headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return headers
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in security_headers(request.url.path, settings.is_deployed).items():
+        response.headers.setdefault(name, value)
+    return response
+
+
 @app.middleware("http")
 async def record_latency(request: Request, call_next):
     t0 = time.perf_counter()
