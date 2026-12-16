@@ -11,6 +11,7 @@ import './sakhi.css';
 const NAV = [
   { to: '/her', label: 'Home', end: true },
   { to: '/her/nourish', label: 'Nourish', end: false },
+  { to: '/her/cycle', label: 'Cycle', end: false },
 ];
 
 /** Sakhi, the women's section: its own header, look and gate, outside Smarty's layout. */

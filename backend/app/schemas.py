@@ -1,6 +1,8 @@
 """Request and response models for the HTTP API."""
 
-from datetime import date
+import base64
+import binascii
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
@@ -305,6 +307,64 @@ class HerSuggestionsOut(BaseModel):
     gaps: list[HerGapOut]
     items: list[HerSuggestionItemOut]
     added_kcal: float
+
+
+VAULT_SCHEME = "pbkdf2-sha256+aes-256-gcm/v1"
+VAULT_PAD_BYTES = 1024  # the browser pads the plaintext to a multiple of this, so sizes leak little
+VAULT_MAX_PLAINTEXT = 64 * 1024
+GCM_TAG_BYTES = 16
+
+
+def _b64(value: str, field: str) -> bytes:
+    try:
+        return base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError(f"{field} must be base64") from None
+
+
+class HerVaultIn(BaseModel):
+    scheme: Literal["pbkdf2-sha256+aes-256-gcm/v1"]
+    salt: str = Field(max_length=32)
+    kdf_iterations: int = Field(ge=100_000, le=10_000_000)
+    iv: str = Field(max_length=24)
+    ciphertext: str = Field(max_length=4 * (VAULT_MAX_PLAINTEXT + GCM_TAG_BYTES + 2) // 3 + 4)
+    base_version: int | None = Field(
+        None, description="The version this save replaces; null when creating the vault. A mismatch is a 409."
+    )
+
+    @field_validator("salt")
+    @classmethod
+    def _salt(cls, value: str) -> str:
+        if len(_b64(value, "salt")) != 16:
+            raise ValueError("salt must be 16 bytes")
+        return value
+
+    @field_validator("iv")
+    @classmethod
+    def _iv(cls, value: str) -> str:
+        if len(_b64(value, "iv")) != 12:
+            raise ValueError("iv must be 12 bytes")
+        return value
+
+    @field_validator("ciphertext")
+    @classmethod
+    def _ciphertext(cls, value: str) -> str:
+        body = len(_b64(value, "ciphertext")) - GCM_TAG_BYTES
+        if body <= 0 or body % VAULT_PAD_BYTES or body > VAULT_MAX_PLAINTEXT:
+            raise ValueError(f"ciphertext must hold a padded plaintext of 1 to {VAULT_MAX_PLAINTEXT // 1024} KiB")
+        return value
+
+
+class HerVaultOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    scheme: str
+    salt: str
+    kdf_iterations: int
+    iv: str
+    ciphertext: str
+    version: int
+    updated_at: datetime
 
 
 class TodayOut(BaseModel):

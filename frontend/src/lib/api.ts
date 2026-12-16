@@ -7,6 +7,8 @@ import type {
   HerNutrients,
   HerStatus,
   HerSuggestions,
+  HerVault,
+  HerVaultIn,
   LabelItem,
   LabelledMeal,
   LogEntry,
@@ -63,6 +65,7 @@ export async function errorMessage(res: Response): Promise<string> {
   try {
     const data = await res.json();
     if (typeof data?.detail === 'string') return data.detail;
+    if (typeof data?.detail?.message === 'string') return data.detail.message;
     if (Array.isArray(data?.detail)) return data.detail.map(describeIssue).join('. ');
   } catch {
     // Not JSON; fall through to the generic message.
@@ -137,7 +140,8 @@ export const connection = {
  * backend to wake from sleep (about 30-60 s on Render), short enough that a stalled request does not hang. */
 export const REQUEST_TIMEOUT_MS = 75_000;
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** `cache: false` keeps a GET out of the offline read cache, for data whose stale copy would mislead. */
+async function request<T>(method: string, path: string, body?: unknown, { cache = true } = {}): Promise<T> {
   const token = tokenStore.get();
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -157,7 +161,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     const timedOut = controller.signal.aborted;
     if (!timedOut) setReachable(false);
-    const cached = method === 'GET' && token ? cacheRead<T>(path) : undefined;
+    const cached = method === 'GET' && token && cache ? cacheRead<T>(path) : undefined;
     if (cached !== undefined) return cached;
     // 408 counts as retryable for the outbox; a meal's client_id makes a repeat of a slow save harmless.
     if (timedOut) throw new ApiError(408, 'The server took too long to answer. Try again in a moment.');
@@ -171,7 +175,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 204) return undefined as T;
   const data = (await res.json()) as T;
   // Skip if the person signed out (or someone else signed in) while this request was in flight.
-  if (method === 'GET' && token && tokenStore.get() === token) cacheWrite(path, data);
+  if (method === 'GET' && cache && token && tokenStore.get() === token) cacheWrite(path, data);
   return data;
 }
 
@@ -216,6 +220,10 @@ export const api = {
       'GET',
       `/api/her/suggestions?days=${days}&budget=${budget}&veg=${veg}&today=${localToday()}`,
     ),
+  // The vault is ciphertext; an offline copy could be older than one saved from another device, so it isn't cached.
+  herVault: () => request<HerVault>('GET', `/api/her/vault?today=${localToday()}`, undefined, { cache: false }),
+  saveHerVault: (body: HerVaultIn) => request<HerVault>('PUT', `/api/her/vault?today=${localToday()}`, body),
+  deleteHerVault: () => request<void>('DELETE', '/api/her/vault'),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

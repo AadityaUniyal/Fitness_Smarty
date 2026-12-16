@@ -23,7 +23,9 @@ The previous version of this project (v1) is kept on the
   the connection returns; the app itself opens offline (service worker + web app manifest).
 - **Sakhi, a section for adult women:** its own look, behind a women-only 18+ check on the server. It shows
   daily iron, calcium and folate from your meals against ICMR-NIN 2020 requirements for adult women, and
-  suggests up to three everyday foods that would close the gaps within a calorie budget.
+  suggests up to three everyday foods that would close the gaps within a calorie budget. Its Cycle page
+  predicts the next period with a Bayesian model, and the period dates are encrypted in the browser
+  (AES-256-GCM, key derived from a passphrase the server never sees).
 - **Honest data:** 286 of the 1,014 Indian Nutrient Databank recipes have values that look wrong (mostly fried
   foods with all the frying oil counted). Smarty shows a warning on those foods instead of hiding the problem.
 
@@ -197,6 +199,33 @@ trapped on easy problems.
 
 Full report: [backend/eval/results/suggestion_eval.md](backend/eval/results/suggestion_eval.md).
 
+### Sakhi next-period prediction (simulation, 2,000 fresh people per scenario)
+
+Cycle lengths are modelled as Normal with each person's own mean and spread, under a Normal-Inverse-Gamma
+prior; the next cycle then follows a Student-t, which gives a best guess and 50% / 80% ranges. The prior comes
+from Bull et al. 2019 (npj Digital Medicine 2:83, Table 2: 612,613 cycles, length 29.3 ± 5.2 days, per-user SD
+2.6 ± 2.5 days). It runs in the browser, because the dates are encrypted and the server can't read them.
+
+| Scenario | MAE, Bayesian | Mean of last 3 | Last cycle | Always 28 days | 80% range holds the start |
+|---|---|---|---|---|---|
+| Main (model's assumptions) | **2.37 d** | 2.46 d | 2.95 d | 4.03 d | 83.6% |
+| Heavy-tailed cycle lengths | **1.91 d** | 2.00 d | 2.37 d | 3.72 d | 87.4% |
+| 5% of periods not logged | **2.48 d** | 3.63 d | 4.26 d | 4.04 d | 84.2% |
+| Cycle length drifting ±2 d | **2.59 d** | 2.63 d | 3.07 d | 4.13 d | 80.3% |
+
+Errors are over predictions after 1–12 logged cycles; coverage after 3 or more. The Bayesian predictor passed
+all five checks of the ship rule written before the fresh run (never worse than the mean of the last 3 by more
+than 0.25 days, 80% ranges holding 75–85% of starts), so it ships with its ranges. The main scenario uses the
+model's own assumptions and its prior as the population, so it favours the model by construction; the clearest
+gain is robustness to a forgotten log, which the model sets aside as an implausible 50+ day cycle. Two changes
+were made after dev-split runs and before the fresh run: ranges are turned into whole days with a continuity
+correction (plain rounding made "80%" ranges hold 89%), and the prior matches the reported mean and SD of the
+per-person SD itself rather than only its square. Ranges from the prior alone, before any cycle is logged, held
+the start only 67% of the time, and the page says those are rough.
+
+Full report: [frontend/eval/results/cycle_eval.md](frontend/eval/results/cycle_eval.md). It has not yet been
+checked on real cycle data.
+
 ## Food data
 
 | Source | What | Licence | In this repo |
@@ -318,6 +347,7 @@ python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer prog
 
 cd ../frontend
 npm test                                 # vitest
+node --experimental-strip-types eval/run_cycle_eval.ts --split fresh   # Sakhi period prediction (Node 22+)
 npm run build                            # type-check + production build
 ```
 
@@ -332,7 +362,8 @@ backend/
     coach/          profile formula, weight trend, expenditure (regression), targets, weight forecast,
                     simulator, baselines
     services/       weekly target storage, demo accounts
-    her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers)
+    her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers);
+                    routers/her.py stores the encrypted cycle vault (compare-and-swap, ciphertext only)
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
@@ -342,7 +373,8 @@ backend/
 frontend/
   public/           service worker, web app manifest, icon
   src/
-    her/            Sakhi: its own theme, Chandni the mascot, Nourish and suggestions
+    her/            Sakhi: its own theme, Chandni the mascot, Nourish and suggestions, Cycle (cycle/: WebCrypto
+                    vault, Bayesian period predictor)
     pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Coach (incl. progress), Me
     components/     UI kit, Dabbu the mascot, motion helpers, meal review rows, food search
     lib/            API client + read cache, auth, outbox (offline queue), recents, meal-draft logic, claims
@@ -365,6 +397,9 @@ frontend/
 - **Sakhi's suggestions have only been tested in simulation**, and on algorithm quality alone: nothing shows that
   people will eat them or that their iron status will change. The targets are for adult women who are not
   pregnant or breastfeeding.
+- **The period predictor has only been tested in simulation**, built from summary statistics of one app's
+  users (Sweden, UK, US; PCOS excluded; ovulatory cycles only). It is not contraception or fertility advice, and
+  it will be less accurate for irregular cycles. A forgotten passphrase means the cycle dates are lost.
 - The calorie floor binds for about half of the simulated users, mostly those asking for fast loss. For them
   progress is slower than requested, by design.
 

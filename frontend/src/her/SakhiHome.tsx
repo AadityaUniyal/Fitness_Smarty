@@ -51,12 +51,25 @@ export function SakhiHomePage() {
         </SoftCard>
       </Link>
 
+      <Link to="/her/cycle" className="group mt-5 block">
+        <SoftCard className="transition-transform group-hover:-translate-y-0.5">
+          <Tag tone="live">Open now</Tag>
+          <h2 className="sakhi-display mt-3 flex items-center gap-2 text-3xl font-semibold">
+            <CalendarHeart className="size-6 text-rose" aria-hidden />
+            Cycle
+          </h2>
+          <p className="mt-2 max-w-xl leading-relaxed text-plum-soft">
+            Log your periods and see when the next one is likely, with a range that narrows as Sakhi learns your pattern.
+            Your dates are encrypted on this device with a passphrase only you know.
+          </p>
+          <p className="mt-4 flex items-center gap-1 font-semibold text-rose group-hover:gap-2">
+            Open Cycle <ArrowRight className="size-4 transition-all" aria-hidden />
+          </p>
+        </SoftCard>
+      </Link>
+
       <h2 className="sakhi-display mt-12 mb-4 text-2xl font-semibold">Being built next</h2>
-      <div className="grid gap-5 md:grid-cols-3">
-        <Planned icon={<CalendarHeart className="size-5" aria-hidden />} title="Cycle-aware coach">
-          For many women, water weight rises and falls with the cycle. Sakhi will learn your pattern so the coach doesn't
-          mistake a few days of water for fat. Cycle dates will be encrypted on your device before they are saved.
-        </Planned>
+      <div className="grid gap-5 md:grid-cols-2">
         <Planned icon={<Baby className="size-5" aria-hidden />} title="Pregnancy and breastfeeding">
           Energy and protein additions by trimester and month, from ICMR-NIN 2020, in place of weight-loss targets.
         </Planned>
@@ -69,8 +82,9 @@ export function SakhiHomePage() {
       <SoftCard tone="petal" className="mt-12">
         <h2 className="sakhi-display text-2xl font-semibold">What Sakhi keeps</h2>
         <p className="mt-2 leading-relaxed text-plum-soft">
-          Nothing new so far. Nourish works out its numbers from the meals already in your Smarty log, each time you open
-          it. Your data export and account deletion cover it like everything else.
+          Nourish works out its numbers from the meals already in your Smarty log, each time you open it. Cycle keeps
+          your period dates in an encrypted vault the server can't read. Your data export and account deletion cover
+          both.
         </p>
       </SoftCard>
     </div>

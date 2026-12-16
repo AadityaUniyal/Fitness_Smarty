@@ -18,6 +18,7 @@ const LabelPage = lazy(() => import('./pages/Label').then((m) => ({ default: m.L
 const SakhiLayout = lazy(() => import('./her/SakhiLayout').then((m) => ({ default: m.SakhiLayout })));
 const SakhiHomePage = lazy(() => import('./her/SakhiHome').then((m) => ({ default: m.SakhiHomePage })));
 const NourishPage = lazy(() => import('./her/Nourish').then((m) => ({ default: m.NourishPage })));
+const CyclePage = lazy(() => import('./her/Cycle').then((m) => ({ default: m.CyclePage })));
 
 export function App() {
   const { status, user, error, retry } = useAuth();
@@ -79,6 +80,7 @@ export function App() {
       >
         <Route index element={<SakhiHomePage />} />
         <Route path="nourish" element={<NourishPage />} />
+        <Route path="cycle" element={<CyclePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

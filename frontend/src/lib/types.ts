@@ -274,3 +274,23 @@ export interface HerSuggestions {
   items: HerSuggestionItem[];
   added_kcal: number;
 }
+
+/** Sakhi's vault as the server stores it: ciphertext it cannot read. */
+export interface HerVault {
+  scheme: string;
+  salt: string;
+  kdf_iterations: number;
+  iv: string;
+  ciphertext: string;
+  version: number;
+  updated_at: string;
+}
+
+export interface HerVaultIn {
+  scheme: string;
+  salt: string;
+  kdf_iterations: number;
+  iv: string;
+  ciphertext: string;
+  base_version: number | null;
+}

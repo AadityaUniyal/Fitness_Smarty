@@ -6,7 +6,7 @@ The food catalog is not a table: it is read-only reference data loaded into memo
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -40,6 +40,7 @@ class User(Base):
     targets: Mapped[list["WeeklyTarget"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     feedback: Mapped[list["MatchFeedback"]] = relationship(cascade="all, delete-orphan")
     labels: Mapped[list["LabelledMeal"]] = relationship(cascade="all, delete-orphan")
+    her_vault: Mapped["HerVault | None"] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -156,3 +157,23 @@ class LabelledMeal(Base):
     items: Mapped[list[dict] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     labelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class HerVault(Base):
+    """Sakhi's cycle data, encrypted in the browser. The server only ever holds ciphertext.
+
+    The browser derives an AES-GCM key from a passphrase with PBKDF2 (`salt`, `kdf_iterations`) and encrypts
+    the whole vault with a fresh `iv` on every save. The passphrase and key never reach the server, so it can't
+    read the data and a forgotten passphrase can't be recovered. `version` makes saves compare-and-swap: a save
+    from a stale copy is refused instead of overwriting a newer one from another device."""
+
+    __tablename__ = "her_vaults"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    scheme: Mapped[str] = mapped_column(String(40))
+    salt: Mapped[str] = mapped_column(String(32))  # base64
+    kdf_iterations: Mapped[int] = mapped_column(Integer)
+    iv: Mapped[str] = mapped_column(String(24))  # base64
+    ciphertext: Mapped[str] = mapped_column(Text)  # base64, includes the GCM tag
+    version: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)

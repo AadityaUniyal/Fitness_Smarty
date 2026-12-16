@@ -1,0 +1,405 @@
+{
+  "split": "dev",
+  "first_seed": 1000,
+  "results": [
+    {
+      "scenario": "main",
+      "people": 2000,
+      "predictions": 24000,
+      "mae": {
+        "bayes": 2.372,
+        "mean3": 2.475,
+        "last": 2.93,
+        "fixed28": 3.981
+      },
+      "within2": {
+        "bayes": 0.697,
+        "mean3": 0.689,
+        "last": 0.643,
+        "fixed28": 0.404
+      },
+      "coverage50": 0.577,
+      "coverage80": 0.834,
+      "vs_mean3": {
+        "diff": -0.103,
+        "low": -0.126,
+        "high": -0.08
+      },
+      "vs_last": {
+        "diff": -0.558,
+        "low": -0.602,
+        "high": -0.513
+      },
+      "vs_fixed28": {
+        "diff": -1.609,
+        "low": -1.699,
+        "high": -1.52
+      },
+      "by_cycles_logged": [
+        {
+          "cycles_logged": "0",
+          "n": 2000,
+          "mae": {
+            "bayes": 3.85,
+            "mean3": 3.981,
+            "last": 3.981,
+            "fixed28": 3.981
+          },
+          "coverage50": 0.356,
+          "coverage80": 0.674
+        },
+        {
+          "cycles_logged": "1",
+          "n": 2000,
+          "mae": {
+            "bayes": 2.987,
+            "mean3": 2.892,
+            "last": 2.892,
+            "fixed28": 4.097
+          },
+          "coverage50": 0.464,
+          "coverage80": 0.785
+        },
+        {
+          "cycles_logged": "2",
+          "n": 2000,
+          "mae": {
+            "bayes": 2.567,
+            "mean3": 2.57,
+            "last": 2.876,
+            "fixed28": 3.95
+          },
+          "coverage50": 0.544,
+          "coverage80": 0.829
+        },
+        {
+          "cycles_logged": "3-5",
+          "n": 6000,
+          "mae": {
+            "bayes": 2.41,
+            "mean3": 2.426,
+            "last": 2.938,
+            "fixed28": 3.984
+          },
+          "coverage50": 0.572,
+          "coverage80": 0.825
+        },
+        {
+          "cycles_logged": "6-12",
+          "n": 14000,
+          "mae": {
+            "bayes": 2.24,
+            "mean3": 2.423,
+            "last": 2.94,
+            "fixed28": 3.967
+          },
+          "coverage50": 0.579,
+          "coverage80": 0.837
+        }
+      ]
+    },
+    {
+      "scenario": "heavy",
+      "people": 2000,
+      "predictions": 24000,
+      "mae": {
+        "bayes": 1.996,
+        "mean3": 2.11,
+        "last": 2.509,
+        "fixed28": 3.8
+      },
+      "within2": {
+        "bayes": 0.766,
+        "mean3": 0.752,
+        "last": 0.711,
+        "fixed28": 0.416
+      },
+      "coverage50": 0.645,
+      "coverage80": 0.867,
+      "vs_mean3": {
+        "diff": -0.114,
+        "low": -0.142,
+        "high": -0.088
+      },
+      "vs_last": {
+        "diff": -0.513,
+        "low": -0.557,
+        "high": -0.47
+      },
+      "vs_fixed28": {
+        "diff": -1.804,
+        "low": -1.892,
+        "high": -1.72
+      },
+      "by_cycles_logged": [
+        {
+          "cycles_logged": "0",
+          "n": 2000,
+          "mae": {
+            "bayes": 3.623,
+            "mean3": 3.745,
+            "last": 3.745,
+            "fixed28": 3.745
+          },
+          "coverage50": 0.36,
+          "coverage80": 0.706
+        },
+        {
+          "cycles_logged": "1",
+          "n": 2000,
+          "mae": {
+            "bayes": 2.717,
+            "mean3": 2.58,
+            "last": 2.58,
+            "fixed28": 3.853
+          },
+          "coverage50": 0.519,
+          "coverage80": 0.842
+        },
+        {
+          "cycles_logged": "2",
+          "n": 2000,
+          "mae": {
+            "bayes": 2.348,
+            "mean3": 2.311,
+            "last": 2.674,
+            "fixed28": 3.862
+          },
+          "coverage50": 0.584,
+          "coverage80": 0.855
+        },
+        {
+          "cycles_logged": "3-5",
+          "n": 6000,
+          "mae": {
+            "bayes": 1.995,
+            "mean3": 2.046,
+            "last": 2.482,
+            "fixed28": 3.764
+          },
+          "coverage50": 0.641,
+          "coverage80": 0.864
+        },
+        {
+          "cycles_logged": "6-12",
+          "n": 14000,
+          "mae": {
+            "bayes": 1.844,
+            "mean3": 2.041,
+            "last": 2.488,
+            "fixed28": 3.8
+          },
+          "coverage50": 0.647,
+          "coverage80": 0.868
+        }
+      ]
+    },
+    {
+      "scenario": "missed",
+      "people": 2000,
+      "predictions": 24000,
+      "mae": {
+        "bayes": 2.554,
+        "mean3": 3.658,
+        "last": 4.279,
+        "fixed28": 4.138
+      },
+      "within2": {
+        "bayes": 0.674,
+        "mean3": 0.613,
+        "last": 0.612,
+        "fixed28": 0.386
+      },
+      "coverage50": 0.581,
+      "coverage80": 0.841,
+      "vs_mean3": {
+        "diff": -1.105,
+        "low": -1.186,
+        "high": -1.029
+      },
+      "vs_last": {
+        "diff": -1.725,
+        "low": -1.814,
+        "high": -1.638
+      },
+      "vs_fixed28": {
+        "diff": -1.584,
+        "low": -1.673,
+        "high": -1.5
+      },
+      "by_cycles_logged": [
+        {
+          "cycles_logged": "0",
+          "n": 2000,
+          "mae": {
+            "bayes": 4.094,
+            "mean3": 4.211,
+            "last": 4.211,
+            "fixed28": 4.211
+          },
+          "coverage50": 0.317,
+          "coverage80": 0.657
+        },
+        {
+          "cycles_logged": "1",
+          "n": 2000,
+          "mae": {
+            "bayes": 3.083,
+            "mean3": 3.014,
+            "last": 3.014,
+            "fixed28": 4.141
+          },
+          "coverage50": 0.463,
+          "coverage80": 0.798
+        },
+        {
+          "cycles_logged": "2",
+          "n": 2000,
+          "mae": {
+            "bayes": 2.877,
+            "mean3": 4.147,
+            "last": 4.47,
+            "fixed28": 4.181
+          },
+          "coverage50": 0.526,
+          "coverage80": 0.805
+        },
+        {
+          "cycles_logged": "3-5",
+          "n": 6000,
+          "mae": {
+            "bayes": 2.662,
+            "mean3": 3.679,
+            "last": 4.377,
+            "fixed28": 4.215
+          },
+          "coverage50": 0.565,
+          "coverage80": 0.832
+        },
+        {
+          "cycles_logged": "6-12",
+          "n": 14000,
+          "mae": {
+            "bayes": 2.385,
+            "mean3": 3.671,
+            "last": 4.39,
+            "fixed28": 4.098
+          },
+          "coverage50": 0.588,
+          "coverage80": 0.844
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "people": 2000,
+      "predictions": 24000,
+      "mae": {
+        "bayes": 2.484,
+        "mean3": 2.496,
+        "last": 2.914,
+        "fixed28": 4.042
+      },
+      "within2": {
+        "bayes": 0.687,
+        "mean3": 0.697,
+        "last": 0.655,
+        "fixed28": 0.403
+      },
+      "coverage50": 0.515,
+      "coverage80": 0.808,
+      "vs_mean3": {
+        "diff": -0.012,
+        "low": -0.038,
+        "high": 0.015
+      },
+      "vs_last": {
+        "diff": -0.43,
+        "low": -0.478,
+        "high": -0.387
+      },
+      "vs_fixed28": {
+        "diff": -1.559,
+        "low": -1.647,
+        "high": -1.468
+      },
+      "by_cycles_logged": [
+        {
+          "cycles_logged": "0",
+          "n": 2000,
+          "mae": {
+            "bayes": 3.965,
+            "mean3": 4.068,
+            "last": 4.068,
+            "fixed28": 4.068
+          },
+          "coverage50": 0.348,
+          "coverage80": 0.656
+        },
+        {
+          "cycles_logged": "1",
+          "n": 2000,
+          "mae": {
+            "bayes": 3.079,
+            "mean3": 3.013,
+            "last": 3.013,
+            "fixed28": 4.133
+          },
+          "coverage50": 0.487,
+          "coverage80": 0.798
+        },
+        {
+          "cycles_logged": "2",
+          "n": 2000,
+          "mae": {
+            "bayes": 2.499,
+            "mean3": 2.501,
+            "last": 2.839,
+            "fixed28": 3.905
+          },
+          "coverage50": 0.561,
+          "coverage80": 0.83
+        },
+        {
+          "cycles_logged": "3-5",
+          "n": 6000,
+          "mae": {
+            "bayes": 2.431,
+            "mean3": 2.437,
+            "last": 2.908,
+            "fixed28": 4.039
+          },
+          "coverage50": 0.559,
+          "coverage80": 0.827
+        },
+        {
+          "cycles_logged": "6-12",
+          "n": 14000,
+          "mae": {
+            "bayes": 2.419,
+            "mean3": 2.446,
+            "last": 2.913,
+            "fixed28": 4.05
+          },
+          "coverage50": 0.496,
+          "coverage80": 0.8
+        }
+      ]
+    }
+  ],
+  "decision": {
+    "checks": {
+      "1 main: not worse than mean3 by > 0.25 d": true,
+      "2 main: 80% range covers 75-85%": true,
+      "3 heavy: not worse than mean3 by > 0.25 d": true,
+      "3 missed: not worse than mean3 by > 0.25 d": true,
+      "3 drift: not worse than mean3 by > 0.25 d": true
+    },
+    "ship": "bayes"
+  },
+  "ship_rule": "Ship the Bayesian predictor, with its ranges, only if on the fresh split:\n  1. main scenario: its mean absolute error (predictions after 1-12 logged cycles) is not higher than the\n     mean-of-last-3 baseline's by more than 0.25 days: the upper end of the 95% bootstrap CI of\n     (Bayes - mean3), resampling people, is at most +0.25 days;\n  2. main scenario: its 80% range contains the actual start for 75-85% of predictions made after 3 or more\n     logged cycles;\n  3. heavy, missed and drift scenarios: condition 1 holds in each.\nOtherwise ship the mean of the last 3 cycles as a single date, without ranges.",
+  "predictor_sha256": "d12f609ba0192099951c914a90d98981065b0df9d21ecd0f7d2e5ccd6c9ea44c",
+  "script_sha256": "264bfb28fdcf50c2ad2f14f199a7bd005bda92b81b0a3693757a58dc6ee7ffba",
+  "commit": "8a7b534",
+  "dirty": true
+}
