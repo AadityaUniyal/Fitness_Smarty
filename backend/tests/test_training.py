@@ -1,0 +1,166 @@
+"""The trainer: program builder, the shipped load rule, the strength tracker and the API."""
+
+import math
+from datetime import date, timedelta
+
+import pytest
+
+from app.training.exercises import BY_KEY, EXERCISES
+from app.training.program import SPLITS, build_program
+from app.training.strength import SetLog, autoregulate, epley, load_for, prescribe, track
+
+
+def test_library_is_consistent():
+    assert len({e.key for e in EXERCISES}) == len(EXERCISES)
+    for e in EXERCISES:
+        assert (e.increment_kg > 0) == e.loaded
+
+
+@pytest.mark.parametrize("days", sorted(SPLITS))
+def test_programs_fit_the_week_the_kit_and_the_time(days):
+    p = build_program("muscle", "intermediate", days, 60, "dumbbells")
+    assert len(p.sessions) == days
+    for s in p.sessions:
+        assert s.minutes <= 60 and s.exercises
+        assert all(x.exercise.equipment in {"none", "dumbbells"} for x in s.exercises)
+        assert len({x.exercise.key for x in s.exercises}) == len(s.exercises)
+
+
+def test_beginners_get_easier_exercises_and_more_reserve():
+    p = build_program("strength", "beginner", 3, 75, "gym")
+    assert all(x.exercise.level == 1 for s in p.sessions for x in s.exercises)
+    assert all(x.rir == 3 for s in p.sessions for x in s.exercises)  # strength RIR 2, +1 for beginners
+    assert any("Beginners" in n for n in p.notes)
+
+
+def test_short_sessions_drop_accessories_and_flag_low_volume():
+    short = build_program("muscle", "intermediate", 2, 25, "none")
+    long = build_program("muscle", "intermediate", 2, 90, "none")
+    assert sum(len(s.exercises) for s in short.sessions) < sum(len(s.exercises) for s in long.sessions)
+    assert any("Fewer than 6 weekly sets" in n for n in short.notes)
+
+
+def test_avoid_and_swaps():
+    p = build_program("muscle", "intermediate", 4, 75, "gym", avoid={"bench_press"}, swaps={"upper:h_push": "push_up"})
+    keys = {x.exercise.key for s in p.sessions for x in s.exercises}
+    assert "bench_press" not in keys and "push_up" in keys
+
+
+def test_rir_rule():
+    assert autoregulate(60, 2, 2, 2.5) == 60
+    assert autoregulate(60, 4, 2, 2.5) == 62.5  # 2 reps spare: +5%
+    assert autoregulate(60, 0, 2, 2.5) == 57.5  # at failure: -5%
+
+
+def test_epley_inverts():
+    assert math.isclose(load_for(epley(80, 7), 5, 2), 80)
+
+
+def test_tracker_follows_a_lifter_who_gets_stronger():
+    start = date(2026, 1, 1)
+    history = []
+    for i in range(12):
+        true_1rm = 80 * (1.01**i)
+        history.append(SetLog(start + timedelta(days=3 * i), round(load_for(true_1rm, 5, 2), 1), 5, 2))
+    states = track(history)
+    assert len(states) == 12
+    assert abs(states[-1].e1rm - 80 * 1.01**11) / (80 * 1.01**11) < 0.03
+    assert states[-1].slope > 0  # it learnt the trend
+    p = prescribe(history, start + timedelta(days=36), 5, 2, 2.5)
+    assert p.e1rm_low < p.e1rm < p.e1rm_high
+
+
+def _setup(client, headers, **changes):
+    body = {
+        "goal": "muscle",
+        "experience": "intermediate",
+        "days_per_week": 3,
+        "session_minutes": 60,
+        "equipment": "gym",
+    } | changes
+    r = client.put("/api/training/profile", headers=headers, json=body)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_trainer_flow(client, onboarded):
+    assert client.get("/api/training/program", headers=onboarded).status_code == 404
+    _setup(client, onboarded)
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert len(program["sessions"]) == 3 and program["next_day"] == 1
+    first = next(x for x in program["sessions"][0]["exercises"] if x["loaded"])
+    assert first["prescription"]["basis"] == "first_time" and first["prescription"]["weight_kg"] is None
+
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    sets = [{"weight_kg": 60, "reps": 10, "rir": 4}, {"weight_kg": 60, "reps": 10, "rir": 3}]
+    r = client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": yesterday, "exercise_key": first["key"], "sets": sets},
+    )
+    assert r.status_code == 200
+    # Resending replaces rather than duplicates.
+    client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": yesterday, "exercise_key": first["key"], "sets": sets},
+    )
+    program = client.get("/api/training/program", headers=onboarded).json()
+    again = next(x for x in program["sessions"][0]["exercises"] if x["key"] == first["key"])
+    assert len(again["last"]["sets"]) == 2
+    increment = BY_KEY[first["key"]].increment_kg
+    assert again["prescription"]["weight_kg"] == autoregulate(60, 4, 2, increment)  # 2 spare: heavier
+    assert again["e1rm"]["e1rm"] == pytest.approx(epley(60, 14), rel=0.01)
+    assert program["next_day"] == 2
+
+    hist = client.get(f"/api/training/history?exercise={first['key']}", headers=onboarded).json()
+    assert len(hist["sessions"]) == 1 and len(hist["trend"]) == 1
+    export = client.get("/api/me/export", headers=onboarded).json()
+    assert export["training_profile"]["goal"] == "muscle" and len(export["workout_sets"]) == 2
+
+
+def test_loaded_exercises_need_weights_and_swaps_must_fit(client, onboarded):
+    _setup(client, onboarded)
+    r = client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": date.today().isoformat(), "exercise_key": "bench_press", "sets": [{"reps": 5, "rir": 2}]},
+    )
+    assert r.status_code == 422
+    assert (
+        client.put(
+            "/api/training/swap", headers=onboarded, json={"slot": "full_a:squat", "exercise_key": "bench_press"}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            "/api/training/swap", headers=onboarded, json={"slot": "full_a:squat", "exercise_key": "goblet_squat"}
+        ).status_code
+        == 200
+    )
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert program["sessions"][0]["exercises"][0]["key"] == "goblet_squat"
+
+
+def test_diet_link(client, onboarded):
+    program_before = _setup(client, onboarded, goal="muscle")
+    assert program_before["goal"] == "muscle"
+    diet = client.get("/api/training/program", headers=onboarded).json()["diet"]
+    assert diet["suggested"] == "gain" and diet["matches"] is False  # the fixture is losing weight
+    _setup(client, onboarded, goal="muscle", sync_diet=True)
+    me = client.get("/api/me", headers=onboarded).json()
+    assert me["goal_kind"] == "gain" and me["goal_rate_kg_per_week"] == 0.25
+    assert client.get("/api/training/program", headers=onboarded).json()["diet"]["matches"] is True
+
+
+def test_delete_training(client, onboarded):
+    _setup(client, onboarded)
+    assert client.delete("/api/training/profile", headers=onboarded).status_code == 204
+    assert client.get("/api/training/profile", headers=onboarded).status_code == 404
+
+
+def test_beginner_prescriptions_use_the_planned_reserve(client, onboarded):
+    _setup(client, onboarded, experience="beginner")
+    first = client.get("/api/training/program", headers=onboarded).json()["sessions"][0]["exercises"][0]
+    assert first["rir"] == 3 and first["prescription"]["rir"] == 3

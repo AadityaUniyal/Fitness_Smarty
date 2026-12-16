@@ -1,4 +1,4 @@
-import { ArrowRight, Baby, CalendarHeart, Leaf, Sprout } from 'lucide-react';
+import { ArrowRight, Baby, CalendarHeart, Dumbbell, Leaf, Sprout } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cx } from '@/components/ui';
@@ -31,8 +31,8 @@ export function SakhiHomePage() {
                 Nourish
               </h2>
               <p className="mt-2 leading-relaxed text-plum-soft">
-                Iron, calcium and folate from your meals, against ICMR-NIN 2020 targets for adult women. ICMR-NIN puts an
-                adult woman's iron allowance at 29 mg a day.
+                Iron, calcium and folate from your meals, against ICMR-NIN 2020 targets for adult women. ICMR-NIN puts
+                an adult woman's iron allowance at 29 mg a day.
               </p>
             </div>
             {iron && iron.average !== null && (
@@ -59,8 +59,8 @@ export function SakhiHomePage() {
             Cycle
           </h2>
           <p className="mt-2 max-w-xl leading-relaxed text-plum-soft">
-            Log your periods and see when the next one is likely, with a range that narrows as Sakhi learns your pattern.
-            Your dates are encrypted on this device with a passphrase only you know.
+            Log your periods and see when the next one is likely, with a range that narrows as Sakhi learns your
+            pattern. Your dates are encrypted on this device with a passphrase only you know.
           </p>
           <p className="mt-4 flex items-center gap-1 font-semibold text-rose group-hover:gap-2">
             Open Cycle <ArrowRight className="size-4 transition-all" aria-hidden />
@@ -70,11 +70,16 @@ export function SakhiHomePage() {
 
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <Feature to="/her/patterns" icon={<Sprout className="size-5 text-sage" aria-hidden />} title="Meal patterns">
-          How regularly you eat, with protein and fibre per meal. Useful with PCOS; information only, no prescribed diet.
+          How regularly you eat, with protein and fibre per meal. Useful with PCOS; information only, no prescribed
+          diet.
         </Feature>
         <Feature to="/her/baby" icon={<Baby className="size-5 text-rose" aria-hidden />} title="Pregnancy & baby">
           Calorie and protein targets that follow ICMR-NIN 2020's additions for pregnancy and breastfeeding, with no
           weight-loss goals.
+        </Feature>
+        <Feature to="/train" icon={<Dumbbell className="size-5 text-plum" aria-hidden />} title="Strength training">
+          A weekly plan for your aim, kit and time, with next loads from how many reps you had left. Your eating goal
+          can follow it (paused during pregnancy and breastfeeding).
         </Feature>
       </div>
 
@@ -83,8 +88,7 @@ export function SakhiHomePage() {
         <p className="mt-2 leading-relaxed text-plum-soft">
           Nourish works out its numbers from the meals already in your Smarty log, each time you open it. Cycle keeps
           your period dates in an encrypted vault the server can't read; a pregnancy or breastfeeding stage is saved
-          with your profile. Your data export and account deletion cover
-          both.
+          with your profile. Your data export and account deletion cover both.
         </p>
       </SoftCard>
     </div>

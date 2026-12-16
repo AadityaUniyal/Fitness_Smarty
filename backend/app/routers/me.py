@@ -7,9 +7,19 @@ from sqlalchemy.orm import Session
 from app.age import is_adult, latest_adult_birth_year
 from app.auth import get_current_user
 from app.db import get_db
-from app.models import HerVault, LabelledMeal, LogEntry, MatchFeedback, User, WeeklyTarget, WeightEntry
+from app.models import (
+    HerVault,
+    LabelledMeal,
+    LogEntry,
+    MatchFeedback,
+    TrainingProfile,
+    User,
+    WeeklyTarget,
+    WeightEntry,
+    WorkoutSet,
+)
 from app.routers.dates import client_today
-from app.schemas import HerVaultOut, LogEntryOut, ProfileIn, UserOut, WeightOut
+from app.schemas import HerVaultOut, LogEntryOut, ProfileIn, TrainingProfileOut, UserOut, WeightOut
 from app.services.coach_service import reset_current_target
 
 router = APIRouter(prefix="/api/me", tags=["account"])
@@ -56,6 +66,10 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
     feedback = db.scalars(select(MatchFeedback).where(MatchFeedback.user_id == user.id).order_by(MatchFeedback.id))
     labels = db.scalars(select(LabelledMeal).where(LabelledMeal.labeller_id == user.id).order_by(LabelledMeal.id))
     vault = db.get(HerVault, user.id)
+    training = db.get(TrainingProfile, user.id)
+    sets = db.scalars(
+        select(WorkoutSet).where(WorkoutSet.user_id == user.id).order_by(WorkoutSet.performed_on, WorkoutSet.id)
+    )
     return {
         "profile": UserOut.model_validate(user).model_dump(),
         "food_log": [LogEntryOut.model_validate(e).model_dump(mode="json") for e in entries],
@@ -86,6 +100,17 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
         "labelled_meals": [{"author": m.author, "text": m.text, "status": m.status, "items": m.items} for m in labels],
         # Still encrypted: only the passphrase, which the server never had, can open it.
         "her_vault": HerVaultOut.model_validate(vault).model_dump(mode="json") if vault else None,
+        "training_profile": TrainingProfileOut.model_validate(training).model_dump() if training else None,
+        "workout_sets": [
+            {
+                "performed_on": s.performed_on.isoformat(),
+                "exercise": s.exercise_key,
+                "weight_kg": s.weight_kg,
+                "reps": s.reps,
+                "rir": s.rir,
+            }
+            for s in sets
+        ],
     }
 
 

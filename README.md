@@ -28,6 +28,12 @@ The previous version of this project (v1) is kept on the
   (AES-256-GCM, key derived from a passphrase the server never sees). In pregnancy or while breastfeeding, the
   coach switches to ICMR-NIN 2020's energy and protein additions with no weight-loss goal, and a meal-pattern view
   (useful with PCOS) shows regularity, protein and fibre without prescribing a diet.
+- **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness), experience, days a
+  week, session length and kit, and Smarty builds a week of workouts from a 36-exercise library, trimmed to fit
+  the time and reporting weekly sets per muscle. Log each set's weight, reps and reps in reserve; the next load
+  follows from how hard the last session was, and a Kalman filter charts estimated strength. The aim can set the
+  eating goal too (slow gain for muscle, about 0.5 kg a week loss for fat loss), except during pregnancy or
+  breastfeeding.
 - **Honest data:** 286 of the 1,014 Indian Nutrient Databank recipes have values that look wrong (mostly fried
   foods with all the frying oil counted). Smarty shows a warning on those foods instead of hiding the problem.
 
@@ -228,6 +234,40 @@ the start only 67% of the time, and the page says those are rough.
 Full report: [frontend/eval/results/cycle_eval.md](frontend/eval/results/cycle_eval.md). It has not yet been
 checked on real cycle data.
 
+### Trainer load prescription (simulation, 2,000 fresh lifters per scenario)
+
+Two ways to pick the next session's weight were compared. The **Kalman tracker** follows each lift's estimated
+one-rep max (Epley formula on the top set, adjusted for reps in reserve) as a local linear trend on the log scale,
+so it separates real progress from day-to-day noise and carries a trend through breaks. The **RIR rule** takes
+the last session's first set and changes the weight by 2.5% for each rep of reserve above or below the target.
+Also compared: fixed linear increments, double progression, and repeating the last weight. Simulated lifters
+have their own starting strength, fading gains, daily readiness swings, fatigue across sets, breaks, and errors
+in judging how many reps they had left. A prescription is on target when the lifter really had 1–3 reps left
+on the first set (target 2).
+
+| Scenario | Kalman | RIR rule | Linear | Kalman − RIR rule (95% CI) | Too heavy: Kalman / RIR rule |
+|---|---|---|---|---|---|
+| Main | **51.4%** | 47.5% | 40.2% | +3.8 (+3.1 to +4.5) | 9.2% / 17.5% |
+| Noisy days | **34.0%** | 31.2% | 29.9% | +2.8 (+2.3 to +3.4) | 16.0% / 31.8% |
+| Noisy reserve reports | **52.6%** | 42.0% | 40.1% | +10.6 (+9.9 to +11.3) | 11.2% / 22.8% |
+| Reserve under-reported by 1 | 41.9% | **44.4%** | 40.2% | −2.5 (−3.1 to −1.8) | 6.5% / 10.6% |
+| Frequent breaks | **52.1%** | 46.2% | 39.0% | +5.9 (+5.2 to +6.7) | 12.9% / 20.8% |
+
+The ship rule, written before the fresh run, required the Kalman tracker to stay within 2 points of the best
+baseline in every robustness scenario. It failed when lifters report one rep less in reserve than they had,
+so **the app uses the RIR rule for next loads** and the Kalman tracker only draws the strength chart, even
+though the tracker was better in the other four scenarios and less often prescribed a weight that was too heavy.
+A process mistake to record: after tuning the observation noise on the dev split I also raised the noise for
+high-rep sets without re-checking dev; the dev run with that change already failed the same scenario (−3.0),
+and the fresh run was made anyway. The decision was not changed after seeing fresh results. The simulator uses
+Epley's formula for reps to failure, the same formula as the tracker, which favours it.
+
+Full report: [backend/eval/results/strength_eval.md](backend/eval/results/strength_eval.md). The program
+builder's defaults are cited in [backend/app/training/program.py](backend/app/training/program.py): ACSM 2009
+for 2–3 full-body days for beginners, and the Schoenfeld, Ogborn and Krieger meta-analysis for weekly sets per
+muscle (dose-response resolved up to about 10 sets). Rep ranges, rest times and reserve targets are common
+coaching defaults, not study findings.
+
 ## Food data
 
 | Source | What | Licence | In this repo |
@@ -301,6 +341,11 @@ API reads are kept in a small LRU cache in `localStorage` and served when the se
 on sign-out. Parsing a meal and searching foods still need the server, so offline the Log page offers your usual foods
 (ranked by use count with a 14-day half-life) and manual entry.
 
+**Trainer** ([backend/app/training/](backend/app/training/)): templates for 2–6 days a week (full body, upper
+and lower, push-pull-legs) are filled slot by slot with the best exercise the person's kit and level allow;
+slots that don't fit the session length are dropped, accessories first. Users can swap any exercise for
+another with the same movement pattern. Each logged exercise-day is replaced as a whole, so resending is safe.
+
 **Backend plumbing:** Alembic migrations run at start-up (existing pre-migration databases are stamped, then
 upgraded) and a test fails if the models drift from the migrations; token-bucket rate limits protect sign-up, sign-in
 and demo creation; JWT auth with bcrypt password hashes.
@@ -346,6 +391,7 @@ python -m eval.export_feedback           # analysis of corrections made while lo
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
 python -m eval.run_forecast_eval --set fresh   # weight forecast (--set dev for tuning)
 python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer program vs greedy (needs scipy)
+python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
 
 cd ../frontend
 npm test                                 # vitest
@@ -359,13 +405,14 @@ npm run build                            # type-check + production build
 backend/
   app/
     routers/        auth, profile, foods (search + parse), log (idempotent writes, correction capture),
-                    weights, coach, labels (blind labelling)
+                    weights, coach, labels (blind labelling), her, training
     nutrition/      catalog (matching), trigram index, parser, portions
     coach/          profile formula, weight trend, expenditure (regression), targets, weight forecast,
                     simulator, baselines
     services/       weekly target storage, demo accounts
     her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers);
                     routers/her.py stores the encrypted cycle vault (compare-and-swap, ciphertext only)
+    training/       exercise library, program builder, Kalman strength tracker and RIR rule, program view
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
@@ -377,7 +424,7 @@ frontend/
   src/
     her/            Sakhi: its own theme, Chandni the mascot, Nourish and suggestions, Cycle (cycle/: WebCrypto
                     vault, Bayesian period predictor)
-    pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Coach (incl. progress), Me
+    pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Coach (incl. progress), Train, Me
     components/     UI kit, Dabbu the mascot, motion helpers, meal review rows, food search
     lib/            API client + read cache, auth, outbox (offline queue), recents, meal-draft logic, claims
 ```
@@ -405,6 +452,9 @@ frontend/
 - **The period predictor has only been tested in simulation**, built from summary statistics of one app's
   users (Sweden, UK, US; PCOS excluded; ovulatory cycles only). It is not contraception or fertility advice, and
   it will be less accurate for irregular cycles. A forgotten passphrase means the cycle dates are lost.
+- **The trainer's load rule has only been tested in simulation**, with lifters whose behaviour we assumed. It
+  can't see form, pain or injury; the exercise library has no medical screening, and anyone with a condition
+  should check with a professional first. The plan is a default, not personal coaching.
 - The calorie floor binds for about half of the simulated users, mostly those asking for fast loss. For them
   progress is slower than requested, by design.
 

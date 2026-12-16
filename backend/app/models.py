@@ -44,6 +44,8 @@ class User(Base):
     feedback: Mapped[list["MatchFeedback"]] = relationship(cascade="all, delete-orphan")
     labels: Mapped[list["LabelledMeal"]] = relationship(cascade="all, delete-orphan")
     her_vault: Mapped["HerVault | None"] = relationship(cascade="all, delete-orphan")
+    training: Mapped["TrainingProfile | None"] = relationship(cascade="all, delete-orphan")
+    workout_sets: Mapped[list["WorkoutSet"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -180,3 +182,35 @@ class HerVault(Base):
     ciphertext: Mapped[str] = mapped_column(Text)  # base64, includes the GCM tag
     version: Mapped[int] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class TrainingProfile(Base):
+    """What the trainer builds a program from (see app.training.program)."""
+
+    __tablename__ = "training_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    goal: Mapped[str] = mapped_column(String(10))
+    experience: Mapped[str] = mapped_column(String(12))
+    days_per_week: Mapped[int] = mapped_column(Integer)
+    session_minutes: Mapped[int] = mapped_column(Integer)
+    equipment: Mapped[str] = mapped_column(String(10))
+    avoid: Mapped[list[str]] = mapped_column(JSON, default=list)  # exercise keys to leave out
+    swaps: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)  # "template:pattern" -> exercise key
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class WorkoutSet(Base):
+    """One logged set. `weight_kg` is null for bodyweight exercises; `rir` is reps in reserve (0 = failure)."""
+
+    __tablename__ = "workout_sets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    performed_on: Mapped[date] = mapped_column(Date, index=True)
+    exercise_key: Mapped[str] = mapped_column(String(40))
+    set_index: Mapped[int] = mapped_column(Integer)
+    weight_kg: Mapped[float | None] = mapped_column(Float)
+    reps: Mapped[int] = mapped_column(Integer)
+    rir: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -1,4 +1,4 @@
-import { CircleUserRound, CloudOff, Gauge, House, Moon, Plus, RefreshCw } from 'lucide-react';
+import { CircleUserRound, CloudOff, Dumbbell, Gauge, House, Moon, Plus, RefreshCw } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
@@ -11,6 +11,7 @@ import { cx, ErrorBoundary, Spinner } from './ui';
 const NAV = [
   { to: '/', label: 'Today', icon: House, end: true },
   { to: '/coach', label: 'Coach', icon: Gauge, end: false },
+  { to: '/train', label: 'Train', icon: Dumbbell, end: false },
   { to: '/me', label: 'Me', icon: CircleUserRound, end: false },
 ];
 
@@ -159,45 +160,55 @@ export function AppLayout() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-4 items-end rounded-2xl border-2 border-ink bg-white px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-pop md:hidden"
+        className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-5 items-end rounded-2xl border-2 border-ink bg-white px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-pop md:hidden"
       >
-        {[NAV[0], { to: '/log', label: 'Log', icon: Plus, end: false }, NAV[1], NAV[2]].map(({ to, label, icon: Icon, end }) =>
-          to === '/log' ? (
-            <NavLink key={to} to={to} viewTransition aria-label="Log food" className="flex flex-col items-center pb-1">
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={cx(
-                      'press -mt-6 flex size-14 items-center justify-center rounded-full border-2 border-ink shadow-pop',
-                      isActive ? 'bg-lime' : 'bg-pink',
-                    )}
-                  >
-                    <Icon className="size-7" strokeWidth={3} aria-hidden />
-                  </span>
-                  <span className="text-xs font-bold">{label}</span>
-                </>
-              )}
-            </NavLink>
-          ) : (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              viewTransition
-              className={({ isActive }) =>
-                cx('flex flex-col items-center gap-0.5 py-2 text-xs font-bold', isActive ? 'text-ink' : 'text-ink-soft')
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span className={cx('rounded-full px-3 py-0.5', isActive && 'bg-lime')}>
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  {label}
-                </>
-              )}
-            </NavLink>
-          ),
+        {[NAV[0], NAV[1], { to: '/log', label: 'Log', icon: Plus, end: false }, NAV[2], NAV[3]].map(
+          ({ to, label, icon: Icon, end }) =>
+            to === '/log' ? (
+              <NavLink
+                key={to}
+                to={to}
+                viewTransition
+                aria-label="Log food"
+                className="flex flex-col items-center pb-1"
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={cx(
+                        'press -mt-6 flex size-14 items-center justify-center rounded-full border-2 border-ink shadow-pop',
+                        isActive ? 'bg-lime' : 'bg-pink',
+                      )}
+                    >
+                      <Icon className="size-7" strokeWidth={3} aria-hidden />
+                    </span>
+                    <span className="text-xs font-bold">{label}</span>
+                  </>
+                )}
+              </NavLink>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                viewTransition
+                className={({ isActive }) =>
+                  cx(
+                    'flex flex-col items-center gap-0.5 py-2 text-xs font-bold',
+                    isActive ? 'text-ink' : 'text-ink-soft',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span className={cx('rounded-full px-3 py-0.5', isActive && 'bg-lime')}>
+                      <Icon className="size-5" aria-hidden />
+                    </span>
+                    {label}
+                  </>
+                )}
+              </NavLink>
+            ),
         )}
       </nav>
     </div>

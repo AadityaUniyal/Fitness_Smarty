@@ -1,0 +1,212 @@
+"""The trainer's view of a user: their program with next loads, logged sets, strength trend and the diet link."""
+
+from __future__ import annotations
+
+import math
+from collections import defaultdict
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.her import life_stage as stages
+from app.models import TrainingProfile, User, WorkoutSet
+
+from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
+from .program import LEVEL, SCHEMES, build_program
+from .strength import SetLog, autoregulate, track
+
+# Rep target inside each goal's range: the reps the load is prescribed for.
+TARGET_REPS = {"strength": 5, "muscle": 10, "fat_loss": 12, "fitness": 10}
+
+# Eating goal that suits each training goal (app defaults; a slow gain limits fat gained while building muscle).
+DIET_FOR_GOAL = {
+    "muscle": ("gain", 0.25),
+    "strength": ("maintain", 0.0),
+    "fat_loss": ("lose", 0.5),
+    "fitness": ("maintain", 0.0),
+}
+GOAL_WORDS = {"lose": "losing weight", "maintain": "keeping your weight", "gain": "gaining weight"}
+
+
+def _sets_by_exercise(db: Session, user: User) -> dict[str, list[WorkoutSet]]:
+    rows = db.scalars(
+        select(WorkoutSet)
+        .where(WorkoutSet.user_id == user.id)
+        .order_by(WorkoutSet.performed_on, WorkoutSet.exercise_key, WorkoutSet.set_index)
+    ).all()
+    out: dict[str, list[WorkoutSet]] = defaultdict(list)
+    for r in rows:
+        out[r.exercise_key].append(r)
+    return out
+
+
+def _sessions(rows: list[WorkoutSet]) -> list[dict]:
+    by_day: dict[date, list[WorkoutSet]] = defaultdict(list)
+    for r in rows:
+        by_day[r.performed_on].append(r)
+    return [
+        {
+            "date": d,
+            "sets": [
+                {"weight_kg": s.weight_kg, "reps": s.reps, "rir": s.rir} for s in sorted(v, key=lambda s: s.set_index)
+            ],
+        }
+        for d, v in sorted(by_day.items())
+    ]
+
+
+def _history(rows: list[WorkoutSet]) -> list[SetLog]:
+    return [SetLog(r.performed_on, r.weight_kg, r.reps, r.rir) for r in rows if r.weight_kg]
+
+
+def prescription(
+    exercise_key: str, rows: list[WorkoutSet], goal: str, today: date, target_rir: int | None = None
+) -> dict:
+    """What to do next time: load (from the RIR rule) or reps, and why.
+
+    `target_rir` is the planned reserve (beginners get one more than the goal's scheme).
+    """
+    ex = BY_KEY[exercise_key]
+    target = SCHEMES[goal].rir if target_rir is None else target_rir
+    reps = TARGET_REPS[goal]
+    past = [s for s in _sessions(rows) if s["date"] < today] or _sessions(rows)
+    if not past:
+        return {
+            "weight_kg": None,
+            "reps": reps,
+            "rir": target,
+            "basis": "first_time",
+            "reason": "First time: pick a weight you could lift about "
+            f"{reps + target} times, do {reps}, and log how many more you could have done."
+            if ex.loaded
+            else f"First time: do {reps} reps if you can and log how many more you could have done.",
+        }
+    first = past[-1]["sets"][0]
+    if ex.loaded and first["weight_kg"]:
+        weight = autoregulate(first["weight_kg"], first["rir"], target, ex.increment_kg)
+        change = weight - first["weight_kg"]
+        how = "the same weight" if abs(change) < 1e-9 else f"{abs(change):g} kg {'more' if change > 0 else 'less'}"
+        return {
+            "weight_kg": weight,
+            "reps": reps,
+            "rir": target,
+            "basis": "rir_rule",
+            "reason": f"Last time your first set was {first['weight_kg']:g} kg x {first['reps']} with {first['rir']} "
+            f"in reserve (target {target}), so {how}.",
+        }
+    # Bodyweight: add reps while there is reserve to spare.
+    next_reps = first["reps"] + (2 if first["rir"] >= target + 2 else 0)
+    if first["rir"] == 0 and first["reps"] < reps:
+        next_reps = first["reps"]
+    note = " Past about 20 easy reps, switch to a harder variation." if next_reps >= 20 else ""
+    return {
+        "weight_kg": None,
+        "reps": next_reps,
+        "rir": target,
+        "basis": "reps",
+        "reason": f"Last time {first['reps']} reps with {first['rir']} in reserve.{note}",
+    }
+
+
+def strength_trend(rows: list[WorkoutSet]) -> list[dict]:
+    """Estimated one-rep max after each session (Kalman tracker), with its 80% range."""
+    return [
+        {
+            "date": s.day,
+            "e1rm": round(s.e1rm, 1),
+            "low": round(math.exp(s.level - 1.2816 * math.sqrt(s.p11)), 1),
+            "high": round(math.exp(s.level + 1.2816 * math.sqrt(s.p11)), 1),
+        }
+        for s in track(_history(rows))
+    ]
+
+
+def diet_link(user: User, profile: TrainingProfile, today: date) -> dict:
+    kind, rate = DIET_FOR_GOAL[profile.goal]
+    stage = stages.current(user, today)
+    paused = bool(stage and stage.active)
+    matches = user.goal_kind == kind
+    if paused:
+        message = "Your eating targets follow pregnancy or breastfeeding needs, so they aren't tied to training now."
+    elif matches:
+        message = f"Your eating goal ({GOAL_WORDS[kind]}) already suits this training goal."
+    else:
+        message = (
+            f"Your eating goal is {GOAL_WORDS.get(user.goal_kind or '', 'not set')}. For this training goal Smarty "
+            f"suggests {GOAL_WORDS[kind]}" + (f" at about {rate:g} kg a week." if rate else ".")
+        )
+    return {
+        "current": user.goal_kind,
+        "suggested": kind,
+        "rate_kg_per_week": rate,
+        "matches": matches,
+        "paused": paused,
+        "message": message,
+    }
+
+
+def program_view(db: Session, user: User, profile: TrainingProfile, today: date) -> dict:
+    program = build_program(
+        profile.goal,
+        profile.experience,
+        profile.days_per_week,
+        profile.session_minutes,
+        profile.equipment,
+        set(profile.avoid or []),
+        dict(profile.swaps or {}),
+    )
+    sets = _sets_by_exercise(db, user)
+    logged_days = sorted({r.performed_on for rows in sets.values() for r in rows})
+    done_before_today = len([d for d in logged_days if d < today])
+    kit = EQUIPMENT_INCLUDES[profile.equipment]
+    sessions = []
+    for s in program.sessions:
+        items = []
+        for p in s.exercises:
+            ex = p.exercise
+            rows = sets.get(ex.key, [])
+            history = _sessions(rows)
+            trend = strength_trend(rows) if ex.loaded else []
+            items.append(
+                {
+                    "slot": f"{s.template}:{ex.pattern}",
+                    "key": ex.key,
+                    "name": ex.name,
+                    "primary": ex.primary,
+                    "secondary": list(ex.secondary),
+                    "equipment": ex.equipment,
+                    "loaded": ex.loaded,
+                    "cue": ex.cue,
+                    "sets": p.sets,
+                    "reps_low": p.reps_low,
+                    "reps_high": p.reps_high,
+                    "rir": p.rir,
+                    "rest_s": p.rest_s,
+                    "prescription": prescription(ex.key, rows, profile.goal, today, p.rir),
+                    "last": history[-1] if history else None,
+                    "logged_today": next((h for h in history if h["date"] == today), None),
+                    "e1rm": trend[-1] if trend else None,
+                    "alternatives": [
+                        {"key": e.key, "name": e.name}
+                        for e in EXERCISES
+                        if e.pattern == ex.pattern
+                        and e.key != ex.key
+                        and e.equipment in kit
+                        and e.level <= LEVEL[profile.experience]
+                        and e.key not in (profile.avoid or [])
+                    ],
+                }
+            )
+        sessions.append(
+            {"day": s.day, "template": s.template, "name": s.name, "minutes": s.minutes, "exercises": items}
+        )
+    return {
+        "sessions": sessions,
+        "weekly_sets": {k: round(v, 1) for k, v in sorted(program.weekly_sets.items())},
+        "notes": program.notes,
+        # Rotate through the week's sessions in order; a session started today stays the suggestion today.
+        "next_day": done_before_today % len(sessions) + 1,
+        "trained_days_total": len(logged_days),
+        "diet": diet_link(user, profile, today),
+    }

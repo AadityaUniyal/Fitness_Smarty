@@ -192,7 +192,21 @@ export interface TodayView {
 
 // ── Blind labelling (held-out test set) ─────────────────────────────────────
 export const LABEL_UNITS = [
-  'katori', 'bowl', 'plate', 'glass', 'cup', 'piece', 'slice', 'tbsp', 'tsp', 'handful', 'serving', 'g', 'kg', 'ml', 'l',
+  'katori',
+  'bowl',
+  'plate',
+  'glass',
+  'cup',
+  'piece',
+  'slice',
+  'tbsp',
+  'tsp',
+  'handful',
+  'serving',
+  'g',
+  'kg',
+  'ml',
+  'l',
 ] as const;
 export type LabelUnit = (typeof LABEL_UNITS)[number];
 
@@ -329,4 +343,101 @@ export interface HerVaultIn {
   iv: string;
   ciphertext: string;
   base_version: number | null;
+}
+
+// ── Trainer ────────────────────────────────────────────────────────────────
+export type TrainingGoal = 'strength' | 'muscle' | 'fat_loss' | 'fitness';
+export type Experience = 'beginner' | 'intermediate' | 'advanced';
+export type Equipment = 'none' | 'dumbbells' | 'gym';
+
+export interface TrainingProfile {
+  goal: TrainingGoal;
+  experience: Experience;
+  days_per_week: number;
+  session_minutes: number;
+  equipment: Equipment;
+  avoid: string[];
+  swaps: Record<string, string>;
+}
+
+export interface TrainingProfileIn extends Omit<TrainingProfile, 'swaps'> {
+  sync_diet: boolean;
+}
+
+export interface WorkoutSetIn {
+  weight_kg: number | null;
+  reps: number;
+  rir: number;
+}
+
+export interface LoggedSession {
+  date: string;
+  sets: WorkoutSetIn[];
+}
+
+export interface StrengthPoint {
+  date: string;
+  e1rm: number;
+  low: number;
+  high: number;
+}
+
+export interface Prescription {
+  weight_kg: number | null;
+  reps: number;
+  rir: number;
+  basis: 'first_time' | 'rir_rule' | 'reps';
+  reason: string;
+}
+
+export interface PlannedExercise {
+  slot: string;
+  key: string;
+  name: string;
+  primary: string;
+  secondary: string[];
+  equipment: Equipment;
+  loaded: boolean;
+  cue: string;
+  sets: number;
+  reps_low: number;
+  reps_high: number;
+  rir: number;
+  rest_s: number;
+  prescription: Prescription;
+  last: LoggedSession | null;
+  logged_today: LoggedSession | null;
+  e1rm: StrengthPoint | null;
+  alternatives: { key: string; name: string }[];
+}
+
+export interface PlannedSession {
+  day: number;
+  template: string;
+  name: string;
+  minutes: number;
+  exercises: PlannedExercise[];
+}
+
+export interface TrainingProgram {
+  sessions: PlannedSession[];
+  weekly_sets: Record<string, number>;
+  notes: string[];
+  next_day: number;
+  trained_days_total: number;
+  diet: {
+    current: string | null;
+    suggested: 'lose' | 'maintain' | 'gain';
+    rate_kg_per_week: number;
+    matches: boolean;
+    paused: boolean;
+    message: string;
+  };
+}
+
+export interface ExerciseHistory {
+  exercise: string;
+  name: string;
+  sessions: LoggedSession[];
+  trend: StrengthPoint[];
 }

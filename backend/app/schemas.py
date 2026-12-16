@@ -473,3 +473,46 @@ class LabelledMealOut(BaseModel):
     text: str
     status: str
     items: list[dict] | None
+
+
+# ── Trainer ────────────────────────────────────────────────────────────────
+TrainingGoal = Literal["muscle", "strength", "fat_loss", "fitness"]
+
+
+class TrainingProfileIn(BaseModel):
+    goal: TrainingGoal
+    experience: Literal["beginner", "intermediate", "advanced"]
+    days_per_week: int = Field(ge=2, le=6)
+    session_minutes: int = Field(ge=20, le=120)
+    equipment: Literal["none", "dumbbells", "gym"]
+    avoid: list[str] = Field(default_factory=list, max_length=40)
+    sync_diet: bool = Field(False, description="Also set the eating goal that suits this training goal")
+
+
+class TrainingProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    goal: TrainingGoal
+    experience: str
+    days_per_week: int
+    session_minutes: int
+    equipment: str
+    avoid: list[str]
+    swaps: dict[str, str]
+
+
+class SetIn(BaseModel):
+    weight_kg: float | None = Field(None, gt=0, le=500)
+    reps: int = Field(ge=0, le=100)
+    rir: int = Field(ge=0, le=10)
+
+
+class SessionSetsIn(BaseModel):
+    performed_on: date
+    exercise_key: str = Field(max_length=40)
+    sets: list[SetIn] = Field(max_length=12, description="Replaces this exercise's sets for that day; empty clears")
+
+
+class SwapIn(BaseModel):
+    slot: str = Field(max_length=40)
+    exercise_key: str | None = Field(None, max_length=40, description="null restores the default")

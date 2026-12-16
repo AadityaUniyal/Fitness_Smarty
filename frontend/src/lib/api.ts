@@ -11,6 +11,11 @@ import type {
   LifeStageKind,
   HerVault,
   HerVaultIn,
+  ExerciseHistory,
+  TrainingProfile,
+  TrainingProfileIn,
+  TrainingProgram,
+  WorkoutSetIn,
   LabelItem,
   LabelledMeal,
   LogEntry,
@@ -215,8 +220,7 @@ export const api = {
   deleteWeight: (id: number) => request<void>('DELETE', `/api/weights/${id}`),
 
   herStatus: () => request<HerStatus>('GET', `/api/her/status?today=${localToday()}`),
-  herNutrients: (days: number) =>
-    request<HerNutrients>('GET', `/api/her/nutrients?days=${days}&today=${localToday()}`),
+  herNutrients: (days: number) => request<HerNutrients>('GET', `/api/her/nutrients?days=${days}&today=${localToday()}`),
   herSuggestions: (days: number, budget: number, veg: boolean) =>
     request<HerSuggestions>(
       'GET',
@@ -227,12 +231,39 @@ export const api = {
   saveHerVault: (body: HerVaultIn) => request<HerVault>('PUT', `/api/her/vault?today=${localToday()}`, body),
   deleteHerVault: () => request<void>('DELETE', '/api/her/vault'),
   setLifeStage: (stage: LifeStageKind | null, on: string | null) =>
-    request<HerStatus>('PUT', `/api/her/life-stage?today=${localToday()}`, { stage, on }),
+    request<HerStatus>('PUT', `/api/her/life-stage?today=${localToday()}`, {
+      stage,
+      on,
+    }),
   herMeals: (days: number) => request<HerMealPatterns>('GET', `/api/her/meals?days=${days}&today=${localToday()}`),
+
+  trainingProfile: () =>
+    request<TrainingProfile>('GET', '/api/training/profile', undefined, {
+      cache: false,
+    }),
+  saveTrainingProfile: (body: TrainingProfileIn) =>
+    request<TrainingProfile>('PUT', `/api/training/profile?today=${localToday()}`, body),
+  deleteTraining: () => request<void>('DELETE', '/api/training/profile'),
+  program: () => request<TrainingProgram>('GET', `/api/training/program?today=${localToday()}`),
+  saveSets: (exercise_key: string, sets: WorkoutSetIn[]) =>
+    request<{ saved: number }>('PUT', '/api/training/sets', {
+      performed_on: localToday(),
+      exercise_key,
+      sets,
+    }),
+  swapExercise: (slot: string, exercise_key: string | null) =>
+    request<{ swaps: Record<string, string> }>('PUT', '/api/training/swap', {
+      slot,
+      exercise_key,
+    }),
+  exerciseHistory: (key: string) => request<ExerciseHistory>('GET', `/api/training/history?exercise=${q(key)}`),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>
-    request<{ added: number; skipped: number }>('POST', '/api/labels/import', { author, texts }),
+    request<{ added: number; skipped: number }>('POST', '/api/labels/import', {
+      author,
+      texts,
+    }),
   saveLabels: (id: number, items: LabelItem[]) => request<LabelledMeal>('PUT', `/api/labels/${id}`, { items }),
   skipLabel: (id: number) => request<LabelledMeal>('POST', `/api/labels/${id}/skip`),
   deleteLabel: (id: number) => request<void>('DELETE', `/api/labels/${id}`),

@@ -1,0 +1,202 @@
+{
+  "split": "fresh",
+  "first_seed": 90000,
+  "results": [
+    {
+      "scenario": "main",
+      "rates": {
+        "kalman": {
+          "on": 0.5137,
+          "heavy": 0.0916,
+          "light": 0.1752
+        },
+        "rir_rule": {
+          "on": 0.4754,
+          "heavy": 0.1747,
+          "light": 0.1241
+        },
+        "linear": {
+          "on": 0.4017,
+          "heavy": 0.1621,
+          "light": 0.2196
+        },
+        "double": {
+          "on": 0.2258,
+          "heavy": 0.3748,
+          "light": 0.2411
+        },
+        "repeat": {
+          "on": 0.1381,
+          "heavy": 0.3177,
+          "light": 0.4544
+        }
+      },
+      "best_baseline": "rir_rule",
+      "kalman_minus_best_on": {
+        "diff": 0.0383,
+        "low": 0.0311,
+        "high": 0.045
+      }
+    },
+    {
+      "scenario": "noisy_day",
+      "rates": {
+        "kalman": {
+          "on": 0.3404,
+          "heavy": 0.1597,
+          "light": 0.3115
+        },
+        "rir_rule": {
+          "on": 0.3122,
+          "heavy": 0.3182,
+          "light": 0.1869
+        },
+        "linear": {
+          "on": 0.2987,
+          "heavy": 0.2431,
+          "light": 0.2833
+        },
+        "double": {
+          "on": 0.2239,
+          "heavy": 0.3539,
+          "light": 0.2805
+        },
+        "repeat": {
+          "on": 0.1331,
+          "heavy": 0.315,
+          "light": 0.4614
+        }
+      },
+      "best_baseline": "rir_rule",
+      "kalman_minus_best_on": {
+        "diff": 0.0283,
+        "low": 0.0227,
+        "high": 0.0342
+      }
+    },
+    {
+      "scenario": "noisy_rir",
+      "rates": {
+        "kalman": {
+          "on": 0.5262,
+          "heavy": 0.1117,
+          "light": 0.1402
+        },
+        "rir_rule": {
+          "on": 0.4202,
+          "heavy": 0.2282,
+          "light": 0.1339
+        },
+        "linear": {
+          "on": 0.4007,
+          "heavy": 0.1638,
+          "light": 0.2221
+        },
+        "double": {
+          "on": 0.2226,
+          "heavy": 0.3619,
+          "light": 0.2597
+        },
+        "repeat": {
+          "on": 0.1296,
+          "heavy": 0.307,
+          "light": 0.4771
+        }
+      },
+      "best_baseline": "rir_rule",
+      "kalman_minus_best_on": {
+        "diff": 0.1059,
+        "low": 0.0988,
+        "high": 0.1132
+      }
+    },
+    {
+      "scenario": "rir_bias",
+      "rates": {
+        "kalman": {
+          "on": 0.4193,
+          "heavy": 0.0646,
+          "light": 0.2959
+        },
+        "rir_rule": {
+          "on": 0.444,
+          "heavy": 0.106,
+          "light": 0.2281
+        },
+        "linear": {
+          "on": 0.4017,
+          "heavy": 0.163,
+          "light": 0.2197
+        },
+        "double": {
+          "on": 0.2389,
+          "heavy": 0.3618,
+          "light": 0.2421
+        },
+        "repeat": {
+          "on": 0.1323,
+          "heavy": 0.3139,
+          "light": 0.466
+        }
+      },
+      "best_baseline": "rir_rule",
+      "kalman_minus_best_on": {
+        "diff": -0.0247,
+        "low": -0.0315,
+        "high": -0.0182
+      }
+    },
+    {
+      "scenario": "breaks",
+      "rates": {
+        "kalman": {
+          "on": 0.5213,
+          "heavy": 0.1287,
+          "light": 0.1344
+        },
+        "rir_rule": {
+          "on": 0.4619,
+          "heavy": 0.2084,
+          "light": 0.1041
+        },
+        "linear": {
+          "on": 0.3899,
+          "heavy": 0.1953,
+          "light": 0.1992
+        },
+        "double": {
+          "on": 0.1928,
+          "heavy": 0.4847,
+          "light": 0.181
+        },
+        "repeat": {
+          "on": 0.1332,
+          "heavy": 0.4072,
+          "light": 0.3692
+        }
+      },
+      "best_baseline": "rir_rule",
+      "kalman_minus_best_on": {
+        "diff": 0.0595,
+        "low": 0.0519,
+        "high": 0.0673
+      }
+    }
+  ],
+  "decision": {
+    "checks": {
+      "1 main: +3 points on target, CI excludes 0": true,
+      "2 main: too heavy at most +2 points": true,
+      "3 noisy_day: CI lower end above -2 points": true,
+      "3 noisy_rir: CI lower end above -2 points": true,
+      "3 rir_bias: CI lower end above -2 points": false,
+      "3 breaks: CI lower end above -2 points": true
+    },
+    "ship": "rir_rule"
+  },
+  "ship_rule": "Ship the Kalman tracker's prescriptions only if, on the fresh split:\n  1. main: its on-target rate is at least 3 points higher than the best baseline's (best = highest on-target rate\n     among rir_rule, linear, double, repeat on that scenario), and the 95% bootstrap CI of the difference,\n     resampling lifters, excludes 0;\n  2. main: its too-heavy rate is no more than 2 points above that baseline's;\n  3. noisy_day, noisy_rir, rir_bias and breaks: the lower end of the 95% CI of (Kalman - best baseline) on-target\n     rate is above -2 points.\nOtherwise ship the best baseline from the main scenario.",
+  "tracker_sha256": "d2035fa112b700b1043492574df47d946ca29907c26b34008fcc7357ed7c2e7f",
+  "script_sha256": "6f43dec82a9bf55f55b0d7994680ea61fb4560126388e1b47edf39c040732ba2",
+  "commit": "89cff50",
+  "dirty": true
+}
