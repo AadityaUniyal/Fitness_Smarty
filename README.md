@@ -201,6 +201,43 @@ CRPS below both baselines with the CI below zero) was met.
 
 Full report: [backend/eval/results/forecast_eval.md](backend/eval/results/forecast_eval.md).
 
+### Daily meal planner (simulation, 1,000 fresh people)
+
+The Plan page builds a day of breakfast, lunch, snack and dinner for the week's calorie, protein, carb and fat
+targets, preferring foods the person already logs. It picks one to three foods per meal, at half to double a
+portion, from 53 everyday dishes plus up to 8 of the person's own foods per meal at their usual portion. One
+weighted objective covers calories, protein shortfall, fat over target, carbs, each meal's share of the day,
+unfamiliar foods and repeats from yesterday's plan. The **planner** that ships enumerates every combination per
+meal with NumPy, then runs a beam search and one- and two-meal improvement steps. The **exact** method solves the
+same objective as an integer program with HiGHS, as the ceiling. Simulated people have 8 weeks of logged Indian
+meals; there is no public set of real Indian food logs at dish level.
+
+Success means calories within ±5%, protein at least 90% and fat at most 115% of target.
+
+| 1,000 people | Success | Vegetarian (607) | Non-vegetarian (393) | Solve time p95 |
+|---|---|---|---|---|
+| **Planner (ships)** | **69.8%** | 50.2% | 100.0% | 383 ms (see below) |
+| Exact (integer program) | 70.1% | 50.7% | 100.0% | 24.4 s |
+| Best logged day, scaled to target | 3.5% | 2.6% | 4.8% | |
+| Fixed template, scaled to target | 0.0% | | | |
+
+- Planner minus exact: −0.3 points (95% CI −0.8 to +0.1). Planner minus best logged day: +66.3 points (95% CI
+  +63.4 to +69.2). The planner reached the exact optimum for 59.4% of people, and 72% of planned calories came
+  from foods the person had logged.
+- Every planner failure was vegetarian, and all 302 were short on protein (median 73% of target): the food table
+  has few high-protein vegetarian dishes. The plan says so in its notes instead of hiding it.
+- **Timing, honestly:** during the fresh run the laptop was also running tests and builds, and the planner's p95
+  was 767 ms, failing the 500 ms rule written before the run. One timing-only re-measurement, declared in the
+  protocol before it ran, gave a p95 of 383 ms on a quiet machine (p50 206 ms; 7 people over 500 ms), with all
+  1,000 plans identical. On Render's free instance a plan request took 0.9 to 1.4 s from India, network included
+  (4 requests).
+- Real use is measured separately: each plan the app makes is stored, and adherence (planned calories that were
+  then logged) is shown on the Plan page as measured, without comparing it to the simulation.
+
+Full reports: [planner_eval.md](backend/eval/results/planner_eval.md),
+[planner_timing_rerun.md](backend/eval/results/planner_timing_rerun.md). Protocol and deviations:
+[PLANNER_PROTOCOL.md](backend/eval/PLANNER_PROTOCOL.md).
+
 ### Sakhi food suggestions: exact optimiser vs greedy (simulation, 600 fresh people)
 
 Choosing whole portions of a few foods to close three nutrient gaps within a calorie budget is a small integer
@@ -395,6 +432,12 @@ results are fast, free and reproducible.
 Because intake and burn are both measured in *logged* calories, consistent under-reporting cancels out of the
 target.
 
+**Meal planner** ([backend/app/planner/](backend/app/planner/), NumPy, no solver): for each meal it lists every
+allowed combination of foods and portion levels (exactly one staple or one-pot dish at breakfast, lunch and
+dinner; at lunch and dinner a staple needs a main; no staple, one-pot dish or main curry at the snack), keeps the 300 best by a quick score, searches the
+day with a beam of 300, then improves it by swapping one meal, or two meals at once, for better combinations.
+Two restarts. It plans today or tomorrow, and "Ate this, log it" sends a planned meal through the offline queue.
+
 **Offline-first logging** ([frontend/src/lib/outbox.ts](frontend/src/lib/outbox.ts)): every meal is written to an
 IndexedDB queue first, then sent with a client-generated UUID. The server keeps a unique `(user, client_id)` pair
 and returns the stored entries for a repeat (201 the first time, 200 after), so a retry after a timeout or a dropped
@@ -458,6 +501,8 @@ python -m eval.export_feedback           # analysis of corrections made while lo
 python -m eval.run_coach_eval            # seeded; reproduces the numbers above
 python -m eval.run_forecast_eval --set fresh   # weight forecast (--set dev for tuning)
 python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer program vs greedy (needs scipy)
+python -m eval.run_planner_eval --set fresh    # daily meal planner vs exact vs logged days (needs scipy)
+python -m eval.retime_planner --checkpoint eval/data/planner_fresh_<commit>.jsonl  # planner time, quiet machine
 python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
 python -m eval.run_recommender_eval --set fresh # exercise recommender vs baselines
 python -m eval.run_activity_coach_eval --set fresh # activity-aware TDEE covariate

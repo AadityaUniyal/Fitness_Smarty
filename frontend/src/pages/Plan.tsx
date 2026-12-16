@@ -391,6 +391,11 @@ function HowItWorks() {
           In vegetarian plans protein is often short: the food table has few high-protein vegetarian dishes. The plan
           says so instead of hiding it.
         </li>
+        <li>
+          Tested on 1,000 simulated people before it shipped: 69.8% of plans landed within 5% of calories with enough
+          protein and not too much fat, against 70.1% for an exact solver and 3.5% for the person&apos;s best logged
+          day. Non-vegetarian plans always did; vegetarian ones half the time.
+        </li>
       </ul>
     </Card>
   );
