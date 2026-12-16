@@ -73,4 +73,11 @@ of planned days, and not compared to any simulated figure.
 
 ## Deviations
 
-None yet.
+- **16 December 2026, before the first development run.** The planner is implemented with NumPy arrays
+  rather than plain Python loops, because enumerating up to about 70,000 combinations per meal in plain Python
+  took several seconds. It still uses no optimisation solver. NumPy becomes an explicit API dependency (it was
+  already installed on Render through pandas). The improvement step changes one whole meal at a time, and then two
+  meals at once over each meal's 200 best combinations, instead of one food or portion at a time: on a small
+  test problem the single-meal step stopped short of the brute-force optimum, and the two-meal step reached it.
+  For speed the planner drops meal combinations below 0.25 or above 2 times that meal's calorie share. The exact
+  method keeps every combination, so it remains the ceiling.

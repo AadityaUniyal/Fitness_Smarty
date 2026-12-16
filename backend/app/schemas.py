@@ -567,3 +567,52 @@ class CardioSessionOut(BaseModel):
 class PhaseFlagIn(BaseModel):
     share_luteal_flag: bool
     late_luteal: bool = False
+
+
+# ── Meal planner ───────────────────────────────────────────────────────────
+class MealPlanIn(BaseModel):
+    veg: bool = False
+
+
+class PlanItemOut(BaseModel):
+    meal: Meal
+    code: str
+    name: str
+    portion: str
+    level: float
+    grams: int
+    kcal: int
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    familiar: bool
+
+
+class PlanTargetsOut(BaseModel):
+    kcal: float
+    protein: float
+    carbs: float
+    fat: float
+
+
+class MealPlanOut(BaseModel):
+    day: date
+    veg: bool
+    method: str
+    targets: PlanTargetsOut
+    totals: PlanTargetsOut
+    items: list[PlanItemOut]
+    meets_target: bool
+    notes: list[str]
+
+
+class AdherenceDayOut(BaseModel):
+    day: date
+    adherence: float
+
+
+class AdherenceOut(BaseModel):
+    window_days: int
+    planned_days: int
+    mean: float | None
+    days: list[AdherenceDayOut]

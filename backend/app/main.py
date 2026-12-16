@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
-from app.routers import activity, auth, coach, foods, her, labels, log, me, training, weights
+from app.routers import activity, auth, coach, foods, her, labels, log, me, planner, training, weights
 from app.telemetry import telemetry
 
 logger = logging.getLogger("smarty")
@@ -63,7 +63,7 @@ async def record_latency(request: Request, call_next):
     return response
 
 
-for module in (auth, me, foods, log, weights, coach, labels, her, training, activity):
+for module in (auth, me, foods, log, weights, coach, labels, her, training, activity, planner):
     app.include_router(module.router)
 
 

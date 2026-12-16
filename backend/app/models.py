@@ -268,3 +268,19 @@ class CardioSession(Base):
     distance_km: Mapped[float | None] = mapped_column(Float)
     rpe: Mapped[int | None] = mapped_column(Integer)
     client_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class MealPlan(Base):
+    """A day of meals the planner proposed; kept so adherence (planned vs logged) can be measured."""
+
+    __tablename__ = "meal_plans"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_meal_plans_user_day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    veg: Mapped[bool] = mapped_column(Boolean, default=False)
+    method: Mapped[str] = mapped_column(String(20))
+    targets: Mapped[dict] = mapped_column(JSON)  # kcal, protein, carbs, fat the plan aimed for
+    items: Mapped[list] = mapped_column(JSON)  # one dict per food: meal, code, name, portion, level, grams, macros
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

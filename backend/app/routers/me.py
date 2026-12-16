@@ -15,6 +15,7 @@ from app.models import (
     LabelledMeal,
     LogEntry,
     MatchFeedback,
+    MealPlan,
     TrainingProfile,
     User,
     WeeklyTarget,
@@ -91,6 +92,7 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
     cardio_sessions = db.scalars(
         select(CardioSession).where(CardioSession.user_id == user.id).order_by(CardioSession.day, CardioSession.id)
     )
+    meal_plans = db.scalars(select(MealPlan).where(MealPlan.user_id == user.id).order_by(MealPlan.day))
     return {
         "profile": UserOut.model_validate(user).model_dump(),
         "food_log": [LogEntryOut.model_validate(e).model_dump(mode="json") for e in entries],
@@ -143,6 +145,10 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
         ],
         "daily_metrics": [DailyMetricOut.model_validate(m).model_dump(mode="json") for m in daily_metrics],
         "cardio_sessions": [CardioSessionOut.model_validate(c).model_dump(mode="json") for c in cardio_sessions],
+        "meal_plans": [
+            {"day": p.day.isoformat(), "veg": p.veg, "method": p.method, "targets": p.targets, "items": p.items}
+            for p in meal_plans
+        ],
     }
 
 
