@@ -1,4 +1,4 @@
-import { CircleUserRound, CloudOff, Dumbbell, Gauge, House, Moon, Plus, RefreshCw } from 'lucide-react';
+import { CircleUserRound, CloudOff, Dumbbell, Gauge, House, Moon, Plus, RefreshCw, UtensilsCrossed } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
@@ -14,6 +14,8 @@ const NAV = [
   { to: '/train', label: 'Train', icon: Dumbbell, end: false },
   { to: '/me', label: 'Me', icon: CircleUserRound, end: false },
 ];
+// The desktop header has room for the meal plan; on phones it is reached from Today.
+const DESKTOP_NAV = [NAV[0], NAV[1], { to: '/plan', label: 'Plan', icon: UtensilsCrossed, end: false }, NAV[2], NAV[3]];
 
 export function Logo({ size = 34 }: { size?: number }) {
   return (
@@ -117,7 +119,7 @@ export function AppLayout() {
             <Logo />
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-            {NAV.map(({ to, label, icon: Icon, end }) => (
+            {DESKTOP_NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} viewTransition className={({ isActive }) => navItem(isActive)}>
                 <Icon className="size-4" aria-hidden />
                 {label}

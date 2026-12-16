@@ -24,19 +24,21 @@ import { addDays, defaultMeal, formatLong, formatShort, localToday } from '@/lib
 import { MEAL_LABELS, MEALS, kcal, kg, num } from '@/lib/format';
 import { freshCheckIn, repeatItems, todayMood } from '@/lib/meals';
 import { outbox } from '@/lib/outbox';
+import { mealLogged } from '@/lib/plan';
 import { usePendingMeals, useReloadOnSync } from '@/lib/sync';
-import type { Coach, Day, Meal, TodayView, TrainingProgram } from '@/lib/types';
+import type { Coach, Day, Meal, MealPlan, TodayView, TrainingProgram } from '@/lib/types';
 import { useAsync, useDayRollover } from '@/lib/useAsync';
 
 async function loadToday() {
   const today = await api.today();
   // The check-in banner, "repeat yesterday", and next workout are extras: the page still works if any fails.
-  const [coach, yesterday, program] = await Promise.all([
+  const [coach, yesterday, program, plan] = await Promise.all([
     api.coach().catch(() => null),
     api.day(addDays(today.date, -1)).catch(() => null),
     api.program().catch(() => null),
+    api.mealPlan(today.date).catch(() => null),
   ]);
-  return { today, coach, yesterday, program };
+  return { today, coach, yesterday, program, plan };
 }
 
 export function TodayPage() {
@@ -50,7 +52,7 @@ export function TodayPage() {
     if (error) return <ErrorState message={error} onRetry={reload} />;
     return <Spinner />;
   }
-  const { today, coach, yesterday, program } = data;
+  const { today, coach, yesterday, program, plan } = data;
   const { mood, line } = todayMood(today);
 
   return (
@@ -82,6 +84,9 @@ export function TodayPage() {
           <Reveal delay={80}>
             <MealsCard data={today} yesterday={yesterday} />
           </Reveal>
+          <Reveal delay={100}>
+            <PlanCard data={today} plan={plan} />
+          </Reveal>
         </div>
         <div className="space-y-5 lg:col-span-2">
           <Reveal delay={120}>
@@ -99,7 +104,30 @@ export function TodayPage() {
   );
 }
 
-/** The fastest way in: type the meal here and land on Log with it already read. */
+/** Today's meal plan at a glance, or the way to make one. */
+function PlanCard({ data, plan }: { data: TodayView; plan: MealPlan | null }) {
+  const pending = usePendingMeals().filter((p) => p.body.eaten_on === data.date);
+  if (!plan) {
+    return (
+      <Card title="Meal plan" tone="cream">
+        <p className="text-[15px]">Not sure what to eat? Smarty can plan today&apos;s meals to fit your target.</p>
+        <ButtonLink to="/plan" variant="secondary" size="sm" className="mt-3">
+          Plan my day
+        </ButtonLink>
+      </Card>
+    );
+  }
+  const done = MEALS.filter((m) => mealLogged(m, plan.items, data.day.entries, pending)).length;
+  return (
+    <Card title="Today's plan" tone="cream" action={<Link to="/plan" className="font-extrabold underline underline-offset-2">Open plan →</Link>}>
+      <p className="text-[15px]">
+        {num(plan.totals.kcal)} kcal and {num(plan.totals.protein)} g protein planned · {done} of {MEALS.length} meals
+        logged.
+      </p>
+    </Card>
+  );
+}
+
 function NextActionBanner({ today, program }: { today: TodayView; program: TrainingProgram | null }) {
   const proteinLeft = Math.max(0, Math.round(today.target.protein_g - today.day.totals.protein_g));
   const nextSession = program?.sessions.find((s) => s.day === program.next_day) ?? program?.sessions[0];

@@ -491,3 +491,46 @@ export interface ExerciseHistory {
   sessions: LoggedSession[];
   trend: StrengthPoint[];
 }
+
+// ── Meal planner ───────────────────────────────────────────────────────────
+export interface PlanItem {
+  meal: Meal;
+  code: string;
+  name: string;
+  /** One household portion, e.g. "2 roti"; `level` is how many portions (0.5 to 2). */
+  portion: string;
+  level: number;
+  grams: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  /** Logged by this person in the last 30 days. */
+  familiar: boolean;
+}
+
+export interface PlanMacros {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface MealPlan {
+  day: string;
+  veg: boolean;
+  method: string;
+  targets: PlanMacros;
+  totals: PlanMacros;
+  items: PlanItem[];
+  meets_target: boolean;
+  notes: string[];
+}
+
+export interface PlanAdherence {
+  window_days: number;
+  planned_days: number;
+  /** Mean share of planned calories that was logged, 0 to 1; null before any planned day has passed. */
+  mean: number | null;
+  days: { day: string; adherence: number }[];
+}

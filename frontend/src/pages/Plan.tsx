@@ -1,0 +1,397 @@
+import { CalendarCheck, Check, RefreshCw, UtensilsCrossed } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  InlineError,
+  PageHeader,
+  ProgressBar,
+  Segmented,
+  Spinner,
+} from '@/components/ui';
+import { ApiError, api, messageOf } from '@/lib/api';
+import { addDays, formatLong, formatShort, localToday } from '@/lib/dates';
+import { MEAL_LABELS, MEALS, num } from '@/lib/format';
+import { outbox } from '@/lib/outbox';
+import { mealLogged, portionText } from '@/lib/plan';
+import { usePendingMeals, useReloadOnSync } from '@/lib/sync';
+import type { LogEntry, Meal, MealPlan, PlanAdherence, PlanItem } from '@/lib/types';
+import { useAsync } from '@/lib/useAsync';
+
+const VEG_KEY = 'smarty.plan.veg';
+function notFoundAsNull(e: unknown): null {
+  if (e instanceof ApiError && e.status === 404) return null;
+  throw e;
+}
+
+function readVeg(): boolean {
+  try {
+    return localStorage.getItem(VEG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+type Which = 'today' | 'tomorrow';
+
+export function PlanPage() {
+  const today = localToday();
+  const [which, setWhich] = useState<Which>('today');
+  const [veg, setVegState] = useState(readVeg);
+  const [making, setMaking] = useState(false);
+  const [makeError, setMakeError] = useState<string | null>(null);
+  const date = which === 'today' ? today : addDays(today, 1);
+
+  const data = useAsync(async () => {
+    const [plan, day, adherence] = await Promise.all([
+      api.mealPlan(date).catch(notFoundAsNull),
+      which === 'today' ? api.day(date).catch(() => null) : Promise.resolve(null),
+      api.planAdherence().catch(() => null),
+    ]);
+    return { plan, day, adherence };
+  }, [date]);
+  useReloadOnSync(data.reload);
+
+  function setVeg(value: boolean) {
+    setVegState(value);
+    try {
+      localStorage.setItem(VEG_KEY, value ? '1' : '0');
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
+  }
+
+  async function make() {
+    setMaking(true);
+    setMakeError(null);
+    try {
+      await api.makeMealPlan(date, veg);
+      data.reload();
+    } catch (err) {
+      setMakeError(messageOf(err));
+    } finally {
+      setMaking(false);
+    }
+  }
+
+  const controls = (
+    <div className="flex flex-wrap items-center gap-3">
+      <Segmented<Which>
+        label="Which day"
+        value={which}
+        onChange={setWhich}
+        options={[
+          { value: 'today', label: 'Today' },
+          { value: 'tomorrow', label: 'Tomorrow' },
+        ]}
+      />
+      <Segmented<'veg' | 'any'>
+        label="Foods"
+        value={veg ? 'veg' : 'any'}
+        onChange={(v) => setVeg(v === 'veg')}
+        options={[
+          { value: 'veg', label: 'Vegetarian' },
+          { value: 'any', label: 'Eggs, fish & meat too' },
+        ]}
+      />
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Meal plan"
+        subtitle="A day of meals that hits your calorie and protein target, built mostly from foods you already eat."
+        mood="happy"
+      />
+      {controls}
+      {data.loading && !data.data ? (
+        <Spinner label="Loading your plan" />
+      ) : data.error && !data.data ? (
+        <ErrorState message={data.error} onRetry={data.reload} />
+      ) : data.data?.plan ? (
+        <PlanView
+          plan={data.data.plan}
+          entries={data.data.day?.entries ?? []}
+          isToday={which === 'today'}
+          onRemake={make}
+          remaking={making}
+          remakeError={makeError}
+          vegChoice={veg}
+        />
+      ) : (
+        <Card>
+          <EmptyState
+            title={`No plan for ${which} yet`}
+            body={`Smarty picks breakfast, lunch, a snack and dinner for ${formatLong(date)} to fit this week's target.`}
+            mood="thinking"
+            action={
+              <Button onClick={() => void make()} loading={making}>
+                <UtensilsCrossed className="size-4" aria-hidden />
+                Make my plan
+              </Button>
+            }
+          />
+          <InlineError message={makeError} />
+        </Card>
+      )}
+      {data.data?.adherence && <AdherenceCard adherence={data.data.adherence} />}
+      <HowItWorks />
+    </div>
+  );
+}
+
+function PlanView({
+  plan,
+  entries,
+  isToday,
+  onRemake,
+  remaking,
+  remakeError,
+  vegChoice,
+}: {
+  plan: MealPlan;
+  entries: LogEntry[];
+  isToday: boolean;
+  onRemake: () => Promise<void>;
+  remaking: boolean;
+  remakeError: string | null;
+  vegChoice: boolean;
+}) {
+  const pending = usePendingMeals().filter((p) => p.body.eaten_on === plan.day);
+  const { totals: t, targets: g } = plan;
+  return (
+    <>
+      <Card
+        title={`Plan for ${formatLong(plan.day)}`}
+        tone={plan.meets_target ? 'lime' : 'sun'}
+        action={
+          plan.meets_target ? (
+            <Badge tone="lime">
+              <Check className="size-3.5" aria-hidden /> Hits your target
+            </Badge>
+          ) : (
+            <Badge tone="sun">Close, see the notes</Badge>
+          )
+        }
+      >
+        <p className="text-3xl font-extrabold tabular-nums">
+          {num(t.kcal)} <span className="text-lg">of {num(g.kcal)} kcal</span>
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <Macro label="Protein" value={t.protein} target={g.protein} overIsBad={false} />
+          <Macro label="Carbs" value={t.carbs} target={g.carbs} />
+          <Macro label="Fat" value={t.fat} target={g.fat} />
+        </div>
+        <ul className="mt-4 space-y-1 text-sm">
+          {plan.notes.map((n) => (
+            <li key={n}>{n}</li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" onClick={() => void onRemake()} loading={remaking}>
+            <RefreshCw className="size-4" aria-hidden />
+            Make a new plan
+          </Button>
+          <span className="text-xs text-ink-soft">
+            {plan.veg ? 'Vegetarian' : 'Includes eggs, fish and meat'}
+            {plan.veg !== vegChoice && ' · a new plan will use your current choice'}
+          </span>
+        </div>
+        <InlineError message={remakeError} />
+      </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {MEALS.map((meal) => (
+          <MealCard
+            key={meal}
+            meal={meal}
+            day={plan.day}
+            items={plan.items.filter((i) => i.meal === meal)}
+            logged={mealLogged(meal, plan.items, entries, pending)}
+            canLog={isToday}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Macro({
+  label,
+  value,
+  target,
+  overIsBad = true,
+}: {
+  label: string;
+  value: number;
+  target: number;
+  overIsBad?: boolean;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-sm font-bold">
+        <span>{label}</span>
+        <span className="tabular-nums">
+          {num(value)} / {num(target)} g
+        </span>
+      </div>
+      <ProgressBar value={value} max={target} label={`${label} planned against target`} overIsBad={overIsBad} />
+    </div>
+  );
+}
+
+function MealCard({
+  meal,
+  day,
+  items,
+  logged,
+  canLog,
+}: {
+  meal: Meal;
+  day: string;
+  items: PlanItem[];
+  logged: boolean;
+  canLog: boolean;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const kcal = items.reduce((s, i) => s + i.kcal, 0);
+
+  async function log() {
+    setSaving(true);
+    setError(null);
+    try {
+      const totals = items.reduce(
+        (s, i) => ({
+          kcal: s.kcal + i.kcal,
+          protein_g: s.protein_g + i.protein_g,
+          carbs_g: s.carbs_g + i.carbs_g,
+          fat_g: s.fat_g + i.fat_g,
+        }),
+        { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+      );
+      // A synced meal reloads the page through the outbox's "synced" event.
+      await outbox.submit(
+        {
+          eaten_on: day,
+          meal,
+          items: items.map((i) => ({ food_code: i.code, grams: i.grams, portion_text: portionText(i) })),
+        },
+        MEAL_LABELS[meal],
+        totals,
+      );
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card
+      title={MEAL_LABELS[meal]}
+      action={
+        logged ? (
+          <Badge tone="lime">
+            <Check className="size-3.5" aria-hidden /> Logged
+          </Badge>
+        ) : (
+          <span className="text-sm font-bold tabular-nums">{num(kcal)} kcal</span>
+        )
+      }
+    >
+      <ul className="space-y-3">
+        {items.map((i) => (
+          <li key={i.code} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-bold">{i.name}</p>
+              <p className="text-sm text-ink-soft">
+                {portionText(i)} · {num(i.grams)} g
+                {i.familiar && (
+                  <>
+                    {' '}
+                    <Badge tone="blue">You eat this</Badge>
+                  </>
+                )}
+              </p>
+            </div>
+            <p className="shrink-0 text-right text-sm tabular-nums">
+              <span className="font-bold">{num(i.kcal)} kcal</span>
+              <br />
+              <span className="text-ink-soft">{num(i.protein_g)} g protein</span>
+            </p>
+          </li>
+        ))}
+      </ul>
+      {canLog && !logged && (
+        <Button className="mt-4" size="sm" variant="lime" onClick={() => void log()} loading={saving}>
+          <CalendarCheck className="size-4" aria-hidden />
+          Ate this, log it
+        </Button>
+      )}
+      <InlineError message={error} />
+    </Card>
+  );
+}
+
+function AdherenceCard({ adherence }: { adherence: PlanAdherence }) {
+  if (adherence.planned_days === 0 || adherence.mean === null) {
+    return (
+      <Card title="How closely you follow your plans" tone="cream">
+        <p className="text-[15px]">
+          From tomorrow, this shows how much of each planned day you actually ate, food by food, measured from what
+          you log.
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <Card title="How closely you follow your plans" tone="cream">
+      <p className="text-[15px]">
+        Over the last {adherence.window_days} days you planned {adherence.planned_days}{' '}
+        {adherence.planned_days === 1 ? 'day' : 'days'} and logged{' '}
+        <strong className="tabular-nums">{Math.round(adherence.mean * 100)}%</strong> of the planned calories on
+        average.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {adherence.days.slice(-7).map((d) => (
+          <li key={d.day} className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-2 text-sm">
+            <span>{formatShort(d.day)}</span>
+            <ProgressBar value={d.adherence} max={1} label={`Plan followed on ${d.day}`} overIsBad={false} />
+            <span className="text-right tabular-nums">{Math.round(d.adherence * 100)}%</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <Card title="How this plan is made" tone="cream">
+      <ul className="list-disc space-y-1.5 pl-5 text-[15px]">
+        <li>
+          The target is this week&apos;s calories, protein, carbs and fat from your coach. Each meal gets a share: a
+          quarter at breakfast, about a third at lunch and dinner, a tenth for the snack.
+        </li>
+        <li>
+          Foods come from about 50 everyday Indian dishes plus what you&apos;ve logged in the last 30 days, at your
+          usual portion. Foods you already eat are preferred, and yesterday&apos;s plan isn&apos;t repeated if
+          something else fits as well.
+        </li>
+        <li>
+          Smarty searches every combination of up to three foods per meal and picks the day closest to your target.
+          Nutrients come from the Indian Nutrient Databank and USDA, never made up.
+        </li>
+        <li>
+          In vegetarian plans protein is often short: the food table has few high-protein vegetarian dishes. The plan
+          says so instead of hiding it.
+        </li>
+      </ul>
+    </Card>
+  );
+}

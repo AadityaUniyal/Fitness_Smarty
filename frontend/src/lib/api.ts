@@ -34,6 +34,8 @@ import type {
   TrendPoint,
   User,
   Weight,
+  MealPlan,
+  PlanAdherence,
 } from './types';
 
 const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
@@ -291,6 +293,11 @@ export const api = {
     request<CardioSession>('POST', '/api/activity/cardio', body),
   deleteCardio: (id: number) =>
     request<void>('DELETE', `/api/activity/cardio/${id}`),
+
+  mealPlan: (day: string) => request<MealPlan>('GET', `/api/plan?day=${day}`),
+  makeMealPlan: (day: string, veg: boolean) =>
+    request<MealPlan>('POST', `/api/plan?day=${day}&today=${localToday()}`, { veg }),
+  planAdherence: () => request<PlanAdherence>('GET', `/api/plan/adherence?today=${localToday()}`),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

@@ -15,6 +15,7 @@ import { TodayPage } from './pages/Today';
 // The coach page pulls in recharts (~110 kB gzipped); load it only when opened.
 const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
 const TrainPage = lazy(() => import('./pages/Train').then((m) => ({ default: m.TrainPage })));
+const PlanPage = lazy(() => import('./pages/Plan').then((m) => ({ default: m.PlanPage })));
 const LabelPage = lazy(() => import('./pages/Label').then((m) => ({ default: m.LabelPage })));
 // Sakhi, the women's section, has its own fonts and styles; none of it loads until someone opens it.
 const SakhiLayout = lazy(() => import('./her/SakhiLayout').then((m) => ({ default: m.SakhiLayout })));
@@ -71,6 +72,7 @@ export function App() {
         <Route path="log" element={<LogPage />} />
         <Route path="coach" element={<CoachPage />} />
         <Route path="train" element={<TrainPage />} />
+        <Route path="plan" element={<PlanPage />} />
         <Route path="me" element={<MePage />} />
         <Route path="label" element={<LabelPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
