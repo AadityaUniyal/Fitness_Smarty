@@ -88,10 +88,13 @@ export function CountUp({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [inView, value, duration]);
+  const format = (n: number) =>
+    n.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+  // Screen readers (and anything else reading the text) get the final value, never a number mid-animation.
   return (
     <span ref={ref} className="tabular-nums">
-      {shown.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
-      {suffix}
+      <span aria-hidden="true">{format(shown)}</span>
+      <span className="sr-only">{format(value)}</span>
     </span>
   );
 }
