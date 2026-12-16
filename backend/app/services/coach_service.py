@@ -13,10 +13,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior_tdee, weight_trend
+from app.coach.expenditure import estimate_expenditure_with_activity
 from app.coach.forecast import ADHERENCE_DAYS, WeightForecast, forecast_weight
 from app.coach.targets import life_stage_target
 from app.her import life_stage as stages
-from app.models import LogEntry, User, WeeklyTarget, WeightEntry
+from app.models import CardioSession, DailyMetric, LogEntry, User, WeeklyTarget, WeightEntry
 
 WINDOW_DAYS = 28
 
@@ -74,7 +75,27 @@ def _estimate(db: Session, user: User, as_of: date):
         ).first()
         weight = latest.weight_kg if latest else 70.0
     profile = profile_for(user, weight, as_of)
-    intakes = daily_intakes(db, user, as_of - timedelta(days=WINDOW_DAYS), as_of)
+    win_start = as_of - timedelta(days=WINDOW_DAYS)
+    intakes = daily_intakes(db, user, win_start, as_of)
+    steps_rows = db.scalars(
+        select(DailyMetric).where(
+            DailyMetric.user_id == user.id,
+            DailyMetric.day >= win_start,
+            DailyMetric.day <= as_of,
+            DailyMetric.steps.is_not(None),
+        )
+    ).all()
+    steps_by_day = {r.day: int(r.steps) for r in steps_rows if r.steps is not None}
+    cardio_rows = db.execute(
+        select(CardioSession.day, func.sum(CardioSession.minutes))
+        .where(CardioSession.user_id == user.id, CardioSession.day >= win_start, CardioSession.day <= as_of)
+        .group_by(CardioSession.day)
+    ).all()
+    cardio_by_day = {d: int(m) for d, m in cardio_rows}
+    if steps_by_day or cardio_by_day:
+        return profile, estimate_expenditure_with_activity(
+            profile, intakes, weights, steps_by_day, cardio_by_day, as_of=as_of, window_days=WINDOW_DAYS
+        )
     return profile, estimate_expenditure(profile, intakes, weights, as_of=as_of, window_days=WINDOW_DAYS)
 
 

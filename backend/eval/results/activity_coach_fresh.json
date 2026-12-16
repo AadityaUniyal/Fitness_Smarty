@@ -1,0 +1,21 @@
+{
+  "split": "fresh",
+  "seed": 94000,
+  "users": 1000,
+  "ship_rule_hash": "4f06418555a9",
+  "step_shift": {
+    "baseline_rmse": 118.29,
+    "activity_rmse": 59.31,
+    "diff_kcal": -58.98,
+    "ci95_low": -63.63,
+    "ci95_high": -54.42
+  },
+  "steady_state": {
+    "baseline_rmse": 57.09,
+    "activity_rmse": 57.3,
+    "diff_kcal": 0.21,
+    "ci95_low": -0.31,
+    "ci95_high": 0.73
+  },
+  "ship": true
+}

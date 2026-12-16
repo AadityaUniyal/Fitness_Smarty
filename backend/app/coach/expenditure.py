@@ -58,7 +58,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
 
@@ -358,3 +358,52 @@ def _explain_with_data(
             "your logging."
         )
     return lines
+
+
+KCAL_PER_STEP = 0.04
+KCAL_PER_CARDIO_MIN = 6.0
+ACTIVITY_SHRINKAGE = 0.75
+MAX_ACTIVITY_SHIFT_KCAL = 350.0
+
+
+def estimate_expenditure_with_activity(
+    profile: Profile,
+    intakes: Mapping[date, float],
+    weights: Mapping[date, float],
+    steps_by_day: Mapping[date, int],
+    cardio_by_day: Mapping[date, int],
+    *,
+    as_of: date | None = None,
+    window_days: int = 28,
+) -> ExpenditureEstimate:
+    """Activity-aware TDEE: uses recent 7-day vs prior 21-day step/cardio deltas as an exogenous
+    covariate so TDEE adapts in days when activity shifts, without double-counting steady activity.
+    """
+    base = estimate_expenditure(profile, intakes, weights, as_of=as_of, window_days=window_days)
+    end = as_of or max(list(intakes) + list(weights), default=date.today())
+    recent_start = end - timedelta(days=6)
+    prior_start = end - timedelta(days=window_days - 1)
+
+    recent_steps = [v for d, v in steps_by_day.items() if recent_start <= d <= end]
+    prior_steps = [v for d, v in steps_by_day.items() if prior_start <= d < recent_start]
+    step_delta = 0.0
+    if len(recent_steps) >= 5 and len(prior_steps) >= 5:
+        step_delta = (sum(recent_steps) / len(recent_steps) - sum(prior_steps) / len(prior_steps)) * KCAL_PER_STEP
+
+    recent_cardio = sum(v for d, v in cardio_by_day.items() if recent_start <= d <= end) / 7.0
+    prior_cardio = sum(v for d, v in cardio_by_day.items() if prior_start <= d < recent_start) / max(1, window_days - 7)
+    cardio_delta = (recent_cardio - prior_cardio) * KCAL_PER_CARDIO_MIN
+
+    raw_shift = ACTIVITY_SHRINKAGE * (step_delta + cardio_delta)
+    shift = max(-MAX_ACTIVITY_SHIFT_KCAL, min(MAX_ACTIVITY_SHIFT_KCAL, raw_shift))
+    if abs(shift) < 15.0:
+        return base
+
+    return replace(
+        base,
+        tdee=base.tdee + shift,
+        explanation=[
+            *base.explanation,
+            f"Recent activity shifted by about {shift:+.0f} kcal/day relative to your prior baseline.",
+        ],
+    )
