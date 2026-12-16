@@ -245,3 +245,18 @@ def test_plan_api_flow(client, onboarded):
     assert client.delete("/api/me?confirm=DELETE", headers=onboarded).status_code == 204
     with SessionLocal() as db:
         assert db.query(MealPlan).filter(MealPlan.user_id == user_id).count() == 0
+
+
+def test_protein_note_never_suggests_meat_to_a_vegetarian():
+    from datetime import date
+    from types import SimpleNamespace
+
+    from app.routers.planner import plan_out
+
+    item = {"kcal": 2000, "protein_g": 60, "carbs_g": 300, "fat_g": 50, "familiar": True}
+    targets = {"kcal": 2000, "protein": 150, "carbs": 250, "fat": 60}
+    for veg in (True, False):
+        row = SimpleNamespace(day=date(2026, 12, 17), veg=veg, method="planner", targets=targets, items=[item])
+        note = plan_out(row)["notes"][0]
+        assert note.startswith("Protein comes to 60 g of your 150 g target")
+        assert ("chicken" in note) is not veg and ("eggs" in note) is not veg

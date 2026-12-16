@@ -15,6 +15,11 @@ The previous version of this project (v1) is kept on the
   "1 plate rajma chawal". A deterministic parser splits the meal, reads Hindi and English quantities and
   household units (katori, plate, glass, chammach), and matches each food to the Indian Nutrient Databank.
   It says when it is unsure and lets you correct the food or the grams before anything is saved.
+- **Ask AI, only when you press it:** when the parser can't find a food, the Log page offers to send the meal
+  text (nothing else) to Groq, which rewrites it as plain items such as "2 piece litti". Smarty's own parser
+  and food table then pick the foods and grams, so the AI never supplies nutrients, and you check every item.
+  Daily caps (15 per user, 90 for the server) keep it on Groq's free tier. **Not yet evaluated:** its
+  pre-registered test ([AI_READER_PROTOCOL.md](backend/eval/AI_READER_PROTOCOL.md)) hasn't been run.
 - **A target that adapts to you:** the first week's target comes from a standard formula, which can be off
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
@@ -48,6 +53,28 @@ results below include where they fall short: much of the parser's accuracy comes
 table, and in simulation a simple weight-only controller tracks goals better than the coach.
 
 > Not medical advice. The coach has only been evaluated in simulation (see below).
+
+## Current state, honestly (17 December 2026)
+
+**Real use so far: none.** The live database has 0 real accounts, 0 real food logs, 0 contributed test meals
+and 0 feedback records; only demo accounts. So nothing below has been measured on real people. Every feature
+works end to end on the live site (checked with a demo account: log, parse, Ask AI, coach, plan, trainer,
+weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the server is awake).
+
+| Feature | What is known | Verdict |
+|---|---|---|
+| Meal parser | 94% top-1 on 49 test items, but written by the developer, and the alias-only baseline gets 76% | Works on the developer's style; untested on anyone else's |
+| Ask AI (Groq) | Works live; test protocol written, not run | Unevaluated: treat as a convenience, not a proven gain |
+| Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
+| Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
+| Meal planner | 69.8% of simulated plans meet the targets; vegetarian 50%, always short on protein | Good for non-vegetarians; vegetarian high-protein targets usually can't be met from the food table |
+| Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
+| Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the exercise recommender didn't ship (no significant gain) |
+| Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site | Solid for a student project |
+
+**Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
+developer's own meals or a simulator; (2) the food table is thin on high-protein vegetarian dishes; (3) the
+free Render server sleeps, so the first request can take up to a minute; (4) the Ask AI test hasn't run.
 
 ## Results
 

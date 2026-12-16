@@ -38,9 +38,11 @@ def plan_out(row: MealPlan) -> dict:
     ok = meets_target(Targets(t["kcal"], t["protein"], t["carbs"], t["fat"]), totals)
     notes = []
     if totals["protein"] < 0.9 * t["protein"]:
+        # A vegetarian plan never suggests meat, fish or eggs.
+        sources = "Paneer, soya, curd, dal or chana" if row.veg else "Paneer, soya, curd, eggs, chicken or fish"
         notes.append(
             f"Protein comes to {totals['protein']:.0f} g of your {t['protein']:.0f} g target: these foods can't reach "
-            "it within your calories. Paneer, soya, curd, eggs, chicken or fish dishes you eat often would help."
+            f"it within your calories. {sources} dishes you eat often would help."
         )
     if abs(totals["kcal"] - t["kcal"]) > 0.05 * t["kcal"]:
         notes.append(f"This plan is {totals['kcal']:.0f} kcal, more than 5% from your {t['kcal']:.0f} kcal target.")
