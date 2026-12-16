@@ -293,6 +293,7 @@ function Open({
   const periods = session.data.periods;
   const next = predictNextPeriod(periods.map((p) => p.start));
   const weights = useAsync(() => api.weights(90).catch(() => [] as Weight[]));
+  const phaseFlag = useAsync(() => api.phaseFlag().catch(() => ({ share_luteal_flag: false, late_luteal: false })));
   const weightTrend =
     weights.data && weights.data.length >= 2 && periods.length >= 1
       ? cycleAdjustedTrend(
@@ -301,6 +302,12 @@ function Open({
           next?.forecast.mean ?? 29.3,
         )
       : null;
+
+  async function togglePhaseShare(checked: boolean) {
+    const latestBump = weightTrend?.points.at(-1)?.luteal_bump ?? 0;
+    await api.setPhaseFlag(checked, checked && latestBump >= 0.4);
+    phaseFlag.reload();
+  }
 
   return (
     <div className="space-y-6">
@@ -327,6 +334,21 @@ function Open({
               </LineChart>
             </ResponsiveContainer>
           </div>
+          {phaseFlag.data && (
+            <label className="mt-4 flex items-start gap-2.5 rounded-2xl bg-marigold-soft p-3 text-xs leading-relaxed text-plum">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={phaseFlag.data.share_luteal_flag}
+                onChange={(e) => void togglePhaseShare(e.target.checked)}
+              />
+              <span>
+                <strong>Opt in:</strong> let my calorie coach know when this week is a late-luteal week so it holds
+                calories steady during pre-period water retention. (Less private: tells the server the coarse weekly
+                flag, never your dates.)
+              </span>
+            </label>
+          )}
         </SoftCard>
       )}
 

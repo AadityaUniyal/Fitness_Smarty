@@ -107,10 +107,21 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
         target = compute_target(
             profile, goal_for(user), estimate, previous_calories=previous.calories if previous else None
         )
+    reasons = target.reasons if stage and stage.active else [*estimate.explanation, *target.reasons[1:]]
+    calories = target.calories
+    if (
+        not (stage and stage.active)
+        and user.share_luteal_flag
+        and user.late_luteal_week == start
+        and previous is not None
+        and calories < previous.calories
+    ):
+        calories = previous.calories
+        reasons = [*reasons, "Late luteal week: holding calorie target steady for pre-period water retention."]
     row = WeeklyTarget(
         user_id=user.id,
         week_start=start,
-        calories=target.calories,
+        calories=calories,
         protein_g=target.protein_g,
         carbs_g=target.carbs_g,
         fat_g=target.fat_g,
@@ -118,7 +129,7 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
         tdee_sd=round(estimate.sd, 1),
         confidence=estimate.confidence,
         # target.reasons[0] restates the burn estimate, which estimate.explanation already ends with.
-        explanation=target.reasons if stage and stage.active else [*estimate.explanation, *target.reasons[1:]],
+        explanation=reasons,
     )
     db.add(row)
     db.commit()

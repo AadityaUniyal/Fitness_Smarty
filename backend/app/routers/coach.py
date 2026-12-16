@@ -9,8 +9,8 @@ from app.db import get_db
 from app.models import User, WeightEntry
 from app.routers.dates import client_today
 from app.routers.log import day_summary
-from app.schemas import CoachOut, TargetOut, TodayOut, WeightOut
-from app.services.coach_service import coach_summary, current_weight, target_for_week, week_start
+from app.schemas import CoachOut, PhaseFlagIn, TargetOut, TodayOut, WeightOut
+from app.services.coach_service import coach_summary, current_weight, reset_current_target, target_for_week, week_start
 
 router = APIRouter(prefix="/api", tags=["coach"])
 
@@ -44,3 +44,30 @@ def today_view(
         latest_weight=WeightOut.model_validate(latest) if latest else None,
         trend_kg=round(trend, 2) if trend is not None else None,
     )
+
+
+@router.get("/coach/phase-flag")
+def get_phase_flag(today: date = Depends(client_today), user: User = Depends(get_current_user)):
+    return {
+        "share_luteal_flag": bool(user.share_luteal_flag),
+        "late_luteal": bool(user.share_luteal_flag and user.late_luteal_week == week_start(today)),
+    }
+
+
+@router.put("/coach/phase-flag")
+def set_phase_flag(
+    body: PhaseFlagIn,
+    today: date = Depends(client_today),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_onboarded(user)
+    ws = week_start(today)
+    user.share_luteal_flag = body.share_luteal_flag
+    user.late_luteal_week = ws if (body.share_luteal_flag and body.late_luteal) else None
+    db.commit()
+    reset_current_target(db, user, today)
+    return {
+        "share_luteal_flag": user.share_luteal_flag,
+        "late_luteal": user.late_luteal_week == ws,
+    }

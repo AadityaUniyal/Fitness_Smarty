@@ -208,6 +208,14 @@ export const api = {
 
   today: () => request<TodayView>('GET', `/api/today?today=${localToday()}`),
   coach: () => request<Coach>('GET', `/api/coach?today=${localToday()}`),
+  phaseFlag: () =>
+    request<{ share_luteal_flag: boolean; late_luteal: boolean }>('GET', `/api/coach/phase-flag?today=${localToday()}`),
+  setPhaseFlag: (share_luteal_flag: boolean, late_luteal: boolean) =>
+    request<{ share_luteal_flag: boolean; late_luteal: boolean }>(
+      'PUT',
+      `/api/coach/phase-flag?today=${localToday()}`,
+      { share_luteal_flag, late_luteal },
+    ),
 
   searchFoods: (text: string, limit = 8) => request<Food[]>('GET', `/api/foods/search?q=${q(text)}&limit=${limit}`),
   parseMeal: (text: string) => request<ParseOut>('POST', '/api/foods/parse', { text }),

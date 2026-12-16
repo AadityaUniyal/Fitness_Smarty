@@ -562,3 +562,8 @@ class CardioSessionOut(BaseModel):
     minutes: int
     distance_km: float | None
     rpe: int | None
+
+
+class PhaseFlagIn(BaseModel):
+    share_luteal_flag: bool
+    late_luteal: bool = False

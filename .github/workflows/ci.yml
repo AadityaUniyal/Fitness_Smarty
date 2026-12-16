@@ -42,3 +42,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: node --experimental-strip-types eval/run_cycle_eval.ts --split fresh
+      - run: node --experimental-strip-types eval/run_cycle_weight_eval.ts --split fresh

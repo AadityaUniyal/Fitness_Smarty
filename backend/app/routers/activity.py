@@ -6,12 +6,13 @@ so activity data is never added to calorie targets (that would double-count burn
 
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
+from app.idempotency import find_by_client_id, resolve_client_id
 from app.models import CardioSession, DailyMetric, User
 from app.routers.dates import client_today
 from app.schemas import CardioSessionIn, CardioSessionOut, DailyMetricIn, DailyMetricOut
@@ -76,19 +77,15 @@ def get_activity(
 def add_cardio(
     body: CardioSessionIn,
     response: Response,
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key", max_length=36),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if body.client_id:
-        existing = db.scalar(
-            select(CardioSession).where(
-                CardioSession.user_id == user.id,
-                CardioSession.client_id == body.client_id,
-            )
-        )
-        if existing is not None:
-            response.status_code = status.HTTP_200_OK
-            return existing
+    cid = resolve_client_id(body.client_id, idempotency_key)
+    existing = find_by_client_id(db, CardioSession, user.id, cid)
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return existing
     row = CardioSession(
         user_id=user.id,
         day=body.day,
@@ -96,7 +93,7 @@ def add_cardio(
         minutes=body.minutes,
         distance_km=body.distance_km,
         rpe=body.rpe,
-        client_id=body.client_id,
+        client_id=cid,
     )
     db.add(row)
     db.commit()

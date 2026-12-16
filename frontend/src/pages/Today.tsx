@@ -25,17 +25,18 @@ import { MEAL_LABELS, MEALS, kcal, kg, num } from '@/lib/format';
 import { freshCheckIn, repeatItems, todayMood } from '@/lib/meals';
 import { outbox } from '@/lib/outbox';
 import { usePendingMeals, useReloadOnSync } from '@/lib/sync';
-import type { Coach, Day, Meal, TodayView } from '@/lib/types';
+import type { Coach, Day, Meal, TodayView, TrainingProgram } from '@/lib/types';
 import { useAsync, useDayRollover } from '@/lib/useAsync';
 
 async function loadToday() {
   const today = await api.today();
-  // The check-in banner and "repeat yesterday" are extras: the page still works if either fails.
-  const [coach, yesterday] = await Promise.all([
+  // The check-in banner, "repeat yesterday", and next workout are extras: the page still works if any fails.
+  const [coach, yesterday, program] = await Promise.all([
     api.coach().catch(() => null),
     api.day(addDays(today.date, -1)).catch(() => null),
+    api.program().catch(() => null),
   ]);
-  return { today, coach, yesterday };
+  return { today, coach, yesterday, program };
 }
 
 export function TodayPage() {
@@ -49,7 +50,7 @@ export function TodayPage() {
     if (error) return <ErrorState message={error} onRetry={reload} />;
     return <Spinner />;
   }
-  const { today, coach, yesterday } = data;
+  const { today, coach, yesterday, program } = data;
   const { mood, line } = todayMood(today);
 
   return (
@@ -69,6 +70,7 @@ export function TodayPage() {
         <InlineError message={`Couldn’t refresh, so this may be out of date. ${error}`} />
       )}
       {coach && <CheckInBanner coach={coach} today={today.date} />}
+      <NextActionBanner today={today} program={program} />
 
       <QuickLog />
 
@@ -93,6 +95,25 @@ export function TodayPage() {
           </Reveal>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** The fastest way in: type the meal here and land on Log with it already read. */
+function NextActionBanner({ today, program }: { today: TodayView; program: TrainingProgram | null }) {
+  const proteinLeft = Math.max(0, Math.round(today.target.protein_g - today.day.totals.protein_g));
+  const nextSession = program?.sessions.find((s) => s.day === program.next_day) ?? program?.sessions[0];
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-lime-soft px-4 py-3 text-sm font-semibold shadow-pop-sm">
+      <span>
+        {proteinLeft > 0 ? `${proteinLeft} g protein left for today’s target.` : 'Protein target hit today.'}{' '}
+        {nextSession
+          ? `Next workout: Day ${nextSession.day} · ${nextSession.name} (~${nextSession.minutes} min).`
+          : 'No training plan set yet.'}
+      </span>
+      <Link to={nextSession ? '/train' : '/log'} className="font-extrabold underline underline-offset-2">
+        {nextSession ? 'Open trainer →' : 'Log food →'}
+      </Link>
     </div>
   );
 }

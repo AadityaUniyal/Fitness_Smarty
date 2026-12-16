@@ -67,3 +67,36 @@ def test_demo_endpoint_is_rate_limited(client, monkeypatch):
     codes = [client.post("/api/auth/demo").status_code for _ in range(4)]
     assert codes[:3] == [201, 201, 201]
     assert codes[3] == 429
+
+
+def test_telemetry_and_metrics_endpoint(client, onboarded):
+    r = client.get("/api/foods/search?q=rice", headers=onboarded)
+    assert r.status_code == 200
+    assert "X-Response-Time-Ms" in r.headers
+    m = client.get("/metrics")
+    assert m.status_code == 200
+    data = m.json()
+    assert "food_search" in data["models"]
+    assert data["models"]["food_search"]["count"] >= 1
+
+
+def test_idempotency_key_header_deduplicates_cardio(client, onboarded):
+    today = date.today().isoformat()
+    hdrs = {**onboarded, "Idempotency-Key": "hdr-cardio-001"}
+    r1 = client.post("/api/activity/cardio", headers=hdrs, json={"day": today, "kind": "walk", "minutes": 20})
+    r2 = client.post("/api/activity/cardio", headers=hdrs, json={"day": today, "kind": "walk", "minutes": 20})
+    assert r1.status_code == 201 and r2.status_code == 200
+    assert r1.json()["id"] == r2.json()["id"]
+
+
+def test_opt_in_luteal_phase_flag(client, onboarded):
+    today = date.today().isoformat()
+    r = client.put(
+        f"/api/coach/phase-flag?today={today}",
+        headers=onboarded,
+        json={"share_luteal_flag": True, "late_luteal": True},
+    )
+    assert r.status_code == 200
+    assert r.json() == {"share_luteal_flag": True, "late_luteal": True}
+    g = client.get(f"/api/coach/phase-flag?today={today}", headers=onboarded)
+    assert g.status_code == 200 and g.json()["late_luteal"] is True

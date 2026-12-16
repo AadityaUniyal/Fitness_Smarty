@@ -36,6 +36,9 @@ class User(Base):
     # Sakhi: "pregnant" (life_stage_date = due date) or "breastfeeding" (= baby's birth date); see app.her.life_stage.
     life_stage: Mapped[str | None] = mapped_column(String(15))
     life_stage_date: Mapped[date | None] = mapped_column(Date)
+    # Opt-in coarse weekly flag for water retention; never stores period dates.
+    share_luteal_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    late_luteal_week: Mapped[date | None] = mapped_column(Date)
 
     batches: Mapped[list["LogBatch"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     entries: Mapped[list["LogEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")
