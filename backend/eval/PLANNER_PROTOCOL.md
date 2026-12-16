@@ -1,0 +1,76 @@
+# Evaluation protocol: daily meal planner
+
+Written 16 December 2026, before any planner code or result exists. The git history of this file is the record
+of what was decided in advance. Any later change goes under **Deviations** at the end, with a date and a reason.
+
+## What the planner does
+
+Given a day's calorie, protein, carb and fat target (from the coach) and the foods a person has logged in the
+last 30 days, it proposes breakfast, lunch, an evening snack and dinner in household portions. It prefers foods
+the person already eats, avoids repeating yesterday's plan, never uses foods with data-quality flags, and can be
+limited to vegetarian foods.
+
+## Objective (shared by every method)
+
+All terms are in percentage points of the day's target, so they can be added:
+
+| Term | Weight |
+|---|---|
+| Calories: distance from target (either side) | 1.0 |
+| Protein: shortfall below target | 1.0 |
+| Protein: more than 30% above target | 0.25 |
+| Fat: above target | 0.5 |
+| Carbs: distance from target | 0.25 |
+| Each meal: distance of its calories from its share (25 / 35 / 10 / 30%) | 0.2 |
+| Each food the person hasn't logged in 30 days | 2.0 |
+| Each food also in yesterday's plan | 1.0 |
+
+Each meal has 1 to 3 foods; each food is 0.5, 1, 1.5 or 2 of its household portion (capped per food).
+
+## Methods compared
+
+1. **Planner (candidate to ship):** pure Python. Enumerate every meal combination from that meal's candidate
+   foods, keep the best per meal, beam-search the four meals on the full objective, then improve by swapping
+   one food or portion at a time until nothing helps.
+2. **Exact:** the same objective as a mixed-integer program solved by HiGHS (SciPy), with absolute deviations
+   linearised. It is the ceiling for this objective.
+3. **Best logged day:** the person's past logged day closest to the calorie target, every food scaled by the
+   same factor to hit calories exactly. This is what a person can do without a planner.
+4. **Fixed template:** the four-meal template day used by the demo, scaled to calories.
+
+## Simulated people
+
+Each person gets a calorie target (uniform 1,400 to 3,200 kcal) and body weight (uniform 45 to 110 kg), with
+macros from the app's own `app/coach/targets.py` rules; 60% are vegetarian. Their history is 14 logged days
+built from 3 to 6 foods per meal drawn from the planner's everyday food list and the demo's foods, with
+portion sizes that vary ±30%. These are assumptions, not measured eating patterns.
+
+Development: seeds 0 to 199. Fresh: seeds 10,000 to 10,999, run once after the planner is frozen.
+
+## Measures
+
+- **Success (primary):** calories within ±5% of target, protein at least 90% of target, and fat at most 115%.
+- Familiar share: fraction of planned calories from foods the person has logged.
+- Solve time per day (p50, p95) on the development laptop.
+
+## Ship rule (fresh split)
+
+The planner ships if all three hold:
+
+1. Its success rate is within 3 points of the exact method: the lower end of the 95% paired bootstrap
+   interval of (planner − exact) is above −3 points.
+2. It beats the best logged day by at least 10 points, with the 95% interval excluding 0.
+3. Its p95 solve time is at most 500 ms.
+
+If (1) fails but the exact method's p95 time is at most 2 s, the exact method ships instead (adding SciPy to
+the API). If (2) fails, no planner ships.
+
+## Real use
+
+Each plan the app makes is stored. Adherence for a planned day is the share of planned calories whose food
+was logged that day (each food counted up to its planned amount). It is reported as measured, with the number
+of planned days, and not compared to any simulated figure.
+
+## Deviations
+
+None yet.
