@@ -4,11 +4,12 @@ from datetime import date
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from sqlalchemy import select
 
 from app import models  # noqa: F401
 from app.config import get_settings
 from app.db import Base, engine
-from app.ratelimit import TokenBucket, client_ip
+from app.ratelimit import TokenBucket, client_ip, remove_idle_buckets
 
 
 def test_migrations_match_the_models(client):
@@ -60,6 +61,27 @@ def test_token_bucket_allows_a_burst_then_refills():
     assert bucket.take("other-ip") == 0
     now[0] = 20.0
     assert bucket.take("ip") == 0
+
+
+def test_rate_limit_buckets_are_shared_between_server_instances(client):
+    now = [1_000.0]
+    first, second = (TokenBucket(capacity=2, per_seconds=60, clock=lambda: now[0]) for _ in range(2))
+    assert first.take("login:198.51.100.200") == 0
+    assert second.take("login:198.51.100.200") == 0  # another instance sees the token already spent
+    assert first.take("login:198.51.100.200") == 30
+
+
+def test_idle_rate_limit_buckets_are_removed(client):
+    from app.db import SessionLocal
+    from app.models import RateLimitBucket
+
+    TokenBucket(capacity=2, per_seconds=60, clock=lambda: 5.0).take("login:198.51.100.201")  # long ago
+    TokenBucket(capacity=2, per_seconds=60).take("login:198.51.100.202")  # now
+    with SessionLocal() as db:
+        remove_idle_buckets(db)
+        keys = {k for k in db.scalars(select(RateLimitBucket.key)) if k.startswith("login:198.51.100.20")}
+    assert "login:198.51.100.201" not in keys
+    assert "login:198.51.100.202" in keys
 
 
 def test_demo_endpoint_is_rate_limited(client, monkeypatch):

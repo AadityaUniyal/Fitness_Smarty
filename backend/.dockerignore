@@ -1,0 +1,16 @@
+# Only what the image needs: no local databases, secrets, caches, tests or evaluation data.
+**/__pycache__
+**/*.pyc
+*.db
+.env
+.env.*
+.pytest_cache
+.ruff_cache
+.venv
+venv
+tests
+eval
+nutrition_data/cache
+nutrition_data/generated
+Dockerfile
+.dockerignore

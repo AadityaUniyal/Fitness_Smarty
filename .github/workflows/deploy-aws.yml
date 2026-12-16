@@ -1,0 +1,52 @@
+# Builds the API image and deploys it to Lambda on pushes to main that touch backend/.
+# Does nothing until the repository variable AWS_DEPLOY_ROLE_ARN is set (see docs/AWS_MIGRATION.md):
+# the role comes from infra/aws/bootstrap.yaml and is assumed through OIDC, so no AWS keys are stored here.
+name: deploy-aws
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/deploy-aws.yml"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency: deploy-aws
+
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    env:
+      AWS_REGION: ap-southeast-1
+      FUNCTION: smarty-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push the image
+        run: |
+          commit="${GITHUB_SHA::7}"
+          image="${{ steps.ecr.outputs.registry }}/$FUNCTION:$commit"
+          docker build --build-arg GIT_COMMIT="$commit" -t "$image" backend
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          echo "COMMIT=$commit" >> "$GITHUB_ENV"
+      - name: Point the function at it
+        run: |
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$IMAGE" > /dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION"
+      - name: Check the deployed commit answers
+        run: |
+          url=$(aws lambda get-function-url-config --function-name "$FUNCTION" --query FunctionUrl --output text)
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS "${url}health" | grep -q "\"commit\":\"$COMMIT\""; then echo "Live: $COMMIT"; exit 0; fi
+            sleep 10
+          done
+          echo "The function URL never reported commit $COMMIT"; exit 1

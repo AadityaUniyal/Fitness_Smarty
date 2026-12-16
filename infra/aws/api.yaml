@@ -1,0 +1,107 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Smarty API on Lambda: the function (container image from bootstrap.yaml's repository, run by the Lambda
+  Web Adapter), a public function URL, and its log group. Deploy after pushing the first image.
+
+Parameters:
+  FunctionName:
+    Type: String
+    Default: smarty-api
+  ImageTag:
+    Type: String
+    Description: Tag of an image already in the repository (the commit hash)
+  CorsOrigins:
+    Type: String
+    Default: https://smartyfit.vercel.app
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Neon connection string. Typed in by the account owner; never committed.
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: At least 32 random characters. Typed in by the account owner; never committed.
+  MemoryMb:
+    Type: Number
+    Default: 1024
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    Description: Cap on instances running at once; 0 leaves it uncapped (needs a quota of at least 105 to set)
+
+Conditions:
+  CapConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${FunctionName}
+      RetentionInDays: 14
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-own-logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub ${Logs.Arn}:*
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: !Ref FunctionName
+      PackageType: Image
+      Code:
+        ImageUri: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${FunctionName}:${ImageTag}
+      Architectures: [x86_64]
+      MemorySize: !Ref MemoryMb
+      Timeout: 30
+      Role: !GetAtt ExecutionRole.Arn
+      ReservedConcurrentExecutions: !If [CapConcurrency, !Ref ReservedConcurrency, !Ref AWS::NoValue]
+      Environment:
+        Variables:
+          ENVIRONMENT: production
+          CORS_ORIGINS: !Ref CorsOrigins
+          DATABASE_URL: !Ref DatabaseUrl
+          JWT_SECRET: !Ref JwtSecret
+
+  Url:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Function.Arn
+      AuthType: NONE # the API does its own authentication; CORS is handled by FastAPI, not here
+      InvokeMode: BUFFERED
+
+  # Since October 2025 a public function URL needs both permissions, or every request gets 403.
+  PublicUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+  PublicInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+Outputs:
+  FunctionUrl:
+    Description: The API's address, for VITE_API_URL and the site's CSP connect-src
+    Value: !GetAtt Url.FunctionUrl

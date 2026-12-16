@@ -4,8 +4,8 @@ Each (rule, client IP) pair has a bucket holding up to `capacity` tokens that re
 rate; a request spends one token or is refused with 429. This allows short bursts while capping the
 sustained rate, and costs O(1) time and memory per client.
 
-Limits are per process: with several server instances each keeps its own buckets. That is enough
-for a single small instance; a shared store (Redis) would be the next step at scale.
+Buckets live in the database (table rate_limit_buckets), so every server instance shares them. That costs
+three small queries on the few endpoints that are limited, and nothing anywhere else.
 
 The client IP comes from `client_ip`, never from the leftmost X-Forwarded-For entry: proxies append to
 that header, so its first entry is whatever the client sent, and changing it on every request used to
@@ -16,15 +16,19 @@ from __future__ import annotations
 
 import logging
 import math
-import threading
 import time
 from collections.abc import Callable
 
 from fastapi import HTTPException, Request
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.db import SessionLocal
+from app.models import RateLimitBucket
 
-MAX_TRACKED_CLIENTS = 10_000
 logger = logging.getLogger("smarty")
 _warned_missing_header = False
 
@@ -48,31 +52,44 @@ def client_ip(request: Request) -> str:
 
 
 class TokenBucket:
-    def __init__(self, capacity: int, per_seconds: float, clock: Callable[[], float] = time.monotonic):
+    """Up to `capacity` requests per `per_seconds` for each key, kept in the database.
+
+    Every server instance reads and writes the same row, locked for the update, so running several instances
+    doesn't multiply the allowance, and a restart doesn't reset it. The clock is wall time because it is
+    compared across machines.
+    """
+
+    def __init__(self, capacity: int, per_seconds: float, clock: Callable[[], float] = time.time):
         self.capacity = float(capacity)
         self.refill_per_second = capacity / per_seconds
         self._clock = clock
-        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last update time)
-        self._lock = threading.Lock()
 
     def take(self, key: str) -> float:
         """Spend a token for `key`. Returns 0 if allowed, else the seconds until a token is available."""
         now = self._clock()
-        with self._lock:
-            tokens, last = self._buckets.get(key, (self.capacity, now))
-            tokens = min(self.capacity, tokens + (now - last) * self.refill_per_second)
+        with SessionLocal() as db, db.begin():
+            insert = postgres_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+            db.execute(
+                insert(RateLimitBucket)
+                .values(key=key, tokens=self.capacity, updated=now)
+                .on_conflict_do_nothing(index_elements=["key"])
+            )
+            bucket = db.execute(
+                select(RateLimitBucket).where(RateLimitBucket.key == key).with_for_update()
+            ).scalar_one()
+            tokens = min(self.capacity, bucket.tokens + max(0.0, now - bucket.updated) * self.refill_per_second)
+            bucket.updated = now
             if tokens >= 1:
-                self._buckets[key] = (tokens - 1, now)
-                if len(self._buckets) > MAX_TRACKED_CLIENTS:
-                    self._forget_idle(now)
+                bucket.tokens = tokens - 1
                 return 0.0
-            self._buckets[key] = (tokens, now)
+            bucket.tokens = tokens
             return (1 - tokens) / self.refill_per_second
 
-    def _forget_idle(self, now: float) -> None:
-        # A bucket that would have refilled completely carries no information; drop it.
-        full_after = self.capacity / self.refill_per_second
-        self._buckets = {k: v for k, v in self._buckets.items() if now - v[1] < full_after}
+
+def remove_idle_buckets(db: Session, idle_seconds: float = 86_400) -> None:
+    """Forget clients not seen for a day: their buckets are full again anyway. Runs at server start."""
+    db.execute(delete(RateLimitBucket).where(RateLimitBucket.updated < time.time() - idle_seconds))
+    db.commit()
 
 
 def rate_limit(name: str, capacity: int, per_seconds: float) -> Callable[[Request], None]:

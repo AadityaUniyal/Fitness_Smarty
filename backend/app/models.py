@@ -287,3 +287,13 @@ class MealPlan(Base):
     targets: Mapped[dict] = mapped_column(JSON)  # kcal, protein, carbs, fat the plan aimed for
     items: Mapped[list] = mapped_column(JSON)  # one dict per food: meal, code, name, portion, level, grams, macros
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class RateLimitBucket(Base):
+    """One token bucket per (rule, client IP), shared by every server instance (see app.ratelimit)."""
+
+    __tablename__ = "rate_limit_buckets"
+
+    key: Mapped[str] = mapped_column(String(120), primary_key=True)  # "login:203.0.113.7"
+    tokens: Mapped[float] = mapped_column(Float)
+    updated: Mapped[float] = mapped_column(Float)  # Unix time in seconds of the last request

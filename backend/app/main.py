@@ -15,6 +15,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
+from app.ratelimit import remove_idle_buckets
 from app.routers import activity, auth, coach, foods, her, labels, log, me, planner, training, weights
 from app.services.demo_service import remove_expired_demo_users
 from app.telemetry import telemetry
@@ -30,6 +31,7 @@ async def lifespan(_: FastAPI):
     # The privacy page promises demo accounts go after 24 hours; without this they waited for the next demo.
     with SessionLocal() as db:
         remove_expired_demo_users(db)
+        remove_idle_buckets(db)
     catalog = get_catalog()
     if not settings.foods_path.exists():
         logger.warning(
@@ -95,8 +97,9 @@ for module in (auth, me, foods, log, weights, coach, labels, her, training, acti
 
 @app.get("/health")
 def health():
-    # Render sets RENDER_GIT_COMMIT on every deploy; comparing it with `main` shows a stale backend.
-    commit = os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local"
+    # Render sets RENDER_GIT_COMMIT on every deploy, and the Lambda image is built with GIT_COMMIT; comparing
+    # it with `main` shows a stale backend.
+    commit = (os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or "")[:7] or "local"
     return {"status": "ok", "foods": len(get_catalog().foods), "commit": commit}
 
 

@@ -456,9 +456,19 @@ and lower, push-pull-legs) are filled slot by slot with the best exercise the pe
 slots that don't fit the session length are dropped, accessories first. Users can swap any exercise for
 another with the same movement pattern. Each logged exercise-day is replaced as a whole, so resending is safe.
 
-**Backend plumbing:** Alembic migrations run at start-up (existing pre-migration databases are stamped, then
-upgraded) and a test fails if the models drift from the migrations; token-bucket rate limits protect sign-up, sign-in
-and demo creation; JWT auth with bcrypt password hashes.
+**Backend plumbing:** Alembic migrations run at start-up under a Postgres advisory lock, so several instances
+starting at once migrate only once (existing pre-migration databases are stamped, then upgraded), and a test fails if
+the models drift from the migrations. Token-bucket rate limits on sign-up, sign-in, demo creation and password
+changes live in a database table, so every instance shares them, and they key on an IP the client can't forge
+(Cloudflare's `CF-Connecting-IP` on Render, never the leftmost `X-Forwarded-For` entry). JWT auth with bcrypt password
+hashes; changing the password or "sign out everywhere" revokes older tokens. The API and the site send security
+headers, including a strict Content Security Policy on the site.
+
+**Container and AWS:** [backend/Dockerfile](backend/Dockerfile) builds one image that runs anywhere with
+`docker run` and on AWS Lambda through the Lambda Web Adapter; the INDB table is built inside it, so it goes only to
+a private registry. The move from Render to Lambda is planned, not done: see
+[docs/AWS_MIGRATION.md](docs/AWS_MIGRATION.md), with CloudFormation in [infra/aws/](infra/aws/) and a deploy
+workflow that stays off until AWS is set up.
 
 ## Running it locally
 
@@ -534,18 +544,23 @@ backend/
                     RIR rule, Thompson & contextual recommenders, program view
     telemetry.py    request & ML-inference latency/version tracking (/metrics)
     idempotency.py  shared client_id / Idempotency-Key deduplication
-    migrate.py      runs Alembic at start-up; ratelimit.py token buckets
+    planner/        daily meal planner: plannable foods, NumPy search, plans and adherence
+    migrate.py      runs Alembic at start-up (advisory lock); ratelimit.py shared token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases
   eval/             parser test set, protocol, statistics, label export, search benchmark, coach and
                     forecast simulations, results
   tests/
+  Dockerfile        one image for docker run and AWS Lambda (Lambda Web Adapter)
+infra/aws/          CloudFormation: bootstrap (ECR, GitHub OIDC deploy role, budget) and api (function + URL)
+docs/               AWS_MIGRATION.md, the plan for moving the API to Lambda
 frontend/
   public/           service worker, web app manifest, icon
   src/
     her/            Sakhi: its own theme, Chandni the mascot, Nourish and suggestions, Cycle (cycle/: WebCrypto
                     vault, Bayesian period predictor)
-    pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Coach (incl. progress), Train, Me
+    pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Plan, Coach (incl.
+                    progress), Train, Me, Privacy
     components/     UI kit, Dabbu the mascot, motion helpers, meal review rows, food search
     lib/            API client + read cache, auth, outbox (offline queue), recents, meal-draft logic, claims
 ```
