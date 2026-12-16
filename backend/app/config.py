@@ -4,7 +4,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -29,7 +29,8 @@ class Settings(BaseSettings):
     client_ip_source: str = ""
     # Optional AI meal reader (app/ai/meal_reader.py). Without a key the "Ask AI" button stays hidden. The caps
     # keep use inside Groq's free tier: requests per signed-in user per day, and for the whole server per day.
-    groq_api_key: str = ""
+    # Read from GROQ_API_KEY, or GROQ as it is named on Render.
+    groq_api_key: str = Field(default="", validation_alias=AliasChoices("groq_api_key", "groq"))
     groq_model: str = "openai/gpt-oss-20b"
     ai_reads_per_user_per_day: int = 15
     ai_reads_per_day: int = 90

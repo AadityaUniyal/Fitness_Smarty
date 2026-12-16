@@ -100,3 +100,11 @@ def test_name_variants_try_the_name_without_its_description():
     item = meal_reader.RewrittenItem(1, "katori", "moong dal (yellow lentil curry)")
     assert item.name_variants() == ["moong dal (yellow lentil curry)", "moong dal", "yellow lentil curry"]
     assert meal_reader.RewrittenItem(2, "", "roti").name_variants() == ["roti"]
+
+
+def test_the_key_can_be_named_groq(monkeypatch):
+    from app.config import Settings
+
+    monkeypatch.setenv("GROQ", "from-render")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assert Settings(_env_file=None).groq_api_key == "from-render"
