@@ -12,6 +12,8 @@ const NAV = [
   { to: '/her', label: 'Home', end: true },
   { to: '/her/nourish', label: 'Nourish', end: false },
   { to: '/her/cycle', label: 'Cycle', end: false },
+  { to: '/her/patterns', label: 'Meals', end: false },
+  { to: '/her/baby', label: 'Baby', end: false },
 ];
 
 /** Sakhi, the women's section: its own header, look and gate, outside Smarty's layout. */
@@ -40,7 +42,7 @@ export function SakhiLayout() {
                 end={end}
                 className={({ isActive }) =>
                   cx(
-                    'flex-1 rounded-full px-5 py-1.5 text-center text-[15px] font-semibold transition-colors sm:flex-none',
+                    'flex-1 rounded-full px-2.5 py-1.5 text-center text-sm font-semibold transition-colors sm:flex-none sm:px-5 sm:text-[15px]',
                     isActive ? 'bg-plum text-blush' : 'text-plum-soft hover:text-plum',
                   )
                 }

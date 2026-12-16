@@ -33,6 +33,9 @@ class User(Base):
     activity: Mapped[str | None] = mapped_column(String(20))
     goal_kind: Mapped[str | None] = mapped_column(String(10))
     goal_rate_kg_per_week: Mapped[float | None] = mapped_column(Float)
+    # Sakhi: "pregnant" (life_stage_date = due date) or "breastfeeding" (= baby's birth date); see app.her.life_stage.
+    life_stage: Mapped[str | None] = mapped_column(String(15))
+    life_stage_date: Mapped[date | None] = mapped_column(Date)
 
     batches: Mapped[list["LogBatch"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     entries: Mapped[list["LogEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")

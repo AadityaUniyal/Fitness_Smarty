@@ -68,22 +68,22 @@ export function SakhiHomePage() {
         </SoftCard>
       </Link>
 
-      <h2 className="sakhi-display mt-12 mb-4 text-2xl font-semibold">Being built next</h2>
-      <div className="grid gap-5 md:grid-cols-2">
-        <Planned icon={<Baby className="size-5" aria-hidden />} title="Pregnancy and breastfeeding">
-          Energy and protein additions by trimester and month, from ICMR-NIN 2020, in place of weight-loss targets.
-        </Planned>
-        <Planned icon={<Sprout className="size-5" aria-hidden />} title="PCOS-friendly logging">
-          Fibre and protein at each meal, and how regular your meals are. Information only: Sakhi doesn't diagnose or
-          treat PCOS.
-        </Planned>
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <Feature to="/her/patterns" icon={<Sprout className="size-5 text-sage" aria-hidden />} title="Meal patterns">
+          How regularly you eat, with protein and fibre per meal. Useful with PCOS; information only, no prescribed diet.
+        </Feature>
+        <Feature to="/her/baby" icon={<Baby className="size-5 text-rose" aria-hidden />} title="Pregnancy & baby">
+          Calorie and protein targets that follow ICMR-NIN 2020's additions for pregnancy and breastfeeding, with no
+          weight-loss goals.
+        </Feature>
       </div>
 
       <SoftCard tone="petal" className="mt-12">
         <h2 className="sakhi-display text-2xl font-semibold">What Sakhi keeps</h2>
         <p className="mt-2 leading-relaxed text-plum-soft">
           Nourish works out its numbers from the meals already in your Smarty log, each time you open it. Cycle keeps
-          your period dates in an encrypted vault the server can't read. Your data export and account deletion cover
+          your period dates in an encrypted vault the server can't read; a pregnancy or breastfeeding stage is saved
+          with your profile. Your data export and account deletion cover
           both.
         </p>
       </SoftCard>
@@ -104,15 +104,17 @@ function Tag({ tone, children }: { tone: 'live' | 'planned'; children: ReactNode
   );
 }
 
-function Planned({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+function Feature({ to, icon, title, children }: { to: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <SoftCard tone="faint">
-      <Tag tone="planned">Planned</Tag>
-      <h3 className="sakhi-display mt-3 flex items-center gap-2 text-xl font-semibold">
-        {icon}
-        {title}
-      </h3>
-      <p className="mt-2 text-[15px] leading-relaxed text-plum-soft">{children}</p>
-    </SoftCard>
+    <Link to={to} className="group block">
+      <SoftCard className="h-full transition-transform group-hover:-translate-y-0.5">
+        <Tag tone="live">Open now</Tag>
+        <h3 className="sakhi-display mt-3 flex items-center gap-2 text-xl font-semibold">
+          {icon}
+          {title}
+        </h3>
+        <p className="mt-2 text-[15px] leading-relaxed text-plum-soft">{children}</p>
+      </SoftCard>
+    </Link>
   );
 }

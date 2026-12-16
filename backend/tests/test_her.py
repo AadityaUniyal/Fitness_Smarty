@@ -27,7 +27,11 @@ def _profile(client, headers, **changes):
 
 
 def test_adult_woman_is_eligible(client, onboarded):
-    assert client.get("/api/her/status", headers=onboarded).json() == {"eligible": True, "reason": None}
+    assert client.get("/api/her/status", headers=onboarded).json() == {
+        "eligible": True,
+        "reason": None,
+        "life_stage": None,
+    }
 
 
 def test_men_and_unfinished_profiles_are_not_let_in(client, auth):

@@ -25,7 +25,9 @@ The previous version of this project (v1) is kept on the
   daily iron, calcium and folate from your meals against ICMR-NIN 2020 requirements for adult women, and
   suggests up to three everyday foods that would close the gaps within a calorie budget. Its Cycle page
   predicts the next period with a Bayesian model, and the period dates are encrypted in the browser
-  (AES-256-GCM, key derived from a passphrase the server never sees).
+  (AES-256-GCM, key derived from a passphrase the server never sees). In pregnancy or while breastfeeding, the
+  coach switches to ICMR-NIN 2020's energy and protein additions with no weight-loss goal, and a meal-pattern view
+  (useful with PCOS) shows regularity, protein and fibre without prescribing a diet.
 - **Honest data:** 286 of the 1,014 Indian Nutrient Databank recipes have values that look wrong (mostly fried
   foods with all the frying oil counted). Smarty shows a warning on those foods instead of hiding the problem.
 
@@ -397,6 +399,9 @@ frontend/
 - **Sakhi's suggestions have only been tested in simulation**, and on algorithm quality alone: nothing shows that
   people will eat them or that their iron status will change. The targets are for adult women who are not
   pregnant or breastfeeding.
+- **Pregnancy and breastfeeding targets** use ICMR-NIN's population additions on top of a formula estimate; they
+  don't account for weight gain advice, twins, or medical conditions. ICMR-NIN's brief note gives no pregnancy
+  values for iron, calcium or folate, so none are shown.
 - **The period predictor has only been tested in simulation**, built from summary statistics of one app's
   users (Sweden, UK, US; PCOS excluded; ovulatory cycles only). It is not contraception or fertility advice, and
   it will be less accurate for irregular cycles. A forgotten passphrase means the cycle dates are lost.

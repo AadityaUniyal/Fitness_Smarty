@@ -65,6 +65,8 @@ class UserOut(BaseModel):
     activity: Activity | None
     goal_kind: GoalKind | None
     goal_rate_kg_per_week: float | None
+    life_stage: Literal["pregnant", "breastfeeding"] | None = None
+    life_stage_date: date | None = None
 
 
 # ── Foods ──────────────────────────────────────────────────────────────────
@@ -242,9 +244,51 @@ class CoachOut(BaseModel):
     forecast: ForecastOut | None = None
 
 
+class HerLifeStageOut(BaseModel):
+    kind: Literal["pregnant", "breastfeeding"]
+    on: date
+    active: bool
+    label: str
+    energy_kcal: int
+    protein_g: float
+    note: str | None
+    week: int | None = None
+    trimester: int | None = None
+    months: int | None = None
+
+
+class HerLifeStageIn(BaseModel):
+    stage: Literal["pregnant", "breastfeeding"] | None
+    on: date | None = Field(None, description="Due date when pregnant; the baby's birth date when breastfeeding")
+
+
+class HerMealOut(BaseModel):
+    meal: Meal
+    kcal: float
+    protein_g: float
+    fibre_g: float
+    carbs_g: float
+
+
+class HerMealDayOut(BaseModel):
+    date: date
+    meals: list[HerMealOut]
+
+
+class HerMealPatternsOut(BaseModel):
+    days: int
+    logged_days: int
+    fibre_coverage: float | None
+    days_with: dict[str, int]
+    avg_fibre_g: float | None
+    avg_protein_per_main_meal_g: float | None
+    by_day: list[HerMealDayOut]
+
+
 class HerStatusOut(BaseModel):
     eligible: bool
     reason: str | None
+    life_stage: HerLifeStageOut | None = None
 
 
 class HerNutrientOut(BaseModel):
@@ -299,7 +343,7 @@ class HerSuggestionItemOut(BaseModel):
 
 
 class HerSuggestionsOut(BaseModel):
-    status: Literal["not_enough_logs", "no_gap", "closed", "partial", "none_fit"]
+    status: Literal["not_enough_logs", "no_gap", "closed", "partial", "none_fit", "life_stage"]
     days: int
     logged_days: int
     budget_kcal: float

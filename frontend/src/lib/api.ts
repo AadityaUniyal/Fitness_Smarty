@@ -6,7 +6,9 @@ import type {
   Food,
   HerNutrients,
   HerStatus,
+  HerMealPatterns,
   HerSuggestions,
+  LifeStageKind,
   HerVault,
   HerVaultIn,
   LabelItem,
@@ -224,6 +226,9 @@ export const api = {
   herVault: () => request<HerVault>('GET', `/api/her/vault?today=${localToday()}`, undefined, { cache: false }),
   saveHerVault: (body: HerVaultIn) => request<HerVault>('PUT', `/api/her/vault?today=${localToday()}`, body),
   deleteHerVault: () => request<void>('DELETE', '/api/her/vault'),
+  setLifeStage: (stage: LifeStageKind | null, on: string | null) =>
+    request<HerStatus>('PUT', `/api/her/life-stage?today=${localToday()}`, { stage, on }),
+  herMeals: (days: number) => request<HerMealPatterns>('GET', `/api/her/meals?days=${days}&today=${localToday()}`),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

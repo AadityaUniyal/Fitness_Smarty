@@ -23,6 +23,8 @@ export interface User {
   activity: Activity | null;
   goal_kind: GoalKind | null;
   goal_rate_kg_per_week: number | null;
+  life_stage?: LifeStageKind | null;
+  life_stage_date?: string | null;
 }
 
 export interface ProfileIn {
@@ -211,9 +213,43 @@ export interface LabelledMeal {
 }
 
 // ── Sakhi, the women's section ─────────────────────────────────────────────
+export type LifeStageKind = 'pregnant' | 'breastfeeding';
+
+export interface HerLifeStage {
+  kind: LifeStageKind;
+  on: string;
+  active: boolean;
+  label: string;
+  energy_kcal: number;
+  protein_g: number;
+  note: string | null;
+  week: number | null;
+  trimester: number | null;
+  months: number | null;
+}
+
 export interface HerStatus {
   eligible: boolean;
   reason: string | null;
+  life_stage: HerLifeStage | null;
+}
+
+export interface HerMeal {
+  meal: Meal;
+  kcal: number;
+  protein_g: number;
+  fibre_g: number;
+  carbs_g: number;
+}
+
+export interface HerMealPatterns {
+  days: number;
+  logged_days: number;
+  fibre_coverage: number | null;
+  days_with: Record<Meal, number>;
+  avg_fibre_g: number | null;
+  avg_protein_per_main_meal_g: number | null;
+  by_day: { date: string; meals: HerMeal[] }[];
 }
 
 export type HerNutrientKey = 'iron_mg' | 'calcium_mg' | 'folate_ug';
@@ -265,7 +301,7 @@ export type HerSuggestionItem = {
 } & Record<HerNutrientKey, number>;
 
 export interface HerSuggestions {
-  status: 'not_enough_logs' | 'no_gap' | 'closed' | 'partial' | 'none_fit';
+  status: 'not_enough_logs' | 'no_gap' | 'closed' | 'partial' | 'none_fit' | 'life_stage';
   days: number;
   logged_days: number;
   budget_kcal: number;

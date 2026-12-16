@@ -16,6 +16,9 @@ const fmt = (n: number) => (n >= 100 ? Math.round(n).toLocaleString('en-IN') : n
 export function NourishPage() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(7);
   const summary = useAsync(() => api.herNutrients(days), [days]);
+  const status = useAsync(api.herStatus);
+  const stage = status.data?.life_stage;
+  const noTargets = !!stage?.active;
 
   return (
     <div>
@@ -42,8 +45,17 @@ export function NourishPage() {
         ))}
       </div>
 
+      {noTargets && (
+        <SoftCard tone="petal" className="mb-6">
+          <p className="leading-relaxed">
+            You've told Sakhi you're {stage?.kind === 'pregnant' ? 'pregnant' : 'breastfeeding'}. ICMR-NIN's brief note
+            lists no iron, calcium or folate values for this stage, so these are shown without targets. Your doctor or
+            midwife's advice, including any supplements, comes first.
+          </p>
+        </SoftCard>
+      )}
       {summary.data ? (
-        <Summary data={summary.data} />
+        <Summary data={summary.data} noTargets={noTargets} />
       ) : summary.error ? (
         <SakhiError message={summary.error} onRetry={summary.reload} />
       ) : (
@@ -53,7 +65,7 @@ export function NourishPage() {
   );
 }
 
-function Summary({ data }: { data: HerNutrients }) {
+function Summary({ data, noTargets }: { data: HerNutrients; noTargets: boolean }) {
   if (data.logged_days === 0) {
     return (
       <SoftCard className="text-center">
@@ -71,7 +83,13 @@ function Summary({ data }: { data: HerNutrients }) {
       <Coverage coverage={data.coverage} />
       <div className="grid gap-5 md:grid-cols-3">
         {data.nutrients.map((n) => (
-          <NutrientCard key={n.key} nutrient={n} daily={data.daily} loggedDays={data.logged_days} />
+          <NutrientCard
+            key={n.key}
+            nutrient={n}
+            daily={data.daily}
+            loggedDays={data.logged_days}
+            noTargets={noTargets}
+          />
         ))}
       </div>
       <SuggestionsCard days={data.days} />
@@ -99,12 +117,26 @@ export function NutrientCard({
   nutrient: n,
   daily,
   loggedDays,
+  noTargets = false,
 }: {
   nutrient: HerNutrient;
   daily: HerDay[];
   loggedDays: number;
+  noTargets?: boolean;
 }) {
   const avg = n.average ?? 0;
+  if (noTargets) {
+    return (
+      <SoftCard>
+        <h2 className="sakhi-display text-2xl font-semibold">{n.label}</h2>
+        <p className="mt-3">
+          <span className="text-4xl font-bold tracking-tight">{fmt(avg)}</span>{' '}
+          <span className="text-plum-soft">{n.unit} a day</span>
+        </p>
+        <p className="mt-2 text-sm text-plum-soft">Average over {loggedDays} logged {loggedDays === 1 ? 'day' : 'days'}.</p>
+      </SoftCard>
+    );
+  }
   const max = Math.max(n.rda * 1.2, avg);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
   const met = avg >= n.ear;

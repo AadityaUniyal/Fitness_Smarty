@@ -78,6 +78,14 @@ export function SuggestionsCard({ days }: { days: number }) {
 }
 
 function Body({ data }: { data: HerSuggestions }) {
+  if (data.status === 'life_stage') {
+    return (
+      <p className="text-plum-soft">
+        Suggestions are paused while you're pregnant or breastfeeding: they aim at requirements for women who are not.
+        Your doctor's advice, including any supplements, comes first.
+      </p>
+    );
+  }
   if (data.status === 'not_enough_logs') {
     return (
       <p className="text-plum-soft">

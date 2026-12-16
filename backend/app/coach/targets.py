@@ -132,6 +132,47 @@ def compute_target(
     )
 
 
+def life_stage_target(
+    profile: Profile,
+    formula_tdee: float,
+    energy_kcal: int,
+    protein_extra_g: float,
+    stage_label: str,
+    weight_note: str,
+    protein_rda_g_per_kg: float = 0.83,
+) -> WeeklyTarget:
+    """Pregnancy or breastfeeding (see app.her.life_stage): the formula estimate plus ICMR-NIN's addition.
+
+    No deficit or surplus, no adaptive estimate, no smoothing or floor (the target is never below the formula).
+    Protein is ICMR-NIN's RDA (0.83 g/kg) plus the stage's addition. The app's usual 1.6 g/kg is meant to protect
+    muscle during a deficit, and there is no deficit here."""
+    calories = int(round(formula_tdee + energy_kcal, -1))
+    protein_g = int(math.ceil(protein_rda_g_per_kg * profile.weight_kg + protein_extra_g))
+    fat_g = int(round(FAT_CALORIE_SHARE * calories / KCAL_PER_G_FAT))
+    carbs_g = max(0, int(round((calories - protein_g * KCAL_PER_G_PROTEIN - fat_g * KCAL_PER_G_FAT) / KCAL_PER_G_CARB)))
+    reasons = [
+        f"{stage_label}: Smarty doesn't set a weight-loss or weight-gain target now.",
+        f"Your formula estimate is {formula_tdee:,.0f} kcal a day ({weight_note}); ICMR-NIN 2020 adds "
+        f"{energy_kcal} kcal a day at this stage, so your target is {calories:,} kcal.",
+        "Your logged weight isn't used to adjust this, because weight changes in pregnancy and after birth "
+        "aren't a simple calorie balance. Your doctor's advice on weight gain comes first.",
+        f"Protein is {protein_g} g: ICMR-NIN's {protein_rda_g_per_kg} g per kg plus {protein_extra_g:g} g "
+        f"for this stage. Fat is {fat_g} g and carbs fill the rest ({carbs_g} g).",
+    ]
+    return WeeklyTarget(
+        calories=calories,
+        protein_g=protein_g,
+        carbs_g=carbs_g,
+        fat_g=fat_g,
+        goal_rate_kg_per_week=0.0,
+        applied_rate_kg_per_week=0.0,
+        was_clamped=False,
+        was_smoothed=False,
+        hit_floor=False,
+        reasons=reasons,
+    )
+
+
 def _signed_rate(goal: Goal) -> float:
     if goal.kind == "lose":
         return -goal.rate_kg_per_week

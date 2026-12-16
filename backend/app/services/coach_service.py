@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior_tdee, weight_trend
 from app.coach.forecast import ADHERENCE_DAYS, WeightForecast, forecast_weight
+from app.coach.targets import life_stage_target
+from app.her import life_stage as stages
 from app.models import LogEntry, User, WeeklyTarget, WeightEntry
 
 WINDOW_DAYS = 28
@@ -88,9 +90,23 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
         .limit(1)
     )
     profile, estimate = _estimate(db, user, start - timedelta(days=1))
-    target = compute_target(
-        profile, goal_for(user), estimate, previous_calories=previous.calories if previous else None
-    )
+    stage = stages.current(user, start)
+    if stage and stage.active:
+        weight, weight_note = _stage_weight(db, user, stage, profile.weight_kg)
+        stage_profile = profile_for(user, weight, start)
+        target = life_stage_target(
+            stage_profile,
+            prior_tdee(stage_profile)[0],
+            stage.energy_kcal,
+            stage.protein_g,
+            stage.label,
+            weight_note,
+            stages.PROTEIN_RDA_G_PER_KG,
+        )
+    else:
+        target = compute_target(
+            profile, goal_for(user), estimate, previous_calories=previous.calories if previous else None
+        )
     row = WeeklyTarget(
         user_id=user.id,
         week_start=start,
@@ -102,11 +118,26 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
         tdee_sd=round(estimate.sd, 1),
         confidence=estimate.confidence,
         # target.reasons[0] restates the burn estimate, which estimate.explanation already ends with.
-        explanation=[*estimate.explanation, *target.reasons[1:]],
+        explanation=target.reasons if stage and stage.active else [*estimate.explanation, *target.reasons[1:]],
     )
     db.add(row)
     db.commit()
     return row
+
+
+def _stage_weight(db: Session, user: User, stage, current_kg: float) -> tuple[float, str]:
+    """Pregnancy: the last weigh-in before it began, if there is one; otherwise (and after birth) the latest."""
+    if stage.kind == "pregnant":
+        began = stage.on - timedelta(days=stages.PREGNANCY_DAYS)
+        before = db.scalars(
+            select(WeightEntry)
+            .where(WeightEntry.user_id == user.id, WeightEntry.measured_on <= began)
+            .order_by(WeightEntry.measured_on.desc())
+            .limit(1)
+        ).first()
+        if before:
+            return before.weight_kg, f"at your pre-pregnancy weight of {before.weight_kg:.1f} kg"
+    return current_kg, f"at your latest weight of {current_kg:.1f} kg"
 
 
 def weight_forecast(db: Session, user: User, today: date, target_calories: int, history) -> WeightForecast | None:
@@ -115,6 +146,9 @@ def weight_forecast(db: Session, user: User, today: date, target_calories: int, 
     Uses data up to yesterday, as the evaluation did: today's log is usually unfinished, and a half-logged day
     would look like eating under target.
     """
+    stage = stages.current(user, today)
+    if stage and stage.active:
+        return None  # pregnancy and postpartum weight changes aren't energy balance
     as_of = today - timedelta(days=1)
     weights = weights_between(db, user, as_of - timedelta(days=WINDOW_DAYS * 3), as_of)
     intakes = daily_intakes(db, user, as_of - timedelta(days=WINDOW_DAYS), as_of)
