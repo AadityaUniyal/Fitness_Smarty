@@ -86,3 +86,14 @@ of planned days, and not compared to any simulated figure.
   or wrote anything, so no fresh result was seen. The evaluation script now saves each person's result to a
   git-ignored checkpoint (`eval/data/`), keyed by commit, so an interrupted run resumes. The planner, the
   simulated people, the measures and the ship rule are unchanged; the fresh run is repeated from the start.
+- **16 December 2026, after the fresh run (planner 69.8%, exact 70.1%, best logged day 3.5%; rules 1 and 2
+  pass; planner p95 767 ms, so rule 3 fails and the planner does not ship on this run).** While the run was
+  going, the same laptop also ran test suites, production builds and a browser for other work on the project,
+  which the protocol did not intend. As a diagnosis (plans identical, nothing decided from it), the planner was
+  re-timed for the 50 people who were slowest in the run: median 369 ms instead of 958 ms, slowest 614 ms
+  instead of 5,247 ms; for 50 random people the median was 198 ms against 145 ms. Four of those 50 still took
+  more than 500 ms, so a quiet p95 could still fail. Declared before running it: the planner's solve time is
+  measured once more for all 1,000 fresh people with nothing else running, by `eval/retime_planner.py`, on code
+  whose planner, nutrition and evaluation files are unchanged since `d1241db`. It also checks that every plan
+  is identical to the run's. Rule 3 is decided by that p95, rules 1 and 2 keep the results above, there is no
+  further re-run, and both timings are reported. If the p95 is above 500 ms, the planner does not ship.

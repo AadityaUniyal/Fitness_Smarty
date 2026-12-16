@@ -1,0 +1,54 @@
+{
+  "n": 1000,
+  "success_pct": {
+    "planner": 69.8,
+    "exact": 70.1,
+    "best_day": 3.5000000000000004,
+    "template": 0.0
+  },
+  "planner_minus_exact": {
+    "mean": -0.3,
+    "lo": -0.8,
+    "hi": 0.1
+  },
+  "planner_minus_best_day": {
+    "mean": 66.3,
+    "lo": 63.4,
+    "hi": 69.2
+  },
+  "planner_ms": {
+    "p50": 147.6357500002905,
+    "p95": 766.7366450000599
+  },
+  "exact_ms": {
+    "p50": 2353.8962499999343,
+    "p95": 24387.114850000085
+  },
+  "planner_matches_exact_objective_pct": 59.4,
+  "planner_familiar_share_mean": 0.7176422878960131,
+  "success_by_diet_pct": {
+    "veg": {
+      "planner": 50.24711696869851,
+      "exact": 50.74135090609555,
+      "best_day": 2.6359143327841847
+    },
+    "non_veg": {
+      "planner": 100.0,
+      "exact": 100.0,
+      "best_day": 4.8346055979643765
+    }
+  },
+  "protein_ratio_mean": {
+    "planner": 0.941008696660748,
+    "best_day": 0.7176852604315856
+  },
+  "ship_rule": {
+    "within_3_of_exact": true,
+    "beats_best_day_by_10": true,
+    "p95_ms_at_most_500": false
+  },
+  "ship": false,
+  "exact_ships_instead": false,
+  "commit": "d1241db",
+  "set": "fresh"
+}
