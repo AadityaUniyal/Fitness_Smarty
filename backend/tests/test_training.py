@@ -209,3 +209,22 @@ def test_exercise_feedback_and_pain_safety(client, onboarded):
     export = client.get("/api/me/export", headers=onboarded).json()
     assert len(export["exercise_feedback"]) == 1
     assert export["exercise_feedback"][0]["rating"] == "pain"
+
+
+def test_contextual_bandit_and_rir_calibration():
+    from app.training.recommend import ContextualBandit, doubly_robust_ope
+    from app.training.strength import estimate_rir_bias, track_calibrated
+
+    bandit = ContextualBandit(dim=3, l2=1.0)
+    for _ in range(25):
+        bandit.update((1.0, 1.0, 0.0), 1.0)
+        bandit.update((1.0, 0.0, 1.0), 0.0)
+    assert bandit.predict_mean((1.0, 1.0, 0.0)) > bandit.predict_mean((1.0, 0.0, 1.0))
+    assert doubly_robust_ope([(0.5, 1.0, 1.0, 0.8), (0.5, 0.0, 0.0, 0.2)]) > 0.5
+
+    # Lifter reports 0 RIR on set 1 yet completes the same reps on set 2 -> negative bias detected
+    d1 = date(2026, 1, 1)
+    logs = [SetLog(d1, 60.0, 8, 0), SetLog(d1, 60.0, 8, 0)]
+    assert estimate_rir_bias(logs) == -1.0
+    states = track_calibrated(logs)
+    assert len(states) == 1

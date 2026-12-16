@@ -76,11 +76,45 @@ class StrengthState:
         return StrengthState(level, self.slope, p11, p12, p22, day, self.sessions)
 
 
-def _session_observation(sets: list[SetLog]) -> tuple[float, float]:
+def _session_observation(sets: list[SetLog], rir_bias: float = 0.0) -> tuple[float, float]:
     best = max(sets, key=lambda s: epley(s.weight_kg, s.reps + s.rir))
-    to_failure = best.reps + best.rir
+    to_failure = max(0.0, best.reps + best.rir - rir_bias)
     sd = HIGH_REP_OBS_SD if to_failure > HIGH_REPS else OBS_SD
     return math.log(epley(best.weight_kg, to_failure)), sd**2
+
+
+def estimate_rir_bias(history: list[SetLog]) -> float:
+    """Estimate systematic RIR under-reporting (negative bias) from constant-load multi-set sessions.
+
+    If a lifter logs 0 RIR on set 1 yet completes at least as many reps on set 2 at the same load,
+    they likely had ~1 rep more in reserve than reported (bias = -1.0).
+    """
+    by_day: dict[date, list[SetLog]] = {}
+    for s in history:
+        if s.weight_kg > 0 and s.reps > 0:
+            by_day.setdefault(s.day, []).append(s)
+    signals: list[float] = []
+    for sets in by_day.values():
+        if len(sets) < 2:
+            continue
+        s1, s2 = sets[0], sets[1]
+        if abs(s1.weight_kg - s2.weight_kg) < 1e-6 and s1.rir == 0 and s2.reps >= s1.reps:
+            signals.append(-1.0)
+    if not signals:
+        return 0.0
+    return max(-1.0, min(0.0, sum(signals) / len(signals)))
+
+
+def track_calibrated(history: list[SetLog]) -> list[StrengthState]:
+    """Kalman tracker with per-user RIR-bias calibration."""
+    bias = estimate_rir_bias(history)
+    if bias == 0.0:
+        return track(history)
+    calibrated = [
+        SetLog(s.day, s.weight_kg, s.reps, max(0, int(round(s.rir - bias))))
+        for s in history
+    ]
+    return track(calibrated)
 
 
 def track(history: list[SetLog]) -> list[StrengthState]:

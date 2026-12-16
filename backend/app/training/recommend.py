@@ -135,3 +135,46 @@ def choose(
             best_draw = draw
             best = ex
     return best
+
+
+class ContextualBandit:
+    """Diagonal Linear Thompson Sampling over (user, exercise) context features."""
+
+    def __init__(self, dim: int = 5, l2: float = 1.0) -> None:
+        self.dim = dim
+        self.prec = [l2] * dim  # diagonal precision (1 / variance)
+        self.b = [0.0] * dim
+
+    def _mean_and_sd(self) -> tuple[list[float], list[float]]:
+        mean = [self.b[i] / self.prec[i] for i in range(self.dim)]
+        sd = [1.0 / (self.prec[i] ** 0.5) for i in range(self.dim)]
+        return mean, sd
+
+    def predict_mean(self, x: tuple[float, ...]) -> float:
+        mean, _ = self._mean_and_sd()
+        return sum(m * xi for m, xi in zip(mean, x, strict=True))
+
+    def update(self, x: tuple[float, ...], reward: float) -> None:
+        for i, xi in enumerate(x):
+            self.prec[i] += xi * xi
+            self.b[i] += reward * xi
+
+    def choose(self, candidates: list[Exercise], features_fn, rng: random.Random) -> Exercise:
+        if len(candidates) == 1:
+            return candidates[0]
+        mean, sd = self._mean_and_sd()
+        theta = [rng.gauss(m, s) for m, s in zip(mean, sd, strict=True)]
+        return max(candidates, key=lambda ex: sum(t * xi for t, xi in zip(theta, features_fn(ex), strict=True)))
+
+
+def doubly_robust_ope(
+    events: list[tuple[float, float, float, float]],
+) -> float:
+    """Doubly Robust Offline Policy Evaluation over (logging_prob, target_prob, reward, q_hat)."""
+    if not events:
+        return 0.0
+    total = 0.0
+    for p_log, p_tgt, reward, q_hat in events:
+        iw = min(10.0, p_tgt / max(1e-4, p_log))
+        total += q_hat + iw * (reward - q_hat)
+    return total / len(events)
