@@ -7,13 +7,13 @@ import { Card, PageHeader } from '@/components/ui';
 const ISSUES = 'https://github.com/AadityaUniyal/Fitness_Smarty/issues';
 
 // Every claim here is checked against the code and the hosting setup. Change this page when either changes
-// (for example a new table, a new host, or sending anything to an AI service).
+// (for example a new table, a new host, or sending more to an AI service).
 export function PrivacyPage() {
   return (
     <div>
       <PageHeader
         title="Privacy"
-        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 16 December 2026."
+        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 17 December 2026."
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="What the server stores" tone="cream">
@@ -57,13 +57,31 @@ export function PrivacyPage() {
             <li>API server: Render, in Singapore. Website: Vercel.</li>
             <li>Everything travels over HTTPS. The hosts keep their own standard server logs, such as IP addresses.</li>
             <li>
-              No ads, no analytics or tracking scripts, and no cookies. Fonts come from Smarty’s own site. Nothing you
-              log is sent to an AI service, and nothing is sold or shared.
+              No ads, no analytics or tracking scripts, and no cookies. Fonts come from Smarty’s own site. Nothing is
+              sold or shared.
             </li>
             <li>
-              To slow down repeated sign-in attempts, the server keeps your IP address in memory while it runs. It is
-              never written to the database.
+              To slow down repeated sign-in attempts, the database keeps your IP address next to a counter. Entries
+              with no attempts for a day are deleted the next time the server starts.
             </li>
+          </List>
+        </Card>
+
+        <Card title="The “Ask AI” button" tone="cream">
+          <List>
+            <li>
+              When Smarty can’t find a food you typed, it can offer to ask an AI. Nothing is sent unless you press{' '}
+              <b>Ask AI</b>.
+            </li>
+            <li>
+              Then only the meal text you typed goes to Groq, an AI service in the USA, to be rewritten as a food list.
+              Your name, email and the rest of your log are not sent.
+            </li>
+            <li>
+              Groq’s policy says it does not keep requests by default, but may log them for up to 30 days to fix faults
+              or investigate abuse.
+            </li>
+            <li>The foods and amounts still come from Smarty’s own database, and you check them before saving.</li>
           </List>
         </Card>
 

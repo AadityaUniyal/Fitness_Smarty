@@ -17,6 +17,7 @@ describe('privacy page', () => {
     expect(screen.getByRole('heading', { name: 'Privacy' })).toBeInTheDocument();
     expect(screen.getByText(/Neon Postgres, in Singapore/)).toBeInTheDocument();
     expect(screen.getByText(/server holds only the encrypted copy/)).toBeInTheDocument();
+    expect(screen.getByText(/only the meal text you typed goes to Groq/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/AadityaUniyal/Fitness_Smarty/issues',

@@ -122,6 +122,8 @@ class ParseIn(BaseModel):
 class ParseOut(BaseModel):
     items: list[ParsedItemOut]
     totals: Nutrients
+    # Whether this server can offer "Ask AI" for foods the parser couldn't find.
+    ai_available: bool = False
 
 
 # ── Food log ───────────────────────────────────────────────────────────────

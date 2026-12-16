@@ -57,7 +57,8 @@ def item_texts(split: str, catalog: Catalog) -> list[tuple[str, list[str]]]:
     return out
 
 
-def evaluate(split: str, catalog: Catalog, path: Path = CASES) -> dict:
+def evaluate(split: str, catalog: Catalog, path: Path = CASES, parse=parse_meal) -> dict:
+    """`parse(text, catalog)` defaults to the shipped parser; the AI reader evaluation passes its own."""
     cases = load_cases(split, path)
     stats = {
         "cases": len(cases),
@@ -73,7 +74,7 @@ def evaluate(split: str, catalog: Catalog, path: Path = CASES) -> dict:
     failures = []
     outcomes = []  # (case index, top-1 food right) per item, in order, for paired comparisons
     for ci, case in enumerate(cases):
-        parsed = parse_meal(case["text"], catalog)
+        parsed = parse(case["text"], catalog)
         expected = case["items"]
         stats["items"] += len(expected)
         if len(parsed) == len(expected):

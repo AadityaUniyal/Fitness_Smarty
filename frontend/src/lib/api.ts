@@ -224,6 +224,8 @@ export const api = {
 
   searchFoods: (text: string, limit = 8) => request<Food[]>('GET', `/api/foods/search?q=${q(text)}&limit=${limit}`),
   parseMeal: (text: string) => request<ParseOut>('POST', '/api/foods/parse', { text }),
+  /** Only when the user asks: the meal text goes to the server's AI reader (Groq). */
+  parseMealWithAI: (text: string) => request<ParseOut>('POST', '/api/foods/parse/ai', { text }),
   food: (code: string) => request<Food>('GET', `/api/foods/${q(code)}`),
 
   addToLog: (body: LogIn) => request<LogEntry[]>('POST', '/api/log', body),

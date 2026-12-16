@@ -74,6 +74,8 @@ export interface ParsedItem {
 export interface ParseOut {
   items: ParsedItem[];
   totals: Nutrients;
+  /** The server can offer "Ask AI" for foods the parser couldn't find. */
+  ai_available?: boolean;
 }
 
 /** What the parser suggested for an item that came from a typed meal, saved next to the user's choice

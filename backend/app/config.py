@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     # that appends the caller's address last). Empty picks by platform. The leftmost X-Forwarded-For entry is
     # written by the client and is never used.
     client_ip_source: str = ""
+    # Optional AI meal reader (app/ai/meal_reader.py). Without a key the "Ask AI" button stays hidden. The caps
+    # keep use inside Groq's free tier: requests per signed-in user per day, and for the whole server per day.
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-20b"
+    ai_reads_per_user_per_day: int = 15
+    ai_reads_per_day: int = 90
 
     @field_validator("database_url")
     @classmethod

@@ -1,6 +1,6 @@
-import { Pencil, Plus, Search, Trash2, WifiOff } from 'lucide-react';
+import { Pencil, Plus, Search, Sparkles, Trash2, WifiOff } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DraftRow } from '@/components/DraftRow';
 import { Mascot } from '@/components/Mascot';
 import {
@@ -117,6 +117,9 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
   const [recents, setRecents] = useState(() => rankRecents(recentFoods()).slice(0, 8));
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
+  // After a read the parser couldn't fully match: the text and the drafts an AI read would replace.
+  const [aiOffer, setAiOffer] = useState<{ said: string; keys: string[]; missing: number } | null>(null);
+  const [asking, setAsking] = useState(false);
   const suggestions = useSuggestions(text, online && open);
   const showList = open && suggestions.length > 0;
   const started = useRef(false);
@@ -137,18 +140,45 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
     setOpen(false);
     setError(null);
     setNotice(null);
+    setAiOffer(null);
     try {
       const parsed = await api.parseMeal(said);
+      const drafts = parsed.items.map(draftFromParsed);
+      const missing = parsed.items.filter((i) => !i.food).length;
+      if (parsed.ai_available && (missing > 0 || drafts.length === 0)) {
+        setAiOffer({ said, keys: drafts.map((d) => d.key), missing });
+      }
       if (parsed.items.length === 0) {
         setError('No foods found in that. Separate foods with commas, like “2 roti, dal, salad”, or search the database.');
         return;
       }
-      setItems((list) => [...list, ...parsed.items.map(draftFromParsed)]);
+      setItems((list) => [...list, ...drafts]);
       setText('');
     } catch (err) {
       setError(messageOf(err));
     } finally {
       setParsing(false);
+    }
+  }
+
+  async function askAI() {
+    if (!aiOffer || asking) return;
+    setAsking(true);
+    setError(null);
+    try {
+      const parsed = await api.parseMealWithAI(aiOffer.said);
+      if (parsed.items.length === 0) {
+        setError('The AI found no foods in that either. Try searching the database.');
+        return;
+      }
+      const replaced = new Set(aiOffer.keys);
+      setItems((list) => [...list.filter((i) => !replaced.has(i.key)), ...parsed.items.map(draftFromParsed)]);
+      setText('');
+      setAiOffer(null);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setAsking(false);
     }
   }
 
@@ -209,6 +239,7 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
       );
       setItems([]);
       setText('');
+      setAiOffer(null);
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -374,6 +405,28 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
 
       <div className="mt-3 space-y-3">
         <InlineError message={error} />
+        {aiOffer && online && (
+          <div className="animate-pop-in rounded-xl border-2 border-ink bg-blue-soft px-3 py-2.5 text-sm">
+            <p className="font-bold">
+              {aiOffer.missing === 0 || aiOffer.keys.length === 0
+                ? 'Smarty couldn’t read that meal.'
+                : `Smarty couldn’t find ${aiOffer.missing === 1 ? 'one of these foods' : `${aiOffer.missing} of these foods`}.`}{' '}
+              Ask AI to read it again?
+            </p>
+            <p className="mt-0.5 text-ink-soft">
+              Only the text you typed is sent to Groq, an AI service. Foods and amounts still come from Smarty’s
+              database, and you check them before saving. <Link to="/privacy" className="font-semibold underline">Privacy</Link>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" loading={asking} onClick={() => void askAI()}>
+                <Sparkles className="size-4" aria-hidden /> Ask AI
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAiOffer(null)}>
+                No thanks
+              </Button>
+            </div>
+          </div>
+        )}
         {notice && (
           <p role="status" className="animate-pop-in rounded-xl border-2 border-ink bg-lime px-3 py-2 text-sm font-bold">
             {notice}
