@@ -25,6 +25,11 @@ Parameters:
   MemoryMb:
     Type: Number
     Default: 1024
+  DebugForwarded:
+    Type: String
+    AllowedValues: ["0", "1"]
+    Default: "0"
+    Description: '"1" turns on /debug/forwarded for the client-IP check; turn it off afterwards'
   ReservedConcurrency:
     Type: Number
     Default: 0
@@ -77,6 +82,7 @@ Resources:
           CORS_ORIGINS: !Ref CorsOrigins
           DATABASE_URL: !Ref DatabaseUrl
           JWT_SECRET: !Ref JwtSecret
+          DEBUG_FORWARDED: !Ref DebugForwarded
 
   Url:
     Type: AWS::Lambda::Url
