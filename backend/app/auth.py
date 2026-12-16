@@ -60,7 +60,20 @@ def get_current_user(
     # (SQLite reuses the highest id after a delete), so it must not open this one.
     if user is None or issued_at < int(_as_utc(user.created_at).timestamp()):
         raise _unauthorized()
+    if user.sessions_valid_from is not None and issued_at < int(_as_utc(user.sessions_valid_from).timestamp()):
+        raise _unauthorized("You were signed out, please sign in again")
     return user
+
+
+def revoke_sessions(user: User) -> str:
+    """Refuse every token issued so far and return a fresh one for the device that asked.
+
+    Token times are whole seconds, so the cut-off is the current second rounded down: the new token (issued in
+    the same second) stays valid, and so would another token issued in that same second, which is accepted.
+    """
+    now = datetime.now(UTC).replace(microsecond=0)
+    user.sessions_valid_from = now
+    return create_access_token(user.id)
 
 
 def _as_utc(moment: datetime) -> datetime:

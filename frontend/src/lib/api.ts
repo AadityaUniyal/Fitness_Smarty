@@ -205,6 +205,9 @@ export const api = {
   saveProfile: (body: ProfileIn) => request<User>('PUT', `/api/me/profile?today=${localToday()}`, body),
   exportData: () => request<unknown>('GET', '/api/me/export'),
   deleteAccount: () => request<void>('DELETE', '/api/me?confirm=DELETE'),
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    request<TokenOut>('PUT', '/api/me/password', body),
+  signOutEverywhere: () => request<TokenOut>('POST', '/api/me/sessions/revoke'),
 
   today: () => request<TodayView>('GET', `/api/today?today=${localToday()}`),
   coach: () => request<Coach>('GET', `/api/coach?today=${localToday()}`),

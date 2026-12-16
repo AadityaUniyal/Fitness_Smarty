@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProfileForm } from '@/components/ProfileForm';
+import { SessionsCard } from '@/components/SessionsCard';
 import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
 import { canOpenSakhi } from '@/her/eligibility';
 import { api, messageOf } from '@/lib/api';
@@ -76,6 +77,7 @@ export function MePage() {
               Sign out
             </Button>
           </Card>
+          <SessionsCard isDemo={user.is_demo} />
           <DataCard />
           <Card title="Help measure Smarty" tone="sun">
             <p className="text-sm leading-relaxed">

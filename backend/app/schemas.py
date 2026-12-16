@@ -29,6 +29,18 @@ class RegisterIn(BaseModel):
         return password
 
 
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _fits_bcrypt(cls, password: str) -> str:
+        if len(password.encode()) > PASSWORD_MAX_BYTES:
+            raise ValueError(f"Password is too long (at most {PASSWORD_MAX_BYTES} bytes)")
+        return password
+
+
 class LoginIn(BaseModel):
     email: EmailStr
     password: str

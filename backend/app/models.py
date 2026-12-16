@@ -25,6 +25,8 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Tokens issued before this moment are refused: set by a password change or "sign out everywhere".
+    sessions_valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Profile — null until onboarding is finished.
     sex: Mapped[str | None] = mapped_column(String(10))

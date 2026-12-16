@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.age import is_adult, latest_adult_birth_year
-from app.auth import get_current_user
+from app.auth import get_current_user, hash_password, revoke_sessions, verify_password
 from app.db import get_db
 from app.models import (
     CardioSession,
@@ -22,13 +22,16 @@ from app.models import (
     WeightEntry,
     WorkoutSet,
 )
+from app.ratelimit import rate_limit
 from app.routers.dates import client_today
 from app.schemas import (
     CardioSessionOut,
     DailyMetricOut,
     HerVaultOut,
     LogEntryOut,
+    PasswordChangeIn,
     ProfileIn,
+    TokenOut,
     TrainingProfileOut,
     UserOut,
     WeightOut,
@@ -36,6 +39,7 @@ from app.schemas import (
 from app.services.coach_service import reset_current_target
 
 router = APIRouter(prefix="/api/me", tags=["account"])
+password_limit = rate_limit("password", capacity=5, per_seconds=300)
 
 
 @router.get("", response_model=UserOut)
@@ -150,6 +154,32 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
             for p in meal_plans
         ],
     }
+
+
+@router.put("/password", response_model=TokenOut, dependencies=[Depends(password_limit)])
+def change_password(body: PasswordChangeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Change the password and sign out every other device. Returns a new token for this one.
+
+    A wrong current password is a 403, not a 401: a 401 tells the app the session itself has ended.
+    """
+    if user.is_demo:
+        raise HTTPException(403, "Demo accounts have no password. Create an account to set one.")
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(403, "Your current password is wrong")
+    if body.new_password == body.current_password:
+        raise HTTPException(422, "Choose a new password that differs from the current one")
+    user.password_hash = hash_password(body.new_password)
+    token = revoke_sessions(user)
+    db.commit()
+    return TokenOut(access_token=token)
+
+
+@router.post("/sessions/revoke", response_model=TokenOut)
+def sign_out_everywhere(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Sign out every device, including ones you no longer have. Returns a new token for this one."""
+    token = revoke_sessions(user)
+    db.commit()
+    return TokenOut(access_token=token)
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
