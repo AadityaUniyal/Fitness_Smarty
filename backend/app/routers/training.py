@@ -85,7 +85,7 @@ def swap(body: SwapIn, user: User = Depends(get_current_user), db: Session = Dep
 def feedback(body: ExerciseFeedbackIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Record per-day feedback for an exercise (idempotent per user, exercise, day).
 
-    'pain' never feeds the recommender: it adds the exercise to `avoid` at once.
+    'pain' adds the exercise to `avoid` at once.
     """
     if body.exercise_key not in BY_KEY:
         raise HTTPException(422, "Unknown exercise")

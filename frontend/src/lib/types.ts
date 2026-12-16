@@ -428,6 +428,8 @@ export interface TrainingProgram {
   next_day: number;
   trained_days_total: number;
   weekly_cardio_minutes?: number;
+  week_sessions_done?: number;
+  week_sessions_planned?: number;
   diet: {
     current: string | null;
     suggested: 'lose' | 'maintain' | 'gain';

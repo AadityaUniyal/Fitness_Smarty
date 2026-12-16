@@ -1,7 +1,7 @@
 {
-  "name": "Smarty: Indian food log and adaptive coach",
+  "name": "Smarty: gym trainer and diet planner",
   "short_name": "Smarty",
-  "description": "Log Indian meals the way you say them; calorie targets that adapt to your weigh-ins.",
+  "description": "Workouts, meal plans and food tracking for Indian diets, adapted to you.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

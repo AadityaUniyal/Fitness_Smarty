@@ -1,6 +1,0 @@
-{
-  "seed": 95000,
-  "events": 1500,
-  "dr_value_contextual_bandit": 0.9754,
-  "dr_value_fixed": 0.8537
-}

@@ -113,14 +113,15 @@ function Hero({ onDemo, busy }: { onDemo: () => void; busy: boolean }) {
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 md:grid-cols-2 md:py-20">
         <div>
           <p className="inline-block -rotate-2 rounded-full border-2 border-ink bg-sun px-3 py-1 text-sm font-extrabold shadow-pop-sm">
-            Indian food log + adaptive coach
+            Gym trainer + diet planner
           </p>
           <h1 className="mt-5 text-6xl leading-[0.95] font-extrabold tracking-tight sm:text-7xl">
             Bolo <span className="bg-pink px-2 [box-decoration-break:clone]">kya</span> khaaya.
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed">
-            Type your meal the way you’d say it. Smarty finds each dish in the Indian Nutrient Databank, works out the
-            katori and the plate, and every Monday resets your calorie target from your own weigh-ins.
+            Smarty builds your workouts, plans your meals for your goal, and adjusts both from what you lift, eat and
+            weigh. Log food the way you’d say it: it finds each dish in the Indian Nutrient Databank and works out the
+            katori and the plate.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button size="lg" onClick={onDemo} loading={busy}>

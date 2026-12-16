@@ -82,15 +82,3 @@ def test_staples_only_catalog_still_works():
     catalog = get_catalog()
     assert catalog.match("doodh")[0].food.code == "USDA171265"
     assert catalog.search("bana")[0].food.code == "USDA173944"
-
-
-def test_ips_stage2_ranker_learns_from_debiased_examples():
-    from app.nutrition.ranker import RankExample, extract_features, fit_ips_ranker
-
-    pos = extract_features("paneer", "paneer", trigram_score=0.95, alias_hit=True, user_count=3)
-    neg = extract_features("paneer", "paneer tikka masala", trigram_score=0.5, alias_hit=False, user_count=0)
-    weights = fit_ips_ranker(
-        [RankExample(pos, 1.0, position=2), RankExample(neg, 0.0, position=0)] * 20,
-        epochs=150,
-    )
-    assert weights.score(pos) > weights.score(neg)

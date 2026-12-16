@@ -5,9 +5,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.training.exercises import BY_KEY, EXERCISES, candidates
+from app.training.exercises import BY_KEY, EXERCISES
 from app.training.program import SPLITS, build_program
-from app.training.recommend import choose, posterior, week_rng
 from app.training.strength import SetLog, autoregulate, epley, load_for, prescribe, track
 
 
@@ -113,6 +112,9 @@ def test_trainer_flow(client, onboarded):
     assert again["prescription"]["weight_kg"] == autoregulate(60, 4, 2, increment)  # 2 spare: heavier
     assert again["e1rm"]["e1rm"] == pytest.approx(epley(60, 14), rel=0.01)
     assert program["next_day"] == 2
+    # The Train ring: yesterday counts this week unless today is Monday.
+    assert program["week_sessions_planned"] == 3
+    assert program["week_sessions_done"] == (1 if date.today().weekday() > 0 else 0)
 
     hist = client.get(f"/api/training/history?exercise={first['key']}", headers=onboarded).json()
     assert len(hist["sessions"]) == 1 and len(hist["trend"]) == 1
@@ -167,22 +169,6 @@ def test_beginner_prescriptions_use_the_planned_reserve(client, onboarded):
     assert first["rir"] == 3 and first["prescription"]["rir"] == 3
 
 
-def test_recommender_posterior_and_week_rng():
-    opts = candidates("squat", "gym", 2, set())
-    post = posterior(
-        None,
-        1,
-        "full_a:squat",
-        user_counts={"goblet_squat": (12, 0), "back_squat": (0, 12)},
-        pop_counts={"back_squat": (20, 0)},  # population prior should be overridden by user's 12 failures
-    )
-    assert post["goblet_squat"][0] > post["goblet_squat"][1]
-    assert post["back_squat"][1] > post["back_squat"][0]
-    rng1 = week_rng(42, date(2026, 12, 14))  # Monday
-    rng2 = week_rng(42, date(2026, 12, 16))  # Wednesday same ISO week
-    assert choose(opts, post, rng1).key == choose(opts, post, rng2).key
-
-
 def test_exercise_feedback_and_pain_safety(client, onboarded):
     _setup(client, onboarded)
     today = date.today().isoformat()
@@ -211,16 +197,8 @@ def test_exercise_feedback_and_pain_safety(client, onboarded):
     assert export["exercise_feedback"][0]["rating"] == "pain"
 
 
-def test_contextual_bandit_and_rir_calibration():
-    from app.training.recommend import ContextualBandit, doubly_robust_ope
+def test_rir_calibration():
     from app.training.strength import estimate_rir_bias, track_calibrated
-
-    bandit = ContextualBandit(dim=3, l2=1.0)
-    for _ in range(25):
-        bandit.update((1.0, 1.0, 0.0), 1.0)
-        bandit.update((1.0, 0.0, 1.0), 0.0)
-    assert bandit.predict_mean((1.0, 1.0, 0.0)) > bandit.predict_mean((1.0, 0.0, 1.0))
-    assert doubly_robust_ope([(0.5, 1.0, 1.0, 0.8), (0.5, 0.0, 0.0, 0.2)]) > 0.5
 
     # Lifter reports 0 RIR on set 1 yet completes the same reps on set 2 -> negative bias detected
     d1 = date(2026, 1, 1)

@@ -375,58 +375,6 @@ export function ProgressBar({
   );
 }
 
-/** Chunky calorie ring. */
-export function Ring({
-  value,
-  max,
-  size = 180,
-  children,
-  label,
-}: {
-  value: number;
-  max: number;
-  size?: number;
-  children?: ReactNode;
-  label: string;
-}) {
-  const stroke = 18;
-  const r = (size - stroke) / 2 - 4;
-  const circumference = 2 * Math.PI * r;
-  const share = max > 0 ? Math.min(value / max, 1) : 0;
-  const over = value > max;
-  return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg
-        width={size}
-        height={size}
-        viewBox={`0 0 ${size} ${size}`}
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={Math.round(max)}
-        aria-valuenow={Math.round(value)}
-      >
-        <circle cx={size / 2} cy={size / 2} r={r + stroke / 2 + 1} fill="none" stroke="#121212" strokeWidth="2.5" />
-        <circle cx={size / 2} cy={size / 2} r={r - stroke / 2 - 1} fill="none" stroke="#121212" strokeWidth="2.5" />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ffffff" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={over ? '#ff4d3d' : '#c6f432'}
-          strokeWidth={stroke}
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - share)}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1)' }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
-    </div>
-  );
-}
-
 // ── Error boundary ─────────────────────────────────────────────────────────
 interface BoundaryState {
   error: Error | null;

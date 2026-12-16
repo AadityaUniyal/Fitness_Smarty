@@ -232,7 +232,7 @@ class WorkoutSet(Base):
 
 
 class ExerciseFeedback(Base):
-    """Per-day exercise rating in a program slot; feeds the Thompson-sampling recommender."""
+    """Per-day exercise rating in a program slot, kept for future recommendations; 'pain' adds the exercise to avoid."""
 
     __tablename__ = "exercise_feedback"
     __table_args__ = (UniqueConstraint("user_id", "exercise_key", "rated_on", name="uq_exercise_feedback_user_ex_day"),)

@@ -1,7 +1,8 @@
-# Smarty: Indian food log and adaptive calorie coach
+# Smarty: gym trainer and diet planner
 
-Smarty lets you log Indian meals the way you would say them, and sets your calorie target from what your
-own weigh-ins show you burn.
+Smarty builds your workouts, plans and tracks your diet for your goal, and adjusts both from what you lift, eat
+and weigh. It is built for Indian food: you log meals the way you would say them. Women get every feature plus
+**Sakhi**, a separate section with cycle-aware care.
 
 **Live:** [smartyfit.vercel.app](https://smartyfit.vercel.app). Click **Try the demo** for an
 account with 8 weeks of simulated history (no sign-up). The API runs on a free Render instance that sleeps
@@ -69,7 +70,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | 69.8% of simulated plans meet the targets; vegetarian 50%, always short on protein | Good for non-vegetarians; vegetarian high-protein targets usually can't be met from the food table |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
-| Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the exercise recommender didn't ship (no significant gain) |
+| Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site | Solid for a student project |
 
 **Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
@@ -362,42 +363,12 @@ for 2–3 full-body days for beginners, and the Schoenfeld, Ogborn and Krieger m
 muscle (dose-response resolved up to about 10 sets). Rep ranges, rest times and reserve targets are common
 coaching defaults, not study findings.
 
-### Exercise recommender (simulation, 2,000 fresh users over 12 weeks)
-
-Thompson sampling (`Beta–Bernoulli` per user, slot, and exercise, with a capped population prior) was compared
-against the fixed ranking, random valid selection, and epsilon-greedy (`ε = 0.15`) in
-[backend/eval/run_recommender_eval.py](backend/eval/run_recommender_eval.py). Simulated preferences and
-dropout hazards are **assumptions**, not measured from real users.
-
-| Method | Mean sessions (12 wk) | Mean regret | Disliked repeat rate |
-|---|---|---|---|
-| Thompson sampling | 13.18 | 5.49 | **52.1%** |
-| Fixed ranking | 12.97 | 6.89 | 64.9% |
-| Random | 12.94 | 7.00 | 53.9% |
-| Epsilon-greedy | **13.46** | **4.97** | 53.6% |
-
-The pre-registered ship rule required Thompson sampling to beat the fixed ranking on 12-week sessions with a
-95% bootstrap CI excluding 0. On the fresh split the difference was **+0.21 sessions** (95% CI **−0.004 to
-+0.414**), so **`ship` was false** and **`program_view` keeps the fixed ranking** for now. The feedback
-endpoint (`POST /api/training/feedback`) and safety rule (rating `"pain"` immediately adds the exercise to
-`avoid` and never feeds the model) are live so real preference data can be collected. Result file:
-[backend/eval/results/recommender_fresh.json](backend/eval/results/recommender_fresh.json).
-
-A contextual extension (`ContextualBandit` with Diagonal Linear Thompson Sampling and Doubly Robust Offline
-Policy Evaluation in [backend/eval/run_contextual_ope.py](backend/eval/run_contextual_ope.py)) achieved
-**0.9754** DR-estimated value vs **0.8537** for the fixed ranking on 1,500 simulated contextual events
-([contextual_ope.json](backend/eval/results/contextual_ope.json)), and awaits real `exercise_feedback` volume.
-
-### API latency & Stage-2 IPS food re-ranker
+### API latency
 
 - **In-process API benchmark** ([backend/eval/bench_api.py](backend/eval/bench_api.py), 100 requests each):
   `/api/foods/search` **p50 6.75 ms / p95 9.08 ms** (130.3 rps); `/api/foods/parse` **p50 7.51 ms / p95 10.1 ms**
   (124.1 rps); `/api/log` **p50 15.36 ms / p95 21.3 ms** (61.4 rps). Live route and model-inference p50/p95
   metrics are exposed at `GET /metrics`.
-- **Stage-2 IPS food re-ranker** ([backend/app/nutrition/ranker.py](backend/app/nutrition/ranker.py),
-  [backend/eval/train_ranker.py](backend/eval/train_ranker.py)): L2-regularized logistic ranker with Inverse
-  Propensity Scoring position debiasing over `TrigramIndex` candidates (`95.5%` Top-1, `97.7%` Recall@5,
-  `p95 10.9 ms` on `test`; hand-tuned scorer remains primary until 400+ contributed `labelled_meals` arrive).
 
 ## Food data
 
@@ -538,10 +509,7 @@ python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer prog
 python -m eval.run_planner_eval --set fresh    # daily meal planner vs exact vs logged days (needs scipy)
 python -m eval.retime_planner --checkpoint eval/data/planner_fresh_<commit>.jsonl  # planner time, quiet machine
 python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
-python -m eval.run_recommender_eval --set fresh # exercise recommender vs baselines
 python -m eval.run_activity_coach_eval --set fresh # activity-aware TDEE covariate
-python -m eval.train_ranker                    # Stage-2 IPS food re-ranker (dev -> test)
-python -m eval.run_contextual_ope              # Doubly Robust OPE for contextual bandit
 python -m eval.bench_api                       # API p50/p95 latency benchmark
 
 cd ../frontend
@@ -558,14 +526,14 @@ backend/
   app/
     routers/        auth, profile, foods (search + parse), log (idempotent writes, correction capture),
                     weights, coach (incl. opt-in phase flag), labels (blind labelling), her, training, activity
-    nutrition/      catalog (matching), trigram index, IPS Stage-2 ranker, parser, portions
+    nutrition/      catalog (matching), trigram index, parser, portions
     coach/          profile formula, weight trend, expenditure (regression + activity covariate), targets,
                     weight forecast, simulator, baselines
     services/       weekly target storage, demo accounts
     her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers);
                     routers/her.py stores the encrypted cycle vault (compare-and-swap, ciphertext only)
     training/       exercise library, program builder, Kalman strength tracker (+ RIR bias calibration),
-                    RIR rule, Thompson & contextual recommenders, program view
+                    RIR rule, program view
     telemetry.py    request & ML-inference latency/version tracking (/metrics)
     idempotency.py  shared client_id / Idempotency-Key deduplication
     planner/        daily meal planner: plannable foods, NumPy search, plans and adherence

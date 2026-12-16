@@ -112,7 +112,7 @@ def build_program(
     avoid: set[str] | None = None,
     swaps: dict[str, str] | None = None,
 ) -> Program:
-    """`swaps` maps a slot ("full_a:squat") to an exercise key the user (or the recommender) chose for it."""
+    """`swaps` maps a slot ("full_a:squat") to an exercise key the user chose for it."""
     if days not in SPLITS:
         raise ValueError("days must be between 2 and 6")
     avoid = avoid or set()

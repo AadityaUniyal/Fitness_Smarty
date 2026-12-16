@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ConfidenceBadge } from '@/components/coach';
 import { ActivityCard } from '@/components/ActivityCard';
+import { ActivityRings, type RingSpec } from '@/components/ActivityRings';
 import { Mascot } from '@/components/Mascot';
 import { Reveal } from '@/components/motion';
 import {
@@ -15,7 +16,6 @@ import {
   InlineError,
   Input,
   ProgressBar,
-  Ring,
   Spinner,
 } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
@@ -79,7 +79,7 @@ export function TodayPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
           <Reveal variant="scale">
-            <CaloriesCard data={today} />
+            <CaloriesCard data={today} program={program} />
           </Reveal>
           <Reveal delay={80}>
             <MealsCard data={today} yesterday={yesterday} />
@@ -203,7 +203,7 @@ function CheckInBanner({ coach, today }: { coach: Coach; today: string }) {
   );
 }
 
-function CaloriesCard({ data }: { data: TodayView }) {
+function CaloriesCard({ data, program }: { data: TodayView; program: TrainingProgram | null }) {
   const { target, day } = data;
   // Meals still waiting to sync count too: they were eaten, the server just doesn't know yet.
   const waiting = usePendingMeals().filter((p) => p.body.eaten_on === data.date && p.totals);
@@ -217,46 +217,53 @@ function CaloriesCard({ data }: { data: TodayView }) {
     day.totals,
   );
   const left = target.calories - eaten.kcal;
+  const rings: RingSpec[] = [
+    { key: 'eat', label: 'Eat', value: eaten.kcal, goal: target.calories, unit: 'kcal', color: '#c6f432', overIsBad: true },
+    { key: 'protein', label: 'Protein', value: eaten.protein_g, goal: target.protein_g, unit: 'g', color: '#ff5ca8' },
+  ];
+  if (program?.week_sessions_planned) {
+    rings.push({
+      key: 'train',
+      label: 'Train this week',
+      value: program.week_sessions_done ?? 0,
+      goal: program.week_sessions_planned,
+      unit: 'sessions',
+      color: '#3b5bff',
+    });
+  }
   const macros = [
-    { label: 'Protein', eaten: eaten.protein_g, goal: target.protein_g, tone: 'pink' as const, overIsBad: false },
-    { label: 'Carbs', eaten: eaten.carbs_g, goal: target.carbs_g, tone: 'sun' as const, overIsBad: true },
-    { label: 'Fat', eaten: eaten.fat_g, goal: target.fat_g, tone: 'blue' as const, overIsBad: true },
+    { label: 'Carbs', eaten: eaten.carbs_g, goal: target.carbs_g, tone: 'sun' as const },
+    { label: 'Fat', eaten: eaten.fat_g, goal: target.fat_g, tone: 'blue' as const },
   ];
   return (
     <Card tone="lime">
-      <div className="flex flex-col items-center gap-6 sm:flex-row">
-        <Ring value={eaten.kcal} max={target.calories} label="Calories eaten against today's target">
-          <span className="text-4xl font-extrabold tabular-nums">{num(Math.abs(left))}</span>
-          <span className="text-sm font-bold">{left >= 0 ? 'kcal left' : 'kcal over'}</span>
-        </Ring>
-        <div className="w-full flex-1 space-y-4">
-          <p className="text-[15px]">
-            <span className="text-2xl font-extrabold tabular-nums">{num(eaten.kcal)}</span>{' '}
-            <span className="font-semibold text-ink-soft">of {kcal(target.calories)} eaten</span>
-          </p>
-          <dl className="space-y-3">
-            {macros.map((m) => (
-              <div key={m.label}>
-                <div className="flex justify-between text-sm">
-                  <dt className="font-bold">{m.label}</dt>
-                  <dd className="font-semibold tabular-nums">
-                    {num(m.eaten)} / {num(m.goal)} g
-                  </dd>
-                </div>
-                <div className="mt-1">
-                  <ProgressBar
-                    value={m.eaten}
-                    max={m.goal}
-                    tone={m.tone}
-                    overIsBad={m.overIsBad}
-                    label={`${m.label} eaten against target`}
-                  />
-                </div>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </div>
+      <ActivityRings rings={rings}>
+        <span className="text-2xl font-extrabold tabular-nums">{num(Math.abs(left))}</span>
+        <span className="text-xs font-bold tracking-wide uppercase opacity-80">{left >= 0 ? 'kcal left' : 'kcal over'}</span>
+      </ActivityRings>
+      <dl className="mt-5 grid grid-cols-2 gap-4">
+        {macros.map((m) => (
+          <div key={m.label}>
+            <div className="flex justify-between text-sm">
+              <dt className="font-bold">{m.label}</dt>
+              <dd className="font-semibold tabular-nums">
+                {num(m.eaten)} / {num(m.goal)} g
+              </dd>
+            </div>
+            <div className="mt-1">
+              <ProgressBar value={m.eaten} max={m.goal} tone={m.tone} overIsBad label={`${m.label} eaten against target`} />
+            </div>
+          </div>
+        ))}
+      </dl>
+      {!program && (
+        <p className="mt-4 text-sm font-semibold">
+          <Link to="/train" className="underline underline-offset-2">
+            Set up training
+          </Link>{' '}
+          to add the Train ring.
+        </p>
+      )}
     </Card>
   );
 }

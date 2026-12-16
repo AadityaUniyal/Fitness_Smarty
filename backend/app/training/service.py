@@ -219,6 +219,9 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         # Rotate through the week's sessions in order; a session started today stays the suggestion today.
         "next_day": done_before_today % len(sessions) + 1,
         "trained_days_total": len(logged_days),
+        # For the Train ring: days with logged sets this week (Monday on), against the sessions planned.
+        "week_sessions_done": len([d for d in logged_days if week_start <= d <= today]),
+        "week_sessions_planned": len(sessions),
         "weekly_cardio_minutes": weekly_cardio_minutes,
         "diet": diet_link(user, profile, today),
     }
