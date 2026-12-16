@@ -28,12 +28,16 @@ The previous version of this project (v1) is kept on the
   (AES-256-GCM, key derived from a passphrase the server never sees). In pregnancy or while breastfeeding, the
   coach switches to ICMR-NIN 2020's energy and protein additions with no weight-loss goal, and a meal-pattern view
   (useful with PCOS) shows regularity, protein and fibre without prescribing a diet.
-- **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness), experience, days a
-  week, session length and kit, and Smarty builds a week of workouts from a 36-exercise library, trimmed to fit
-  the time and reporting weekly sets per muscle. Log each set's weight, reps and reps in reserve; the next load
-  follows from how hard the last session was, and a Kalman filter charts estimated strength. The aim can set the
-  eating goal too (slow gain for muscle, about 0.5 kg a week loss for fat loss), except during pregnancy or
-  breastfeeding.
+- **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
+  later, along with experience, days a week, session length and kit, and Smarty builds a week of workouts
+  from a 36-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Log each set's
+  weight, reps and reps in reserve; the next load follows from how hard the last session was, and a Kalman
+  filter charts estimated strength. Rate exercises after a session; marking `"pain"` immediately adds the
+  exercise to your `avoid` list. The aim can set the eating goal too (slow gain for muscle, about 0.5 kg a
+  week loss for fat loss), except during pregnancy or breastfeeding.
+- **Activity, cardio, sleep & water:** quick daily check-ins (offline-queued via outbox + `Idempotency-Key`)
+  and cardio sessions shown alongside weekly strength volume, plus an activity-aware TDEE covariate that
+  adapts within days when daily steps or cardio shift without double-counting steady activity.
 - **Honest data:** 286 of the 1,014 Indian Nutrient Databank recipes have values that look wrong (mostly fried
   foods with all the frying oil counted). Smarty shows a warning on those foods instead of hiding the problem.
 
@@ -154,6 +158,18 @@ have been looked at; the table below uses a fresh set (seeds 70000–70499), run
 
 Full report, including results by goal type, by logging coverage and by under-reporting:
 [backend/eval/results/coach_eval.md](backend/eval/results/coach_eval.md).
+
+### Activity-aware TDEE covariate (simulation, 1,000 fresh users)
+
+To adapt faster when someone's activity level changes without double-counting steady exercise into calorie
+targets, [backend/app/coach/expenditure.py](backend/app/coach/expenditure.py) (`estimate_expenditure_with_activity`)
+models recent 7-day vs prior 21-day step and cardio deltas as an exogenous covariate. In
+[backend/eval/run_activity_coach_eval.py](backend/eval/run_activity_coach_eval.py) (`--set fresh`):
+
+- **Step-shift users (±5,000 steps/day at week 4):** RMSE dropped from **118.3** to **59.3 kcal/day**
+  (**−59.0 kcal/day**, 95% CI −63.6 to −54.4).
+- **Steady-state users:** RMSE changed by **+0.2 kcal/day** (57.1 vs 57.3 kcal/day, 95% CI −0.3 to +0.7).
+- **Shipped** (`ship: true`). Result file: [backend/eval/results/activity_coach_fresh.json](backend/eval/results/activity_coach_fresh.json).
 
 ### Weight forecast (simulation, 500 fresh held-out users)
 
@@ -303,6 +319,22 @@ endpoint (`POST /api/training/feedback`) and safety rule (rating `"pain"` immedi
 `avoid` and never feeds the model) are live so real preference data can be collected. Result file:
 [backend/eval/results/recommender_fresh.json](backend/eval/results/recommender_fresh.json).
 
+A contextual extension (`ContextualBandit` with Diagonal Linear Thompson Sampling and Doubly Robust Offline
+Policy Evaluation in [backend/eval/run_contextual_ope.py](backend/eval/run_contextual_ope.py)) achieved
+**0.9754** DR-estimated value vs **0.8537** for the fixed ranking on 1,500 simulated contextual events
+([contextual_ope.json](backend/eval/results/contextual_ope.json)), and awaits real `exercise_feedback` volume.
+
+### API latency & Stage-2 IPS food re-ranker
+
+- **In-process API benchmark** ([backend/eval/bench_api.py](backend/eval/bench_api.py), 100 requests each):
+  `/api/foods/search` **p50 6.75 ms / p95 9.08 ms** (130.3 rps); `/api/foods/parse` **p50 7.51 ms / p95 10.1 ms**
+  (124.1 rps); `/api/log` **p50 15.36 ms / p95 21.3 ms** (61.4 rps). Live route and model-inference p50/p95
+  metrics are exposed at `GET /metrics`.
+- **Stage-2 IPS food re-ranker** ([backend/app/nutrition/ranker.py](backend/app/nutrition/ranker.py),
+  [backend/eval/train_ranker.py](backend/eval/train_ranker.py)): L2-regularized logistic ranker with Inverse
+  Propensity Scoring position debiasing over `TrigramIndex` candidates (`95.5%` Top-1, `97.7%` Recall@5,
+  `p95 10.9 ms` on `test`; hand-tuned scorer remains primary until 400+ contributed `labelled_meals` arrive).
+
 ## Food data
 
 | Source | What | Licence | In this repo |
@@ -427,10 +459,16 @@ python -m eval.run_coach_eval            # seeded; reproduces the numbers above
 python -m eval.run_forecast_eval --set fresh   # weight forecast (--set dev for tuning)
 python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer program vs greedy (needs scipy)
 python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
+python -m eval.run_recommender_eval --set fresh # exercise recommender vs baselines
+python -m eval.run_activity_coach_eval --set fresh # activity-aware TDEE covariate
+python -m eval.train_ranker                    # Stage-2 IPS food re-ranker (dev -> test)
+python -m eval.run_contextual_ope              # Doubly Robust OPE for contextual bandit
+python -m eval.bench_api                       # API p50/p95 latency benchmark
 
 cd ../frontend
 npm test                                 # vitest
 node --experimental-strip-types eval/run_cycle_eval.ts --split fresh   # Sakhi period prediction (Node 22+)
+node --experimental-strip-types eval/run_cycle_weight_eval.ts --split fresh # Sakhi cycle-adjusted weight trend
 npm run build                            # type-check + production build
 ```
 
@@ -440,14 +478,17 @@ npm run build                            # type-check + production build
 backend/
   app/
     routers/        auth, profile, foods (search + parse), log (idempotent writes, correction capture),
-                    weights, coach, labels (blind labelling), her, training
-    nutrition/      catalog (matching), trigram index, parser, portions
-    coach/          profile formula, weight trend, expenditure (regression), targets, weight forecast,
-                    simulator, baselines
+                    weights, coach (incl. opt-in phase flag), labels (blind labelling), her, training, activity
+    nutrition/      catalog (matching), trigram index, IPS Stage-2 ranker, parser, portions
+    coach/          profile formula, weight trend, expenditure (regression + activity covariate), targets,
+                    weight forecast, simulator, baselines
     services/       weekly target storage, demo accounts
     her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers);
                     routers/her.py stores the encrypted cycle vault (compare-and-swap, ciphertext only)
-    training/       exercise library, program builder, Kalman strength tracker and RIR rule, program view
+    training/       exercise library, program builder, Kalman strength tracker (+ RIR bias calibration),
+                    RIR rule, Thompson & contextual recommenders, program view
+    telemetry.py    request & ML-inference latency/version tracking (/metrics)
+    idempotency.py  shared client_id / Idempotency-Key deduplication
     migrate.py      runs Alembic at start-up; ratelimit.py token buckets
   migrations/       Alembic versions
   nutrition_data/   INDB download + quality flags, USDA staples, aliases

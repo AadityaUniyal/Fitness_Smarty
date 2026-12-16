@@ -120,7 +120,7 @@ backend/data/
 *.tgz
 
 
-# v2: INDB download cache and generated food table (built by backend/nutrition_data/build_food_db.py)
+# INDB download cache and generated food table (built by backend/nutrition_data/build_food_db.py)
 backend/nutrition_data/cache/
 backend/nutrition_data/generated/
 backend/smarty.db
