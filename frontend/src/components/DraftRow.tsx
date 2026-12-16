@@ -32,12 +32,12 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
 
   return (
     <li
-      className="animate-pop-in rounded-2xl border-2 border-ink bg-white p-4 shadow-pop-sm"
+      className="animate-pop-in rounded-2xl border border-line bg-surface p-4 shadow-lift"
       style={{ animationDelay: `${delayMs}ms` }}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          {item.text && <p className="text-sm text-ink-soft">You wrote “{item.text}”</p>}
+          {item.text && <p className="text-sm text-muted">You wrote “{item.text}”</p>}
           {item.food ? (
             <p className="mt-0.5 font-extrabold">
               {item.food.name} <Badge>{sourceLabel(item.food.source)}</Badge>
@@ -57,7 +57,7 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${item.food?.name ?? item.text ?? 'item'}`}
-          className="-mt-1 -mr-2 rounded-lg p-2 text-ink-soft hover:bg-ink/5 hover:text-ink"
+          className="-mt-1 -mr-2 rounded-lg p-2 text-muted hover:bg-fg/5 hover:text-fg"
         >
           <X className="size-4" aria-hidden />
         </button>
@@ -78,10 +78,10 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
               value={item.grams || ''}
               onChange={(e) => onChange(withGrams(item, Math.round(Number(e.target.value) || 0)))}
             />
-            <span className="text-sm text-ink">g</span>
+            <span className="text-sm text-fg">g</span>
           </div>
           {item.notes.length > 0 && (
-            <p className="text-sm text-ink-soft">Read as {item.notes.join(' ').replace(/ x /g, ' × ')}</p>
+            <p className="text-sm text-muted">Read as {item.notes.join(' ').replace(/ x /g, ' × ')}</p>
           )}
           {!picking && (
             <button
@@ -158,7 +158,7 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
               onChange={(e) => setCustom({ protein_g: e.target.value })}
             />
           </div>
-          <p className="text-sm text-ink-soft sm:col-span-4">
+          <p className="text-sm text-muted sm:col-span-4">
             Check the packet or the restaurant’s menu. Weight is saved as {num(item.grams)} g;{' '}
             <button
               type="button"

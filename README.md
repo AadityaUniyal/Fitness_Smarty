@@ -551,7 +551,7 @@ frontend/
                     vault, Bayesian period predictor)
     pages/          Landing (scroll story), Auth, Onboarding (step-by-step), Today, Log, Plan, Coach (incl.
                     progress), Train, Me, Privacy
-    components/     UI kit, Dabbu the mascot, motion helpers, meal review rows, food search
+    components/     UI kit, logo and 3D hero, watch-style rings, motion helpers, meal review rows, food search
     lib/            API client + read cache, auth, outbox (offline queue), recents, meal-draft logic, claims
 ```
 

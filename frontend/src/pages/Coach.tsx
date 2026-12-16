@@ -13,7 +13,6 @@ import {
   YAxis,
 } from 'recharts';
 import { CONFIDENCE_TEXT, ConfidenceBadge } from '@/components/coach';
-import { Mascot } from '@/components/Mascot';
 import { CountUp, Reveal } from '@/components/motion';
 import {
   Button,
@@ -38,14 +37,23 @@ import { useAsync } from '@/lib/useAsync';
 const NEED_LOGGED_DAYS = 7;
 const NEED_WEIGH_INS = 4;
 
-const INK = '#121212';
-const SOFT = '#4a4a48';
-const PINK = '#ff5ca8';
-const BLUE = '#3b5bff';
-const BLUE_SOFT = '#d9e0ff';
-const LIME = '#c6f432';
-const GRID = '#12121214';
-const tooltipStyle = { borderRadius: 12, border: `2px solid ${INK}`, boxShadow: `3px 3px 0 ${INK}`, fontSize: 14 };
+// Chart colours for the dark theme (match index.css).
+const INK = '#f3f3ef';
+const SOFT = '#a3a3aa';
+const PINK = '#ff4f9a';
+const BLUE = '#5b84ff';
+const BLUE_SOFT = '#1d2a55';
+const LIME = '#d4ff3a';
+const GRID = '#ffffff14';
+const DOT_EDGE = '#0b0b0c';
+const tooltipStyle = {
+  borderRadius: 14,
+  border: '1px solid rgb(255 255 255 / 0.1)',
+  background: '#1c1c1f',
+  color: INK,
+  boxShadow: '0 18px 40px -20px rgb(0 0 0 / 0.9)',
+  fontSize: 14,
+};
 const axisTick = { fontSize: 13, fill: SOFT, fontWeight: 600 };
 
 type Range = '30' | '90' | '180';
@@ -65,16 +73,15 @@ export function CoachPage() {
   return (
     <div className="space-y-5">
       <header className="flex items-end gap-3">
-        <Mascot mood={t.confidence === 'low' ? 'thinking' : 'cheering'} size={84} className="shrink-0" />
         <div className="pb-1">
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Your coach</h1>
-          <p className="mt-1 text-[15px] text-ink-soft">
+          <h1 className="font-display text-5xl sm:text-6xl">Your coach</h1>
+          <p className="mt-1 text-[15px] text-muted">
             Week of {formatLong(t.week_start)}. Recalculated every Monday from your own logs and weigh-ins.
           </p>
         </div>
       </header>
 
-      <div className="sticky top-[4.25rem] z-10 -mx-1 bg-paper/95 px-1 py-2 backdrop-blur">
+      <div className="sticky top-[4.25rem] z-10 -mx-1 bg-bg/95 px-1 py-2 backdrop-blur">
         <Segmented
           label="Coach sections"
           value={tab}
@@ -102,7 +109,7 @@ export function CoachPage() {
                     ['Carbs', t.carbs_g],
                     ['Fat', t.fat_g],
                   ].map(([label, g]) => (
-                    <span key={label} className="rounded-full border-2 border-ink bg-white px-3 py-0.5 text-sm font-bold">
+                    <span key={label} className="rounded-full border border-line bg-surface px-3 py-0.5 text-sm font-bold">
                       {label} {g} g
                     </span>
                   ))}
@@ -118,7 +125,7 @@ export function CoachPage() {
                 <ol className="space-y-3">
                   {t.explanation.map((line, i) => (
                     <li key={line} className="flex gap-3 text-[15px] leading-relaxed">
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-sm font-extrabold">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-sun text-sm font-extrabold text-night">
                         {i + 1}
                       </span>
                       <span className="pt-0.5">{line}</span>
@@ -164,17 +171,17 @@ function EstimateCard({ data }: { data: Coach }) {
               <dt className="font-bold">{r.label}</dt>
               <dd className="font-extrabold tabular-nums">{r.value}</dd>
             </div>
-            <p className="text-sm text-ink-soft">{r.hint}</p>
+            <p className="text-sm text-muted">{r.hint}</p>
           </div>
         ))}
-        <div className="rounded-xl border-2 border-ink bg-white p-3">
+        <div className="rounded-xl border border-line bg-surface p-3">
           <div className="flex items-baseline justify-between gap-3">
             <dt className="font-extrabold">Best estimate</dt>
             <dd className="text-lg font-extrabold tabular-nums">
               {kcal(t.tdee)} ± {num(t.tdee_sd)}
             </dd>
           </div>
-          <p className="text-sm text-ink-soft">The two combined, each weighted by how reliable it is</p>
+          <p className="text-sm text-muted">The two combined, each weighted by how reliable it is</p>
         </div>
       </dl>
     </Card>
@@ -184,7 +191,7 @@ function EstimateCard({ data }: { data: Coach }) {
 function DataCard({ data }: { data: Coach }) {
   return (
     <Card title="Data behind this target">
-      <p className="-mt-2 mb-4 text-sm text-ink-soft">
+      <p className="-mt-2 mb-4 text-sm text-muted">
         The {data.window_days} days up to the end of last week. Anything logged this week counts from next Monday.
       </p>
       <dl className="space-y-4">
@@ -206,10 +213,10 @@ function DataCard({ data }: { data: Coach }) {
                 label={`${row.label} against the minimum needed`}
               />
             </div>
-            {row.value < row.need && <p className="mt-1 text-sm text-ink-soft">{row.hint}</p>}
+            {row.value < row.need && <p className="mt-1 text-sm text-muted">{row.hint}</p>}
           </div>
         ))}
-        <div className="flex justify-between border-t-2 border-dashed border-ink/20 pt-4 text-[15px]">
+        <div className="flex justify-between border-t-2 border-dashed border-line/20 pt-4 text-[15px]">
           <dt className="font-bold">Weight trend</dt>
           <dd className="font-extrabold tabular-nums">
             {data.weight_slope_kg_per_week !== null ? `${signedKg(data.weight_slope_kg_per_week)} a week` : '–'}
@@ -222,7 +229,7 @@ function DataCard({ data }: { data: Coach }) {
           </dd>
         </div>
       </dl>
-      <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+      <p className="mt-4 text-sm leading-relaxed text-muted">
         Days you didn’t log are left out, not counted as zero. If you often forget snacks, the coach sees a lower intake
         and a lower burn, so your target still works out.
       </p>
@@ -236,7 +243,6 @@ function HistoryCard({ data }: { data: Coach }) {
     return (
       <Card title="How your target has changed">
         <EmptyState
-          mood="thinking"
           title="Check-ins will show up here"
           body="After a few Mondays you’ll see how your target followed your real burn."
         />
@@ -279,7 +285,7 @@ function HistoryCard({ data }: { data: Coach }) {
               name="Target"
               stroke={PINK}
               strokeWidth={3.5}
-              dot={{ r: 4, stroke: INK, strokeWidth: 2, fill: PINK }}
+              dot={{ r: 4, stroke: DOT_EDGE, strokeWidth: 2, fill: PINK }}
               type="stepAfter"
             />
           </ComposedChart>
@@ -287,7 +293,7 @@ function HistoryCard({ data }: { data: Coach }) {
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
         <li className="flex items-center gap-2">
-          <span className="h-1 w-5 rounded bg-pink" aria-hidden /> Target
+          <span className="h-1 w-5 rounded bg-pink text-night" aria-hidden /> Target
         </li>
         <li className="flex items-center gap-2">
           <span className="h-0 w-5 border-t-[3px] border-dashed border-blue" aria-hidden /> Estimated burn
@@ -297,12 +303,12 @@ function HistoryCard({ data }: { data: Coach }) {
         </li>
       </ul>
 
-      <div className="mt-5 border-t-2 border-dashed border-ink/20 pt-4">
+      <div className="mt-5 border-t-2 border-dashed border-line/20 pt-4">
         <p className="text-sm font-extrabold">Past check-ins</p>
         <ul className="mt-2 space-y-2">
           {[...weeks].reverse().map((w) => (
             <li key={w.week_start}>
-              <details className="group rounded-xl border-2 border-ink bg-cream px-3 py-2">
+              <details className="group rounded-xl border border-line bg-raised px-3 py-2">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold">
                   <span>Week of {formatShort(w.week_start)}</span>
                   <span className="flex items-center gap-3">
@@ -338,7 +344,7 @@ function Progress({ coach }: { coach: Coach }) {
   return (
     <section aria-label="Progress" className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-[15px] text-ink-soft">Your weight trend and what you logged.</p>
+        <p className="text-[15px] text-muted">Your weight trend and what you logged.</p>
         <Segmented
           label="Time range"
           size="sm"
@@ -387,7 +393,7 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
     <Card
       title="Weight"
       action={
-        <p className="rounded-full border-2 border-ink bg-lime px-3 py-0.5 text-sm font-bold">
+        <p className="rounded-full border border-line bg-lime px-3 py-0.5 text-sm font-bold text-night">
           Trend <span className="tabular-nums">{signedKg(change)}</span>
         </p>
       }
@@ -409,7 +415,7 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
               dataKey="weight_kg"
               name="Weigh-in"
               stroke="none"
-              dot={{ r: 3, fill: PINK, stroke: INK, strokeWidth: 1 }}
+              dot={{ r: 3, fill: PINK, stroke: DOT_EDGE, strokeWidth: 1 }}
               activeDot={{ r: 5 }}
               isAnimationActive={false}
             />
@@ -417,7 +423,7 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-3 text-sm text-ink-soft">
+      <p className="mt-3 text-sm text-muted">
         Dots are daily weigh-ins; the line is the smoothed trend. Water and salt move the scale by a kilo or more from day
         to day, so watch the line.
       </p>
@@ -520,7 +526,7 @@ function ForecastCard({ forecast }: { forecast: Forecast | null }) {
           <li key={line}>{line}</li>
         ))}
       </ol>
-      <p className="mt-3 text-sm text-ink-soft">
+      <p className="mt-3 text-sm text-muted">
         Tested on 500 simulated users who kept their target:{" "}
         {FORECAST_TESTED_COVERAGE} of later weigh-ins landed inside the shaded
         band. If your eating or activity changes, the forecast will be off until
@@ -562,12 +568,12 @@ function IntakeChart({ days, coach }: { days: DailyTotal[]; coach: Coach }) {
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={28} />
             <YAxis tick={axisTick} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => num(v)} />
             <Tooltip formatter={(value, name) => [`${num(Number(value))} kcal`, name]} contentStyle={tooltipStyle} />
-            <Bar dataKey="kcal" name="Logged" fill={LIME} stroke={INK} strokeWidth={1.5} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="kcal" name="Logged" fill={LIME} stroke={DOT_EDGE} strokeWidth={1} radius={[4, 4, 0, 0]} />
             <Line dataKey="target" name="Target" stroke={PINK} strokeWidth={3} dot={false} type="stepAfter" connectNulls />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-3 text-sm text-ink-soft">Days with nothing logged are left out of the chart and the average.</p>
+      <p className="mt-3 text-sm text-muted">Days with nothing logged are left out of the chart and the average.</p>
     </Card>
   );
 }
@@ -657,7 +663,7 @@ function WeighIns({ weights, onChanged }: { weights: Weight[]; onChanged: () => 
       {newestFirst.length === 0 ? (
         <p className="mt-4 text-[15px]">No weigh-ins in this period.</p>
       ) : (
-        <ul className="mt-4 max-h-[28rem] divide-y-2 divide-dashed divide-ink/15 overflow-y-auto rounded-xl border-2 border-ink bg-white px-3">
+        <ul className="mt-4 max-h-[28rem] divide-y-2 divide-dashed divide-fg/15 overflow-y-auto rounded-xl border border-line bg-surface px-3">
           {newestFirst.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-3 py-2">
               <span className="text-[15px] font-semibold">{formatShort(w.measured_on)}</span>
@@ -668,7 +674,7 @@ function WeighIns({ weights, onChanged }: { weights: Weight[]; onChanged: () => 
                   onClick={() => void remove(w.id)}
                   disabled={deleting.has(w.id)}
                   aria-label={`Delete weigh-in on ${formatShort(w.measured_on)}`}
-                  className="rounded-lg p-1.5 text-ink-soft hover:bg-tomato-soft hover:text-ink disabled:opacity-40"
+                  className="rounded-lg p-1.5 text-muted hover:bg-tomato-soft hover:text-fg disabled:opacity-40"
                 >
                   <Trash2 className="size-4" aria-hidden />
                 </button>

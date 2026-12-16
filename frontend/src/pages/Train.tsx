@@ -68,16 +68,19 @@ const DIET_WORDS = {
   gain: 'gaining weight',
 };
 
-const INK = '#121212';
-const BLUE = '#3b5bff';
-const BLUE_SOFT = '#d9e0ff';
+// Chart colours for the dark theme (match index.css).
+const INK = '#f3f3ef';
+const BLUE = '#5b84ff';
+const BLUE_SOFT = '#1d2a55';
 const tooltipStyle = {
-  borderRadius: 12,
-  border: `2px solid ${INK}`,
-  boxShadow: `3px 3px 0 ${INK}`,
+  borderRadius: 14,
+  border: '1px solid rgb(255 255 255 / 0.1)',
+  background: '#1c1c1f',
+  color: INK,
+  boxShadow: '0 18px 40px -20px rgb(0 0 0 / 0.9)',
   fontSize: 14,
 };
-const axisTick = { fontSize: 13, fill: '#4a4a48', fontWeight: 600 };
+const axisTick = { fontSize: 13, fill: '#a3a3aa', fontWeight: 600 };
 
 export function TrainPage() {
   const [editing, setEditing] = useState(false);
@@ -91,7 +94,6 @@ export function TrainPage() {
         <PageHeader
           title={profile.data ? 'Change your plan' : 'Your trainer'}
           subtitle="A few questions and Smarty builds a week of workouts that fits your goal, your kit and your time."
-          mood="cheering"
         />
         <SetupForm
           initial={profile.data ?? undefined}
@@ -164,12 +166,12 @@ function SetupForm({
               aria-checked={goal === g.value}
               onClick={() => setGoal(g.value)}
               className={cx(
-                'rounded-xl border-2 border-ink p-3 text-left transition-transform',
-                goal === g.value ? 'bg-lime shadow-pop-sm' : 'bg-white hover:-translate-y-0.5',
+                'rounded-xl border border-line p-3 text-left transition-transform',
+                goal === g.value ? 'bg-lime shadow-lift text-night' : 'bg-surface hover:-translate-y-0.5',
               )}
             >
               <span className="block font-extrabold">{g.label}</span>
-              <span className="text-sm text-ink-soft">{g.blurb}</span>
+              <span className="text-sm text-muted">{g.blurb}</span>
             </button>
           ))}
         </div>
@@ -264,7 +266,6 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
       <PageHeader
         title="Your trainer"
         subtitle={`${goal.label}, ${profile.days_per_week} days a week, about ${profile.session_minutes} min each.`}
-        mood="cheering"
         action={
           <Button variant="secondary" size="sm" onClick={onEdit}>
             <Settings2 className="size-4" aria-hidden /> Change plan
@@ -316,9 +317,9 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
             {Object.entries(p.weekly_sets).map(([muscle, sets]) => (
               <li key={muscle} className="flex items-center gap-3 text-[15px]">
                 <span className="w-28 capitalize">{muscle.replace('_', ' ')}</span>
-                <span className="h-3 flex-1 overflow-hidden rounded-full border-2 border-ink bg-white">
+                <span className="h-3 flex-1 overflow-hidden rounded-full border border-line bg-surface">
                   <span
-                    className={cx('block h-full', sets >= 6 ? 'bg-lime' : 'bg-sun')}
+                    className={cx('block h-full', sets >= 6 ? 'bg-lime text-night' : 'bg-sun text-night')}
                     style={{ width: `${Math.min(100, (sets / 20) * 100)}%` }}
                   />
                 </span>
@@ -326,7 +327,7 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-ink-soft">
+          <p className="mt-3 text-sm text-muted">
             Secondary muscles count as half a set. Studies find more weekly sets build more muscle, with the best
             evidence up to about 10 per muscle.
           </p>
@@ -461,14 +462,14 @@ function ExerciseCard({
   }
 
   return (
-    <article className={cx('rounded-xl border-2 border-ink p-3 sm:p-4', done ? 'bg-lime-soft' : 'bg-cream')}>
+    <article className={cx('rounded-xl border border-line p-3 sm:p-4', done ? 'bg-lime-soft' : 'bg-raised')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="flex items-center gap-2 text-lg font-extrabold">
             {done && <Check className="size-5" aria-label="Logged today" />}
             {x.name}
           </h3>
-          <p className="text-sm text-ink-soft">
+          <p className="text-sm text-muted">
             {x.sets} sets of {x.reps_low}-{x.reps_high} reps, stop with {x.rir} in reserve, rest{' '}
             {Math.round(x.rest_s / 60) >= 2 ? `${Math.round(x.rest_s / 60)} min` : `${x.rest_s} s`}.{' '}
             <span className="capitalize">{x.primary.replace('_', ' ')}</span>.
@@ -483,7 +484,7 @@ function ExerciseCard({
         </div>
       </div>
 
-      <p className="mt-2 rounded-lg border-2 border-ink bg-white px-3 py-2 text-[15px]">
+      <p className="mt-2 rounded-lg border border-line bg-surface px-3 py-2 text-[15px]">
         <strong>
           Today:{' '}
           {x.prescription.weight_kg
@@ -493,11 +494,11 @@ function ExerciseCard({
         </strong>
         {x.prescription.reason}
       </p>
-      <p className="mt-2 text-sm text-ink-soft">Form: {x.cue}</p>
+      <p className="mt-2 text-sm text-muted">Form: {x.cue}</p>
 
       <table className="mt-3 text-[15px]">
         <thead>
-          <tr className="text-left text-sm text-ink-soft">
+          <tr className="text-left text-sm text-muted">
             <th className="w-8 pr-2 font-bold">Set</th>
             {x.loaded && <th className="font-bold">kg</th>}
             <th className="font-bold">Reps</th>
@@ -598,14 +599,14 @@ function ExerciseCard({
         )}
       </div>
       {x.last && !done && (
-        <p className="mt-2 text-sm text-ink-soft">
+        <p className="mt-2 text-sm text-muted">
           Last time ({formatShort(x.last.date)}):{' '}
           {x.last.sets.map((s) => (s.weight_kg ? `${s.weight_kg}×${s.reps}` : `${s.reps}`)).join(', ')}
         </p>
       )}
       <InlineError message={error} />
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink/15 pt-2.5 text-xs">
-        <span className="mr-1 font-bold text-ink-soft">How was it?</span>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/15 pt-2.5 text-xs">
+        <span className="mr-1 font-bold text-muted">How was it?</span>
         {(
           [
             ['good', 'Good'],
@@ -620,15 +621,15 @@ function ExerciseCard({
             onClick={() => rate(val)}
             aria-pressed={rating === val}
             className={cx(
-              'rounded-lg border-2 border-ink px-2.5 py-1 font-bold transition-colors',
-              rating === val ? (val === 'pain' ? 'bg-pink text-ink' : 'bg-lime text-ink') : 'bg-white hover:bg-cream',
+              'rounded-lg border border-line px-2.5 py-1 font-bold transition-colors',
+              rating === val ? (val === 'pain' ? 'bg-pink text-night' : 'bg-lime text-night') : 'bg-surface hover:bg-raised',
             )}
           >
             {label}
           </button>
         ))}
       </div>
-      {feedbackNote && <p className="mt-2 rounded-lg border-2 border-ink bg-pink/30 px-3 py-1.5 text-xs font-bold">{feedbackNote}</p>}
+      {feedbackNote && <p className="mt-2 rounded-lg border border-line bg-pink/30 px-3 py-1.5 text-xs font-bold">{feedbackNote}</p>}
     </article>
   );
 }
@@ -668,7 +669,7 @@ function StrengthChart({ exercise, onClose }: { exercise: PlannedExercise; onClo
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-                  <CartesianGrid stroke="#12121214" vertical={false} />
+                  <CartesianGrid stroke="#ffffff14" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={formatShort} tick={axisTick} />
                   <YAxis tick={axisTick} domain={yDomain} allowDecimals={false} unit=" kg" width={72} />
                   <Tooltip
@@ -691,7 +692,7 @@ function StrengthChart({ exercise, onClose }: { exercise: PlannedExercise; onClo
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
-            <p className="mt-2 text-sm text-ink-soft">
+            <p className="mt-2 text-sm text-muted">
               From each session's top set (Epley formula), smoothed by a Kalman filter that separates real strength
               changes from day-to-day noise. The shaded band is its 80% range.
             </p>
@@ -707,7 +708,7 @@ function DeletePlan({ onDeleted }: { onDeleted: () => void }) {
   const [error, setError] = useState<string | null>(null);
   if (!asking)
     return (
-      <button type="button" className="text-sm font-bold text-ink-soft underline" onClick={() => setAsking(true)}>
+      <button type="button" className="text-sm font-bold text-muted underline" onClick={() => setAsking(true)}>
         Delete my training plan and logged sets
       </button>
     );

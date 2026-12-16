@@ -1,4 +1,3 @@
-import type { Mood } from '@/components/Mascot';
 import type { LogEntry, LogItemIn, Target, TodayView } from './types';
 
 /** Turn logged entries back into log items, to repeat a meal on another day. */
@@ -18,14 +17,16 @@ export function repeatItems(entries: LogEntry[]): LogItemIn[] {
   );
 }
 
-/** Dabbu's mood on the Today screen, from what has been logged so far. */
-export function todayMood(view: TodayView): { mood: Mood; line: string } {
+/** The Today screen's one-line status, from what has been logged so far. */
+export type DayStatus = 'empty' | 'over' | 'protein-met' | 'on-track';
+
+export function todayStatus(view: TodayView): { status: DayStatus; line: string } {
   const { kcal, protein_g } = view.day.totals;
   const { calories, protein_g: proteinGoal } = view.target;
-  if (view.day.entries.length === 0) return { mood: 'sleepy', line: 'Nothing in the dabba yet. What did you eat?' };
-  if (kcal > calories * 1.05) return { mood: 'worried', line: 'Over today’s target. One day won’t undo a week, though.' };
-  if (protein_g >= proteinGoal) return { mood: 'cheering', line: 'Protein goal hit. Shabaash!' };
-  return { mood: 'happy', line: 'On track. Keep logging as you go.' };
+  if (view.day.entries.length === 0) return { status: 'empty', line: 'Nothing in the dabba yet. What did you eat?' };
+  if (kcal > calories * 1.05) return { status: 'over', line: 'Over today’s target. One day won’t undo a week, though.' };
+  if (protein_g >= proteinGoal) return { status: 'protein-met', line: 'Protein goal hit. Shabaash!' };
+  return { status: 'on-track', line: 'On track. Keep logging as you go.' };
 }
 
 /** Last week's target, when this week's was set within the past three days (the "check-in" moment). */

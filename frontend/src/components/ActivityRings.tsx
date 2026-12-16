@@ -24,7 +24,7 @@ export function ActivityRings({ rings, size = 220, children }: { rings: RingSpec
   return (
     <div className="flex flex-col items-center gap-5 sm:flex-row">
       <div
-        className="relative shrink-0 rounded-[28%] border-2 border-ink bg-ink p-3 shadow-pop"
+        className="relative shrink-0 rounded-[28%] border border-line bg-night p-3 shadow-lift"
         style={{ width: size + 24, height: size + 24 }}
       >
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
@@ -70,7 +70,7 @@ export function ActivityRings({ rings, size = 220, children }: { rings: RingSpec
           })}
         </svg>
         {children && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-paper">{children}</div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-fg">{children}</div>
         )}
       </div>
       <ul className="w-full flex-1 space-y-3" aria-label="Today's goals">
@@ -78,12 +78,12 @@ export function ActivityRings({ rings, size = 220, children }: { rings: RingSpec
           const share = ring.goal > 0 ? Math.round((ring.value / ring.goal) * 100) : 0;
           return (
             <li key={ring.key} className="flex items-center gap-3">
-              <span className="size-4 shrink-0 rounded-full border-2 border-ink" style={{ background: ring.color }} aria-hidden />
+              <span className="size-4 shrink-0 rounded-full border border-line" style={{ background: ring.color }} aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-extrabold uppercase tracking-wide">{ring.label}</p>
                 <p className="text-[15px] tabular-nums">
                   <span className="text-xl font-extrabold">{Math.round(ring.value).toLocaleString('en-IN')}</span>
-                  <span className="font-semibold text-ink-soft">
+                  <span className="font-semibold text-muted">
                     {' '}
                     / {Math.round(ring.goal).toLocaleString('en-IN')} {ring.unit}
                   </span>

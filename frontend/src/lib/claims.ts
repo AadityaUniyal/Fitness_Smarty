@@ -1,5 +1,5 @@
 // Every public number on the landing page lives here, next to where it comes from, so a re-run of an
-// evaluation changes one file. Sources: backend/eval/results/parser_eval.md, coach_eval.md and forecast_eval.md.
+// evaluation changes one file. Sources: backend/eval/results/parser_eval.md, coach_eval.md, forecast_eval.md and planner_eval.md.
 
 export interface Stat {
   value: number;
@@ -25,6 +25,14 @@ export const CLAIMS = {
     label: 'weekly miss vs goal',
     footnote:
       'Average gap between planned and actual weekly change for 500 fresh simulated users (0.205 kg); a fixed formula missed by 0.444 kg, but a simple controller that only reads weigh-ins missed by 0.157 kg. A simulation, not a clinical trial.',
+  } satisfies Stat,
+  planner: {
+    value: 69.8,
+    decimals: 1,
+    suffix: '%',
+    label: 'meal plans that hit every target',
+    footnote:
+      'Calories within 5%, protein at least 90% and fat at most 115% of target, for 1,000 fresh simulated people: 100% of non-vegetarians but only 50% of vegetarians, who usually fall short on protein. Within 0.3 points of the exact optimiser.',
   } satisfies Stat,
   flaggedStat: {
     value: 286,

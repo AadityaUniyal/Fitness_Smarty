@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freshCheckIn, repeatItems, todayMood } from './meals';
+import { freshCheckIn, repeatItems, todayStatus } from './meals';
 import type { LogEntry, Target, TodayView } from './types';
 
 const entry = (overrides: Partial<LogEntry> = {}): LogEntry => ({
@@ -47,11 +47,11 @@ describe('meal helpers', () => {
     expect(items[1]).not.toHaveProperty('food_code');
   });
 
-  it('picks the mascot mood from the day so far', () => {
-    expect(todayMood(view(0, 0, [])).mood).toBe('sleepy');
-    expect(todayMood(view(2200, 50, [entry()])).mood).toBe('worried'); // over 105% of target
-    expect(todayMood(view(1500, 110, [entry()])).mood).toBe('cheering'); // protein goal met
-    expect(todayMood(view(1500, 50, [entry()])).mood).toBe('happy');
+  it('sums up the day so far', () => {
+    expect(todayStatus(view(0, 0, [])).status).toBe('empty');
+    expect(todayStatus(view(2200, 50, [entry()])).status).toBe('over'); // over 105% of target
+    expect(todayStatus(view(1500, 110, [entry()])).status).toBe('protein-met'); // protein goal met
+    expect(todayStatus(view(1500, 50, [entry()])).status).toBe('on-track');
   });
 
   it('shows the check-in only in the first three days of a new target week', () => {

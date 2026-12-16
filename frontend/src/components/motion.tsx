@@ -119,3 +119,40 @@ export function useTypewriter(text: string, active: boolean, speed = 45) {
   }, [text, active, speed]);
   return typed;
 }
+
+/**
+ * How far an element has travelled through the viewport: 0 when its top reaches the bottom of the screen, 1 when its
+ * bottom leaves the top. Without a ref, the whole page's scroll. Stays at 1 when motion is reduced.
+ */
+export function useScrollProgress<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [progress, setProgress] = useState(prefersReducedMotion() ? 1 : 0);
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const el = ref.current;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const travel = rect.height + window.innerHeight;
+        setProgress(Math.min(1, Math.max(0, (window.innerHeight - rect.top) / travel)));
+      } else {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        setProgress(max > 0 ? Math.min(1, window.scrollY / max) : 0);
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+  return { ref, progress };
+}

@@ -13,7 +13,6 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
-import { Mascot, type Mood } from './Mascot';
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ');
 
@@ -21,16 +20,16 @@ export const cx = (...classes: (string | false | null | undefined)[]) => classes
 type Variant = 'primary' | 'secondary' | 'lime' | 'ghost' | 'danger';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-pink text-ink border-2 border-ink shadow-pop press',
-  secondary: 'bg-white text-ink border-2 border-ink shadow-pop press',
-  lime: 'bg-lime text-ink border-2 border-ink shadow-pop press',
-  danger: 'bg-tomato text-ink border-2 border-ink shadow-pop press',
-  ghost: 'text-ink hover:bg-ink/5 border-2 border-transparent',
+  primary: 'bg-lime text-night press hover:shadow-glow',
+  secondary: 'bg-raised text-fg border border-line press hover:border-fg/25',
+  lime: 'bg-lime text-night press hover:shadow-glow',
+  danger: 'bg-tomato text-night press',
+  ghost: 'text-fg hover:bg-fg/8 border border-transparent',
 };
 
 export function buttonClass(variant: Variant = 'primary', size: 'sm' | 'md' | 'lg' = 'md', className?: string) {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-xl font-bold whitespace-nowrap select-none disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-full font-bold tracking-wide whitespace-nowrap select-none disabled:cursor-not-allowed disabled:opacity-40',
     size === 'sm' && 'h-9 px-3 text-sm',
     size === 'md' && 'h-11 px-5 text-[15px]',
     size === 'lg' && 'h-14 px-7 text-lg',
@@ -78,21 +77,19 @@ export function PageHeader({
   title,
   subtitle,
   action,
-  mood,
+  eyebrow,
 }: {
   title: string;
   subtitle?: ReactNode;
   action?: ReactNode;
-  mood?: Mood;
+  eyebrow?: string;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex items-end gap-3">
-        {mood && <Mascot mood={mood} size={64} className="-mb-1 shrink-0" />}
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>
-          {subtitle && <p className="mt-1 text-[15px] text-ink-soft">{subtitle}</p>}
-        </div>
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        {eyebrow && <p className="mb-2 text-xs font-bold tracking-[0.2em] text-lime uppercase">{eyebrow}</p>}
+        <h1 className="font-display text-5xl sm:text-6xl">{title}</h1>
+        {subtitle && <p className="mt-3 max-w-2xl text-[15px] text-muted">{subtitle}</p>}
       </div>
       {action}
     </header>
@@ -101,12 +98,12 @@ export function PageHeader({
 
 type CardTone = 'white' | 'pink' | 'lime' | 'blue' | 'sun' | 'cream';
 const CARD_TONES: Record<CardTone, string> = {
-  white: 'bg-white',
+  white: 'bg-surface',
   pink: 'bg-pink-soft',
   lime: 'bg-lime-soft',
   blue: 'bg-blue-soft',
   sun: 'bg-sun-soft',
-  cream: 'bg-cream',
+  cream: 'bg-raised',
 };
 
 export function Card({
@@ -123,10 +120,10 @@ export function Card({
   tone?: CardTone;
 }) {
   return (
-    <section className={cx('rounded-2xl border-2 border-ink p-5 shadow-pop', CARD_TONES[tone], className)}>
+    <section className={cx('rounded-3xl border border-line p-5 shadow-lift sm:p-6', CARD_TONES[tone], className)}>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {title && <h2 className="text-lg font-extrabold tracking-tight">{title}</h2>}
+          {title && <h2 className="text-sm font-bold tracking-[0.14em] text-muted uppercase">{title}</h2>}
           {action}
         </div>
       )}
@@ -137,7 +134,7 @@ export function Card({
 
 // ── Forms ──────────────────────────────────────────────────────────────────
 export const inputClass =
-  'block rounded-xl border-2 border-ink bg-white px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-soft/60 focus:shadow-pop-sm focus:outline-none disabled:bg-ink/5';
+  'block rounded-xl border border-line bg-raised px-3.5 py-2.5 text-[15px] text-fg placeholder:text-muted/70 transition-colors focus:border-lime/70 focus:outline-none disabled:opacity-50';
 
 // Full width unless the caller sets a width (two width classes would fight; the stylesheet order picks one).
 const widthOr = (className?: string) => (/(^|\s)(w-|flex-1)/.test(className ?? '') ? '' : 'w-full');
@@ -167,7 +164,7 @@ export function Field({
         </p>
       ) : (
         hint && (
-          <p id={htmlFor && `${htmlFor}-msg`} className="text-sm text-ink-soft">
+          <p id={htmlFor && `${htmlFor}-msg`} className="text-sm text-muted">
             {hint}
           </p>
         )
@@ -239,9 +236,9 @@ export function Segmented<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cx(
-              'rounded-full border-2 border-ink font-bold transition-transform',
+              'rounded-full border font-bold transition-colors',
               size === 'sm' ? 'px-3 py-1 text-sm' : 'px-4 py-1.5 text-[15px]',
-              active ? 'bg-ink text-paper' : 'bg-white hover:-translate-y-0.5',
+              active ? 'border-lime bg-lime text-night' : 'border-line bg-raised text-fg hover:border-fg/30',
             )}
           >
             {o.label}
@@ -255,17 +252,20 @@ export function Segmented<T extends string>({
 // ── Feedback ───────────────────────────────────────────────────────────────
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
-    <div role="status" className="flex flex-col items-center justify-center gap-2 py-12 text-ink-soft">
-      <Mascot mood="thinking" size={72} title="" />
-      <span className="text-[15px] font-semibold">{label}…</span>
+    <div role="status" className="flex flex-col items-center justify-center gap-2 py-12 text-muted">
+      <span className="relative size-10" aria-hidden>
+        <span className="absolute inset-0 rounded-full border-2 border-line" />
+        <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-lime" />
+      </span>
+      <span className="text-sm font-semibold tracking-wide">{label}…</span>
     </div>
   );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex items-center gap-4 rounded-2xl border-2 border-ink bg-tomato-soft p-5 shadow-pop">
-      <Mascot mood="worried" size={64} animate={false} title="" className="shrink-0" />
+    <div role="alert" className="flex items-center gap-4 rounded-2xl border border-line bg-tomato-soft p-5 shadow-lift">
+      <AlertTriangle className="size-6 shrink-0 text-tomato" aria-hidden />
       <div>
         <p className="font-extrabold">Couldn't load this</p>
         <p className="mt-1 text-[15px]">{message}</p>
@@ -282,7 +282,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 export function InlineError({ message }: { message: string | null | undefined }) {
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-xl border-2 border-ink bg-tomato-soft px-3 py-2 text-sm font-semibold">
+    <p role="alert" className="rounded-xl border border-line bg-tomato-soft px-3 py-2 text-sm font-semibold">
       {message}
     </p>
   );
@@ -290,29 +290,18 @@ export function InlineError({ message }: { message: string | null | undefined })
 
 export function Warning({ children }: { children: ReactNode }) {
   return (
-    <div className="flex gap-2 rounded-xl border-2 border-ink bg-sun-soft px-3 py-2 text-sm">
+    <div className="flex gap-2 rounded-xl border border-line bg-sun-soft px-3 py-2 text-sm">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div>{children}</div>
     </div>
   );
 }
 
-export function EmptyState({
-  title,
-  body,
-  action,
-  mood = 'sleepy',
-}: {
-  title: string;
-  body?: ReactNode;
-  action?: ReactNode;
-  mood?: Mood;
-}) {
+export function EmptyState({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border-2 border-dashed border-ink/40 px-4 py-8 text-center">
-      <Mascot mood={mood} size={80} title="" />
+    <div className="flex flex-col items-center rounded-3xl border border-dashed border-fg/15 px-4 py-10 text-center">
       <p className="mt-2 text-lg font-extrabold">{title}</p>
-      {body && <p className="mx-auto mt-1 max-w-sm text-[15px] text-ink-soft">{body}</p>}
+      {body && <p className="mx-auto mt-1 max-w-sm text-[15px] text-muted">{body}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -320,19 +309,19 @@ export function EmptyState({
 
 type Tone = 'neutral' | 'lime' | 'pink' | 'blue' | 'sun' | 'tomato';
 const TONES: Record<Tone, string> = {
-  neutral: 'bg-white',
-  lime: 'bg-lime',
-  pink: 'bg-pink',
+  neutral: 'bg-surface',
+  lime: 'bg-lime text-night',
+  pink: 'bg-pink text-night',
   blue: 'bg-blue text-white',
-  sun: 'bg-sun',
-  tomato: 'bg-tomato',
+  sun: 'bg-sun text-night',
+  tomato: 'bg-tomato text-night',
 };
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-xs font-bold whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-xs font-bold whitespace-nowrap',
         TONES[tone],
       )}
     >
@@ -357,7 +346,7 @@ export function ProgressBar({
 }) {
   const share = max > 0 ? Math.min(value / max, 1) : 0;
   const over = overIsBad && value > max;
-  const fill = over ? 'bg-tomato' : { lime: 'bg-lime', pink: 'bg-pink', blue: 'bg-blue', sun: 'bg-sun' }[tone];
+  const fill = over ? 'bg-tomato text-night' : { lime: 'bg-lime text-night', pink: 'bg-pink text-night', blue: 'bg-blue', sun: 'bg-sun text-night' }[tone];
   return (
     <div
       role="progressbar"
@@ -365,10 +354,10 @@ export function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={Math.round(max)}
       aria-valuenow={Math.round(value)}
-      className="h-3.5 overflow-hidden rounded-full border-2 border-ink bg-white"
+      className="h-2 overflow-hidden rounded-full bg-fg/10"
     >
       <div
-        className={cx('h-full border-r-2 border-ink transition-[width] duration-700', fill, share === 0 && 'border-r-0')}
+        className={cx('h-full rounded-full transition-[width] duration-700', fill)}
         style={{ width: `${share * 100}%` }}
       />
     </div>
@@ -403,11 +392,11 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     const chunk = /dynamically imported module|Loading chunk|Importing a module script failed/i.test(error.message);
     return (
       <div role="alert" className="mx-auto flex max-w-md flex-col items-center py-16 text-center">
-        <Mascot mood="worried" size={110} title="" />
+        <AlertTriangle className="size-12 text-tomato" aria-hidden />
         <h1 className="mt-4 text-2xl font-extrabold">
           {chunk ? 'This screen didn’t load' : 'Something broke on this screen'}
         </h1>
-        <p className="mt-2 text-ink-soft">
+        <p className="mt-2 text-muted">
           {chunk
             ? navigator.onLine
               ? 'Smarty was probably updated. Reload to get the new version.'

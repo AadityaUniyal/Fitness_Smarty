@@ -1,7 +1,7 @@
+import { AlertTriangle } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/Layout';
-import { Mascot } from './components/Mascot';
 import { Button, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import { Landing } from './pages/Landing';
@@ -33,9 +33,9 @@ export function App() {
   if (status === 'unreachable') {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center px-4 py-24 text-center">
-        <Mascot mood="worried" size={110} />
+        <AlertTriangle className="size-12 text-tomato" aria-hidden />
         <h1 className="mt-4 text-2xl font-extrabold">Can't reach Smarty</h1>
-        <p className="mt-2 text-ink-soft">{error}</p>
+        <p className="mt-2 text-muted">{error}</p>
         <Button className="mt-6" onClick={retry}>
           Try again
         </Button>

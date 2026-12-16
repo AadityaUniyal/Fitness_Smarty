@@ -23,13 +23,13 @@ export function MePage() {
 
   return (
     <div>
-      <PageHeader title="Me" subtitle="Your details, your data, and where the numbers come from." mood="waving" />
+      <PageHeader title="Me" subtitle="Your details, your data, and where the numbers come from." />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <Card title="Your details" tone="cream">
             {today.data ? (
               <>
-                <p className="mb-5 text-[15px] text-ink-soft">
+                <p className="mb-5 text-[15px] text-muted">
                   Changing these resets this week’s target. Your weight is saved as today’s weigh-in.
                 </p>
                 <ProfileForm
@@ -63,11 +63,11 @@ export function MePage() {
             </Card>
           )}
           <Card title="Account" tone="lime">
-            <p className="text-[15px] text-ink">
+            <p className="text-[15px] text-fg">
               {user.is_demo ? 'Demo account (deleted after 24 hours)' : user.email}
             </p>
             {pending.length > 0 && (
-              <p className="mt-3 rounded-xl border-2 border-ink bg-sun-soft px-3 py-2 text-sm font-semibold">
+              <p className="mt-3 rounded-xl border border-line bg-sun-soft px-3 py-2 text-sm font-semibold">
                 {pending.length === 1 ? '1 meal hasn’t' : `${pending.length} meals haven’t`} reached the server yet. If you
                 sign out now, {pending.length === 1 ? 'it stays' : 'they stay'} on this device and will be sent the next
                 time you sign in here.
@@ -155,14 +155,14 @@ function DataCard() {
 
   return (
     <Card title="Your data">
-      <p className="text-[15px] text-ink">Download everything you’ve logged as a JSON file.</p>
+      <p className="text-[15px] text-fg">Download everything you’ve logged as a JSON file.</p>
       <Button variant="secondary" className="mt-3" loading={busy === 'export'} onClick={exportData}>
         Download my data
       </Button>
 
-      <div className="mt-6 rounded-xl border-2 border-ink bg-tomato-soft p-4">
+      <div className="mt-6 rounded-xl border border-line bg-tomato-soft p-4">
         <p className="text-[15px] font-extrabold">Delete account</p>
-        <p className="mt-1 text-sm text-ink-soft">
+        <p className="mt-1 text-sm text-muted">
           Permanently deletes your account, food log and weigh-ins. This can’t be undone. Type DELETE to confirm.
         </p>
         <div className="mt-3 flex gap-2">

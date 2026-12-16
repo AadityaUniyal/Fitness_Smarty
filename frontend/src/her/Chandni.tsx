@@ -1,5 +1,5 @@
-// Chandni, Sakhi's mascot: a crescent moon with a marigold tucked behind it. Thin plum lines and soft fills,
-// where Smarty's Dabbu has thick ink outlines and flat colour.
+// Chandni, Sakhi's mascot: a crescent moon with a marigold tucked behind it. Thin plum lines and soft fills.
+// Sakhi keeps its own soft illustrated look, apart from Smarty's dark training theme.
 import { useId } from 'react';
 
 export type ChandniMood = 'calm' | 'happy' | 'thinking';

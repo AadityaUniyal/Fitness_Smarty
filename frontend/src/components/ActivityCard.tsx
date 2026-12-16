@@ -149,7 +149,7 @@ export function ActivityCard() {
         </div>
       </form>
 
-      <form onSubmit={logCardio} className="mt-3 flex flex-wrap items-end gap-2 border-t border-ink/15 pt-3">
+      <form onSubmit={logCardio} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line/15 pt-3">
         <Select
           aria-label="Cardio type"
           value={cardioKind}
@@ -177,10 +177,10 @@ export function ActivityCard() {
           + Cardio
         </Button>
       </form>
-      <p className="mt-2 text-xs text-ink-soft">
+      <p className="mt-2 text-xs text-muted">
         Tracked for trends only — your calorie target already reflects your real burn.
       </p>
-      {statusMsg && <p className="mt-1.5 text-xs font-bold text-ink">{statusMsg}</p>}
+      {statusMsg && <p className="mt-1.5 text-xs font-bold text-fg">{statusMsg}</p>}
       <InlineError message={error} />
     </Card>
   );

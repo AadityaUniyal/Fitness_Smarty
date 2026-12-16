@@ -105,7 +105,6 @@ export function PlanPage() {
       <PageHeader
         title="Meal plan"
         subtitle="A day of meals that hits your calorie and protein target, built mostly from foods you already eat."
-        mood="happy"
       />
       {controls}
       {data.loading && !data.data ? (
@@ -127,7 +126,6 @@ export function PlanPage() {
           <EmptyState
             title={`No plan for ${which} yet`}
             body={`Smarty picks breakfast, lunch, a snack and dinner for ${formatLong(date)} to fit this week's target.`}
-            mood="thinking"
             action={
               <Button onClick={() => void make()} loading={making}>
                 <UtensilsCrossed className="size-4" aria-hidden />
@@ -197,7 +195,7 @@ function PlanView({
             <RefreshCw className="size-4" aria-hidden />
             Make a new plan
           </Button>
-          <span className="text-xs text-ink-soft">
+          <span className="text-xs text-muted">
             {plan.veg ? 'Vegetarian' : 'Includes eggs, fish and meat'}
             {plan.veg !== vegChoice && ' · a new plan will use your current choice'}
           </span>
@@ -316,7 +314,7 @@ function MealCard({
           <li key={i.code} className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="font-bold">{i.name}</p>
-              <p className="text-sm text-ink-soft">
+              <p className="text-sm text-muted">
                 {portionText(i)} · {num(i.grams)} g
                 {i.familiar && (
                   <>
@@ -329,7 +327,7 @@ function MealCard({
             <p className="shrink-0 text-right text-sm tabular-nums">
               <span className="font-bold">{num(i.kcal)} kcal</span>
               <br />
-              <span className="text-ink-soft">{num(i.protein_g)} g protein</span>
+              <span className="text-muted">{num(i.protein_g)} g protein</span>
             </p>
           </li>
         ))}

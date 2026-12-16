@@ -1,32 +1,41 @@
-@import '@fontsource-variable/bricolage-grotesque/opsz.css';
+@import '@fontsource-variable/archivo/wdth.css';
 @import 'tailwindcss';
 
 /*
- * Smarty "pop" theme: paper background, ink outlines, hard offset shadows and five loud colours,
- * each with one job.
- *   pink   primary actions        lime  progress and success   blue  the coach and information
- *   sun    warnings and guesses   tomato  errors, deletes, over target
- * Text is always ink on colour (all pairs pass WCAG AA), except white on blue.
+ * Smarty "night" theme: an athletic dark interface. Near-black page, slightly raised surfaces, hairline
+ * borders, white text, and four bright colours that each keep one job:
+ *   lime   progress, success and the main action     pink   protein and highlights
+ *   blue   the coach and information                  sun    warnings and guesses
+ *   tomato errors, deletes, over target
+ * Bright fills always carry `text-night` (dark text); every text pair passes WCAG AA on the dark surfaces.
+ * Headlines use Archivo at a condensed width (`font-display`).
  */
 @theme {
-  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
 
-  --color-paper: #fffdf5;
-  --color-cream: #fff4d6;
-  --color-ink: #121212;
-  --color-ink-soft: #4a4a48;
-  --color-pink: #ff5ca8;
-  --color-pink-soft: #ffd3e7;
-  --color-lime: #c6f432;
-  --color-lime-soft: #ecfbb8;
-  --color-blue: #3b5bff;
-  --color-blue-soft: #d9e0ff;
-  --color-sun: #ffc93c;
-  --color-sun-soft: #fff0c2;
-  --color-tomato: #ff4d3d;
-  --color-tomato-soft: #ffd9d4;
-  /* Error text: #ff4d3d is only 3.3:1 on white, this is 6:1. */
-  --color-tomato-deep: #b3261e;
+  --color-bg: #0b0b0c;
+  --color-surface: #141416;
+  --color-raised: #1c1c1f;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-fg: #f3f3ef;
+  --color-muted: #a3a3aa;
+  --color-night: #0b0b0c;
+
+  --color-lime: #d4ff3a;
+  --color-lime-soft: #1b210b;
+  --color-pink: #ff4f9a;
+  --color-pink-soft: #2a1220;
+  --color-blue: #5b84ff;
+  --color-blue-soft: #121b36;
+  --color-sun: #ffc53d;
+  --color-sun-soft: #29210c;
+  --color-tomato: #ff5a45;
+  --color-tomato-soft: #2c1310;
+  /* Error text on the dark surfaces (7:1 on surface). */
+  --color-tomato-deep: #ff8f80;
+
+  --shadow-lift: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.9);
+  --shadow-glow: 0 0 0 1px rgb(212 255 58 / 0.35), 0 10px 40px -10px rgb(212 255 58 / 0.45);
 
   /*
    * Sakhi, the women's section, has its own look: soft serif headings, no ink outlines, plum on blush.
@@ -48,9 +57,6 @@
   --color-marigold-soft: #fbecd0;
   --shadow-soft: 0 1px 2px rgb(61 26 53 / 0.06), 0 8px 24px -12px rgb(61 26 53 / 0.18);
 
-  --shadow-pop-sm: 2px 2px 0 0 #121212;
-  --shadow-pop: 4px 4px 0 0 #121212;
-  --shadow-pop-lg: 7px 7px 0 0 #121212;
 
   --animate-bob: bob 3.2s ease-in-out infinite;
   --animate-blink: blink 4.5s infinite;
@@ -97,41 +103,57 @@ html {
   scroll-behavior: smooth;
 }
 
+html {
+  color-scheme: dark;
+  background: var(--color-bg);
+}
+
 body {
-  @apply bg-paper font-sans text-ink antialiased;
-  font-optical-sizing: auto;
+  @apply bg-bg font-sans text-fg antialiased;
+  font-variation-settings: 'wdth' 100;
 }
 
 ::selection {
   background: var(--color-lime);
-  color: var(--color-ink);
+  color: var(--color-night);
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-blue);
+  outline: 2px solid var(--color-lime);
   outline-offset: 3px;
 }
 
-/* Subtle dotted paper texture for big sections. */
-.paper-dots {
-  background-image: radial-gradient(rgb(18 18 18 / 0.12) 1px, transparent 1px);
-  background-size: 18px 18px;
+/* Condensed, heavy, tight headlines: the athletic voice. */
+.font-display {
+  font-variation-settings: 'wdth' 72;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+  text-transform: uppercase;
 }
 
-/* Chunky "press" feedback for anything clickable with a hard shadow. */
+/* Faint grid texture for big sections. */
+.paper-dots {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Soft lift and press feedback for anything clickable. */
 .press {
   transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease,
-    background-color 0.15s ease;
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    filter 0.18s ease;
 }
 .press:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0 0 var(--color-ink);
+  transform: translateY(-1px);
+  filter: brightness(1.06);
 }
 .press:active:not(:disabled) {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 0 var(--color-ink);
+  transform: translateY(1px) scale(0.985);
 }
 
 /* Scroll reveals (see components/motion.tsx). Hidden only once JS has marked the page as able to animate. */
@@ -156,18 +178,46 @@ body {
   transform: none;
 }
 
-/* Page changes use the View Transitions API where the browser supports it. */
+/* Page changes use the View Transitions API where the browser supports it: a short blur-and-rise. */
 ::view-transition-old(root) {
-  animation: 0.18s ease both vt-out;
+  animation: 0.22s cubic-bezier(0.4, 0, 1, 1) both vt-out;
 }
 ::view-transition-new(root) {
-  animation: 0.28s cubic-bezier(0.22, 1, 0.36, 1) both vt-in;
+  animation: 0.42s cubic-bezier(0.22, 1, 0.36, 1) both vt-in;
 }
 @keyframes vt-out {
-  to { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 0; transform: scale(0.985); filter: blur(6px); }
 }
 @keyframes vt-in {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(18px); filter: blur(8px); }
+}
+
+/* Landing: glows, outlined chapter numbers and the staggered hero entrance. */
+.hero-glow {
+  background:
+    radial-gradient(50rem 32rem at 75% 40%, rgb(212 255 58 / 0.1), transparent 70%),
+    radial-gradient(40rem 30rem at 10% 90%, rgb(91 132 255 / 0.12), transparent 70%),
+    var(--color-bg);
+}
+.device-glow::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(30rem 18rem at 50% 0%, rgb(212 255 58 / 0.18), transparent 70%);
+  filter: blur(24px);
+}
+.text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(255 255 255 / 0.07);
+}
+.hero-in {
+  animation: hero-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes hero-in {
+  from { opacity: 0; transform: translateY(40px); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: none; }
 }
 
 input[type='number']::-webkit-inner-spin-button,
@@ -198,4 +248,12 @@ input[type='number'] {
   ::view-transition-new(root) {
     animation: none;
   }
+}
+
+/* Sign-in and sign-up: a soft lime and blue glow behind the card. */
+.auth-glow {
+  background:
+    radial-gradient(40rem 26rem at 85% -10%, rgb(212 255 58 / 0.12), transparent 70%),
+    radial-gradient(36rem 24rem at -10% 110%, rgb(91 132 255 / 0.14), transparent 70%),
+    var(--color-bg);
 }

@@ -2,7 +2,6 @@ import { Pencil, Plus, Search, Sparkles, Trash2, WifiOff } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DraftRow } from '@/components/DraftRow';
-import { Mascot } from '@/components/Mascot';
 import {
   Badge,
   Button,
@@ -50,8 +49,8 @@ export function LogPage() {
   return (
     <div>
       <header className="mb-6">
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Bolo, kya khaaya?</h1>
-        <p className="mt-1 text-[15px] text-ink-soft">Type a meal the way you’d say it, check what Smarty found, add it.</p>
+        <h1 className="font-display text-5xl sm:text-6xl">Bolo, kya khaaya?</h1>
+        <p className="mt-1 text-[15px] text-muted">Type a meal the way you’d say it, check what Smarty found, add it.</p>
       </header>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
@@ -260,7 +259,6 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
         className="space-y-3"
       >
         <div className="flex items-end gap-3">
-          <Mascot mood={parsing ? 'thinking' : items.length ? 'happy' : 'waving'} size={56} className="shrink-0" />
           <label htmlFor="meal-text" className="mb-1 block text-lg font-extrabold">
             {parsing ? 'Reading your meal…' : items.length ? 'Anything else?' : 'What did you eat?'}
           </label>
@@ -292,7 +290,7 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
               id={listId}
               role="listbox"
               aria-label="Matching foods"
-              className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border-2 border-ink bg-white shadow-pop"
+              className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lift"
             >
               {suggestions.map((food, i) => (
                 <li
@@ -311,7 +309,7 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
                   )}
                 >
                   <span className="min-w-0 truncate font-semibold">{food.name}</span>
-                  <span className="shrink-0 text-sm text-ink-soft">
+                  <span className="shrink-0 text-sm text-muted">
                     {num(food.kcal_100g)} kcal/100 g · {sourceLabel(food.source)}
                   </span>
                 </li>
@@ -343,7 +341,7 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
         </div>
 
         {!online && (
-          <p className="flex items-center gap-2 rounded-xl border-2 border-ink bg-blue-soft px-3 py-2 text-sm font-semibold">
+          <p className="flex items-center gap-2 rounded-xl border border-line bg-blue-soft px-3 py-2 text-sm font-semibold">
             <WifiOff className="size-4 shrink-0" aria-hidden />
             Reading meals and searching foods need a connection. You can still add your usuals or enter a food
             yourself, and it will sync later.
@@ -367,17 +365,17 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
 
         {recents.length > 0 && (
           <div>
-            <p className="text-sm font-bold text-ink-soft">Your usuals</p>
+            <p className="text-sm font-bold text-muted">Your usuals</p>
             <div className="mt-1.5 flex flex-wrap gap-2">
               {recents.map((r, i) => (
                 <button
                   key={r.food.code}
                   type="button"
                   onClick={() => addRecent(i)}
-                  className="flex items-center gap-1 rounded-full border-2 border-ink bg-lime-soft px-3 py-1 text-sm font-semibold transition-transform hover:-translate-y-0.5"
+                  className="flex items-center gap-1 rounded-full border border-line bg-lime-soft px-3 py-1 text-sm font-semibold transition-transform hover:-translate-y-0.5"
                 >
                   <Plus className="size-3.5" strokeWidth={3} aria-hidden />
-                  {r.food.name} <span className="text-ink-soft">· {r.portion}</span>
+                  {r.food.name} <span className="text-muted">· {r.portion}</span>
                 </button>
               ))}
             </div>
@@ -386,14 +384,14 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
 
         {items.length === 0 && !text && online && (
           <div>
-            <p className="text-sm font-bold text-ink-soft">Or try one of these</p>
+            <p className="text-sm font-bold text-muted">Or try one of these</p>
             <div className="mt-1.5 flex flex-wrap gap-2">
               {EXAMPLES.map((example) => (
                 <button
                   key={example}
                   type="button"
                   onClick={() => void read(example)}
-                  className="rounded-full border-2 border-ink bg-white px-3 py-1 text-sm font-semibold transition-transform hover:-translate-y-0.5 hover:bg-pink-soft"
+                  className="rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold transition-transform hover:-translate-y-0.5 hover:bg-pink-soft"
                 >
                   {example}
                 </button>
@@ -406,14 +404,14 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
       <div className="mt-3 space-y-3">
         <InlineError message={error} />
         {aiOffer && online && (
-          <div className="animate-pop-in rounded-xl border-2 border-ink bg-blue-soft px-3 py-2.5 text-sm">
+          <div className="animate-pop-in rounded-xl border border-line bg-blue-soft px-3 py-2.5 text-sm">
             <p className="font-bold">
               {aiOffer.missing === 0 || aiOffer.keys.length === 0
                 ? 'Smarty couldn’t read that meal.'
                 : `Smarty couldn’t find ${aiOffer.missing === 1 ? 'one of these foods' : `${aiOffer.missing} of these foods`}.`}{' '}
               Ask AI to read it again?
             </p>
-            <p className="mt-0.5 text-ink-soft">
+            <p className="mt-0.5 text-muted">
               Only the text you typed is sent to Groq, an AI service. Foods and amounts still come from Smarty’s
               database, and you check them before saving. <Link to="/privacy" className="font-semibold underline">Privacy</Link>
             </p>
@@ -428,14 +426,14 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
           </div>
         )}
         {notice && (
-          <p role="status" className="animate-pop-in rounded-xl border-2 border-ink bg-lime px-3 py-2 text-sm font-bold">
+          <p role="status" className="animate-pop-in rounded-xl border border-line bg-lime px-3 py-2 text-sm font-bold text-night">
             {notice}
           </p>
         )}
       </div>
 
       {items.length > 0 && (
-        <div className="mt-5 border-t-2 border-dashed border-ink/30 pt-5">
+        <div className="mt-5 border-t-2 border-dashed border-line/30 pt-5">
           <ul className="space-y-3">
             {items.map((item, i) => (
               <DraftRow
@@ -448,7 +446,7 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
             ))}
           </ul>
 
-          <div className="mt-5 rounded-2xl border-2 border-ink bg-sun-soft p-4 shadow-pop-sm">
+          <div className="mt-5 rounded-2xl border border-line bg-sun-soft p-4 shadow-lift">
             <div className="flex items-baseline justify-between">
               <p className="font-extrabold">Total</p>
               <p className="text-2xl font-extrabold tabular-nums">{kcal(totals.kcal)}</p>
@@ -497,7 +495,7 @@ function DayLog({ date, today, day, error, onRetry, onChanged }: DayLogProps) {
     <Card
       title={title}
       tone="cream"
-      action={<p className="rounded-full border-2 border-ink bg-white px-3 py-0.5 font-extrabold tabular-nums">{kcal(day.totals.kcal)}</p>}
+      action={<p className="rounded-full border border-line bg-surface px-3 py-0.5 font-extrabold tabular-nums">{kcal(day.totals.kcal)}</p>}
     >
       {error && (
         <div className="mb-3">
@@ -517,13 +515,13 @@ function DayLog({ date, today, day, error, onRetry, onChanged }: DayLogProps) {
         </div>
       )}
       {day.entries.length === 0 ? (
-        <p className="text-[15px] text-ink-soft">Nothing logged for this day yet.</p>
+        <p className="text-[15px] text-muted">Nothing logged for this day yet.</p>
       ) : (
         <div className="space-y-5">
           {MEALS.filter((m) => day.entries.some((e) => e.meal === m)).map((m) => (
             <section key={m}>
               <h3 className="text-sm font-extrabold tracking-wide uppercase">{MEAL_LABELS[m]}</h3>
-              <ul className="mt-1 divide-y-2 divide-dashed divide-ink/15">
+              <ul className="mt-1 divide-y-2 divide-dashed divide-fg/15">
                 {day.entries
                   .filter((e) => e.meal === m)
                   .map((entry) => (
@@ -573,7 +571,7 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-semibold">{entry.name}</p>
-          <p className="text-sm text-ink-soft">
+          <p className="text-sm text-muted">
             {entry.portion_text && entry.portion_text !== `${entry.grams} g` ? `${entry.portion_text} · ` : ''}
             {num(entry.grams)} g
           </p>
@@ -584,7 +582,7 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
             type="button"
             onClick={() => setEditing((v) => !v)}
             aria-label={`Change amount of ${entry.name}`}
-            className="rounded-lg p-1.5 text-ink-soft hover:bg-ink/5 hover:text-ink"
+            className="rounded-lg p-1.5 text-muted hover:bg-fg/5 hover:text-fg"
           >
             <Pencil className="size-4" aria-hidden />
           </button>
@@ -593,7 +591,7 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
             disabled={busy}
             onClick={() => void run(() => api.deleteEntry(entry.id))}
             aria-label={`Delete ${entry.name}`}
-            className="rounded-lg p-1.5 text-ink-soft hover:bg-tomato-soft hover:text-ink"
+            className="rounded-lg p-1.5 text-muted hover:bg-tomato-soft hover:text-fg"
           >
             <Trash2 className="size-4" aria-hidden />
           </button>

@@ -104,13 +104,13 @@ describe('Plan page', () => {
     mocks.mealPlan.mockResolvedValue({ ...PLAN, totals: { kcal: 1790, protein: 80, carbs: 230.4, fat: 56 } });
     const first = renderPage();
     await screen.findByText('Vegetable poha');
-    for (const name of ['Protein', 'Carbs', 'Fat']) expect(fill(name)).not.toHaveClass('bg-tomato');
+    for (const name of ['Protein', 'Carbs', 'Fat']) expect(fill(name)).not.toHaveClass('bg-tomato text-night');
     first.unmount();
 
     mocks.mealPlan.mockResolvedValue({ ...PLAN, meets_target: false, totals: { ...PLAN.totals, fat: 58 } });
     renderPage();
     await screen.findByText('Vegetable poha');
-    expect(fill('Fat')).toHaveClass('bg-tomato'); // 116%
+    expect(fill('Fat')).toHaveClass('bg-tomato text-night'); // 116%
   });
 
   it('logs a planned meal with its foods and grams', async () => {

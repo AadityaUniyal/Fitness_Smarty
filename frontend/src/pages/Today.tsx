@@ -4,7 +4,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ConfidenceBadge } from '@/components/coach';
 import { ActivityCard } from '@/components/ActivityCard';
 import { ActivityRings, type RingSpec } from '@/components/ActivityRings';
-import { Mascot } from '@/components/Mascot';
 import { Reveal } from '@/components/motion';
 import {
   Badge,
@@ -22,7 +21,7 @@ import { api, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { addDays, defaultMeal, formatLong, formatShort, localToday } from '@/lib/dates';
 import { MEAL_LABELS, MEALS, kcal, kg, num } from '@/lib/format';
-import { freshCheckIn, repeatItems, todayMood } from '@/lib/meals';
+import { freshCheckIn, repeatItems, todayStatus } from '@/lib/meals';
 import { outbox } from '@/lib/outbox';
 import { mealLogged } from '@/lib/plan';
 import { usePendingMeals, useReloadOnSync } from '@/lib/sync';
@@ -53,19 +52,14 @@ export function TodayPage() {
     return <Spinner />;
   }
   const { today, coach, yesterday, program, plan } = data;
-  const { mood, line } = todayMood(today);
+  const { line } = todayStatus(today);
 
   return (
     <div aria-busy={loading} className="space-y-5">
-      <header className="flex items-end gap-3">
-        <Mascot mood={mood} size={84} className="shrink-0" />
-        <div className="min-w-0 pb-1">
-          <p className="text-sm font-bold text-ink-soft">{formatLong(today.date)}</p>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Namaste, {user.name.split(' ')[0]}</h1>
-          <p className="mt-1 inline-block rounded-xl border-2 border-ink bg-white px-3 py-1 text-[15px] font-semibold shadow-pop-sm">
-            {line}
-          </p>
-        </div>
+      <header className="pt-2">
+        <p className="text-xs font-bold tracking-[0.2em] text-lime uppercase">{formatLong(today.date)}</p>
+        <h1 className="font-display mt-2 text-6xl sm:text-7xl">Namaste, {user.name.split(' ')[0]}</h1>
+        <p className="mt-3 text-[15px] text-muted">{line}</p>
       </header>
 
       {error && (
@@ -132,7 +126,7 @@ function NextActionBanner({ today, program }: { today: TodayView; program: Train
   const proteinLeft = Math.max(0, Math.round(today.target.protein_g - today.day.totals.protein_g));
   const nextSession = program?.sessions.find((s) => s.day === program.next_day) ?? program?.sessions[0];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-lime-soft px-4 py-3 text-sm font-semibold shadow-pop-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-lime-soft px-4 py-3 text-sm font-semibold shadow-lift">
       <span>
         {proteinLeft > 0 ? `${proteinLeft} g protein left for today’s target.` : 'Protein target hit today.'}{' '}
         {nextSession
@@ -158,14 +152,14 @@ function QuickLog() {
         const said = text.trim();
         navigate(said ? `/log?q=${encodeURIComponent(said)}&meal=${meal}` : `/log?meal=${meal}`, { viewTransition: true });
       }}
-      className="flex items-center gap-2 rounded-2xl border-2 border-ink bg-white p-2 pl-4 shadow-pop"
+      className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 pl-4 shadow-lift"
     >
       <label htmlFor="quick-log" className="sr-only">
         What did you eat for {MEAL_LABELS[meal].toLowerCase()}?
       </label>
       <input
         id="quick-log"
-        className="min-w-0 flex-1 bg-transparent py-2 text-lg font-semibold placeholder:font-normal placeholder:text-ink-soft/70 focus:outline-none"
+        className="min-w-0 flex-1 bg-transparent py-2 text-lg font-semibold placeholder:font-normal placeholder:text-muted/70 focus:outline-none"
         placeholder={`Bolo, ${MEAL_LABELS[meal].toLowerCase()} mein kya khaaya?`}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -188,7 +182,7 @@ function CheckInBanner({ coach, today }: { coach: Coach; today: string }) {
     <Link
       to="/coach"
       viewTransition
-      className="press flex items-center gap-3 rounded-2xl border-2 border-ink bg-blue p-4 text-white shadow-pop"
+      className="press flex items-center gap-3 rounded-2xl border border-line bg-blue p-4 text-white shadow-lift"
     >
       <Sparkles className="size-6 shrink-0" aria-hidden />
       <p className="flex-1 text-[15px]">
@@ -326,11 +320,11 @@ function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null
           const total = items.reduce((s, e) => s + e.kcal, 0);
           const yesterdays = yesterday?.entries.filter((e) => e.meal === meal) ?? [];
           return (
-            <li key={meal} className="rounded-xl border-2 border-ink bg-cream px-3 py-2.5">
+            <li key={meal} className="rounded-xl border border-line bg-raised px-3 py-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-extrabold">{MEAL_LABELS[meal]}</p>
-                  <p className="truncate text-sm text-ink-soft">
+                  <p className="truncate text-sm text-muted">
                     {items.length ? items.map((e) => e.name).join(', ') : waiting.length ? '' : 'Nothing logged'}
                   </p>
                   {waiting.length > 0 && (
@@ -395,21 +389,21 @@ function WeightCard({ data, onSaved }: { data: TodayView; onSaved: () => void })
   return (
     <Card title="Weight">
       <dl className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border-2 border-ink bg-cream p-3">
-          <dt className="text-sm font-bold text-ink-soft">Last weigh-in</dt>
+        <div className="rounded-xl border border-line bg-raised p-3">
+          <dt className="text-sm font-bold text-muted">Last weigh-in</dt>
           <dd className="text-2xl font-extrabold tabular-nums">
             {data.latest_weight ? kg(data.latest_weight.weight_kg) : '–'}
           </dd>
           {data.latest_weight && (
-            <dd className="text-sm text-ink-soft">
+            <dd className="text-sm text-muted">
               {weighedToday ? 'Today' : formatShort(data.latest_weight.measured_on)}
             </dd>
           )}
         </div>
-        <div className="rounded-xl border-2 border-ink bg-cream p-3">
-          <dt className="text-sm font-bold text-ink-soft">Trend</dt>
+        <div className="rounded-xl border border-line bg-raised p-3">
+          <dt className="text-sm font-bold text-muted">Trend</dt>
           <dd className="text-2xl font-extrabold tabular-nums">{data.trend_kg ? kg(data.trend_kg) : '–'}</dd>
-          <dd className="text-sm text-ink-soft">Daily noise smoothed out</dd>
+          <dd className="text-sm text-muted">Daily noise smoothed out</dd>
         </div>
       </dl>
       <form onSubmit={submit} className="mt-4 space-y-2">
@@ -430,7 +424,7 @@ function WeightCard({ data, onSaved }: { data: TodayView; onSaved: () => void })
           </Button>
         </div>
         <InlineError message={error} />
-        <p className="text-sm text-ink-soft">Weigh in first thing in the morning, most days. Daily jumps are normal.</p>
+        <p className="text-sm text-muted">Weigh in first thing in the morning, most days. Daily jumps are normal.</p>
       </form>
     </Card>
   );

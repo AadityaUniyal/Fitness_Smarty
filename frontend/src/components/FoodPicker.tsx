@@ -52,12 +52,12 @@ export function FoodPicker({ initialQuery, alternatives, onPick, onCancel }: Pro
   const heading = results ? 'Matching foods' : alternatives.length ? 'Other close matches' : null;
 
   return (
-    <div className="mt-3 rounded-xl border-2 border-ink bg-cream p-3">
+    <div className="mt-3 rounded-xl border border-line bg-raised p-3">
       <label htmlFor={inputId} className="block text-sm font-bold">
         Search the food database
       </label>
       <div className="relative mt-1.5">
-        <Search className="pointer-events-none absolute top-3 left-3 size-4 text-ink-soft" aria-hidden />
+        <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted" aria-hidden />
         <Input
           id={inputId}
           autoFocus
@@ -69,12 +69,12 @@ export function FoodPicker({ initialQuery, alternatives, onPick, onCancel }: Pro
       </div>
 
       {error && <p role="alert" className="mt-2 text-sm font-semibold text-tomato-deep">{error}</p>}
-      {heading && <p className="mt-3 text-sm font-bold text-ink-soft">{loading ? 'Searching…' : heading}</p>}
+      {heading && <p className="mt-3 text-sm font-bold text-muted">{loading ? 'Searching…' : heading}</p>}
       {results && results.length === 0 && !loading && (
-        <p className="mt-2 text-sm text-ink-soft">No foods match. Try another spelling, or enter it yourself.</p>
+        <p className="mt-2 text-sm text-muted">No foods match. Try another spelling, or enter it yourself.</p>
       )}
       {list.length > 0 && (
-        <ul className="mt-2 max-h-72 divide-y-2 divide-ink/10 overflow-y-auto rounded-xl border-2 border-ink bg-white">
+        <ul className="mt-2 max-h-72 divide-y-2 divide-fg/10 overflow-y-auto rounded-xl border border-line bg-surface">
           {list.map((food) => (
             <li key={food.code}>
               <button
@@ -84,14 +84,14 @@ export function FoodPicker({ initialQuery, alternatives, onPick, onCancel }: Pro
               >
                 <span className="min-w-0">
                   <span className="block text-[15px] font-semibold">{food.name}</span>
-                  <span className="block text-sm text-ink-soft">
+                  <span className="block text-sm text-muted">
                     {num(food.kcal_100g)} kcal per 100 g
                     {food.serving_unit && food.serving_g ? ` · 1 ${food.serving_unit} ≈ ${num(food.serving_g)} g` : ''}
                     {` · ${sourceLabel(food.source)}`}
                   </span>
                 </span>
                 {food.quality_flags.length > 0 && (
-                  <AlertTriangle className="mt-1 size-4 shrink-0 text-ink" aria-label="Has a data warning" />
+                  <AlertTriangle className="mt-1 size-4 shrink-0 text-fg" aria-label="Has a data warning" />
                 )}
               </button>
             </li>

@@ -5,7 +5,6 @@ import { canOpenSakhi } from '@/her/eligibility';
 import { useAuth, useUser } from '@/lib/auth';
 import { outbox } from '@/lib/outbox';
 import { useOnline, usePendingMeals } from '@/lib/sync';
-import { Mascot } from './Mascot';
 import { cx, ErrorBoundary, Spinner } from './ui';
 
 const NAV = [
@@ -17,11 +16,16 @@ const NAV = [
 // The desktop header has room for the meal plan; on phones it is reached from Today.
 const DESKTOP_NAV = [NAV[0], NAV[1], { to: '/plan', label: 'Plan', icon: UtensilsCrossed, end: false }, NAV[2], NAV[3]];
 
-export function Logo({ size = 34 }: { size?: number }) {
+/** Three nested arcs (the goal rings) and a condensed wordmark. */
+export function Logo({ size = 30 }: { size?: number }) {
   return (
-    <span className="flex items-center gap-1.5 text-2xl font-extrabold tracking-tight text-ink">
-      <Mascot mood="happy" size={size} animate={false} title="" />
-      Smarty
+    <span className="flex items-center gap-2.5 text-fg">
+      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
+        <circle cx="16" cy="16" r="13" fill="none" stroke="#d4ff3a" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="62 82" transform="rotate(-90 16 16)" />
+        <circle cx="16" cy="16" r="8.4" fill="none" stroke="#ff4f9a" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="38 53" transform="rotate(-90 16 16)" />
+        <circle cx="16" cy="16" r="3.8" fill="none" stroke="#5b84ff" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="17 24" transform="rotate(-90 16 16)" />
+      </svg>
+      <span className="font-display text-[1.65rem] leading-none tracking-wide">Smarty</span>
     </span>
   );
 }
@@ -30,7 +34,7 @@ function DemoBanner() {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   return (
-    <div className="border-b-2 border-ink bg-sun px-4 py-2 text-sm">
+    <div className="bg-sun px-4 py-2 text-sm text-night">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
         <p>
           <strong className="font-extrabold">Demo account.</strong> The 8 weeks of logs and weigh-ins are simulated and
@@ -64,7 +68,7 @@ function SyncStatus() {
 
   if (dropped) {
     return (
-      <div role="alert" className="border-b-2 border-ink bg-tomato-soft px-4 py-2 text-sm">
+      <div role="alert" className="border-b border-line bg-tomato-soft px-4 py-2 text-sm">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <p className="font-semibold">{dropped}. Please log it again.</p>
           <button type="button" className="font-bold underline" onClick={() => setDropped(null)}>
@@ -77,7 +81,7 @@ function SyncStatus() {
   if (online && pending.length === 0) return null;
   const waiting = pending.length === 1 ? '1 meal is' : `${pending.length} meals are`;
   return (
-    <div role="status" className="border-b-2 border-ink bg-blue-soft px-4 py-2 text-sm">
+    <div role="status" className="border-b border-line bg-blue-soft px-4 py-2 text-sm">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1">
         {online ? <RefreshCw className="size-4" aria-hidden /> : <CloudOff className="size-4" aria-hidden />}
         <p className="flex-1 font-semibold">
@@ -103,8 +107,8 @@ function SyncStatus() {
 
 const navItem = (isActive: boolean) =>
   cx(
-    'flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-[15px] font-bold transition-transform',
-    isActive ? 'border-ink bg-lime shadow-pop-sm' : 'border-transparent hover:-translate-y-0.5',
+    'relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide uppercase transition-colors',
+    isActive ? 'bg-fg/10 text-fg' : 'text-muted hover:text-fg',
   );
 
 export function AppLayout() {
@@ -113,7 +117,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh">
       {user.is_demo && <DemoBanner />}
-      <header className="sticky top-0 z-20 border-b-2 border-ink bg-paper/95 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-line bg-bg/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link to="/" viewTransition aria-label="Smarty, today">
             <Logo />
@@ -128,7 +132,7 @@ export function AppLayout() {
             {canOpenSakhi(user) && (
               <Link
                 to="/her"
-                className="flex items-center gap-2 rounded-full border-2 border-transparent px-4 py-1.5 text-[15px] font-bold hover:-translate-y-0.5"
+                className="flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide text-muted uppercase transition-colors hover:text-fg"
               >
                 <Moon className="size-4" aria-hidden />
                 Sakhi
@@ -139,8 +143,8 @@ export function AppLayout() {
               viewTransition
               className={({ isActive }) =>
                 cx(
-                  'press ml-2 flex items-center gap-1.5 rounded-full border-2 border-ink px-4 py-1.5 font-bold shadow-pop-sm',
-                  isActive ? 'bg-lime' : 'bg-pink',
+                  'press ml-3 flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold tracking-wide uppercase',
+                  isActive ? 'bg-fg text-night' : 'bg-lime text-night hover:shadow-glow',
                 )
               }
             >
@@ -162,7 +166,7 @@ export function AppLayout() {
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-5 items-end rounded-2xl border-2 border-ink bg-white px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-pop md:hidden"
+        className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-5 items-end rounded-[1.75rem] border border-line bg-surface/85 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lift backdrop-blur-xl md:hidden"
       >
         {[NAV[0], NAV[1], { to: '/log', label: 'Log', icon: Plus, end: false }, NAV[2], NAV[3]].map(
           ({ to, label, icon: Icon, end }) =>
@@ -178,8 +182,8 @@ export function AppLayout() {
                   <>
                     <span
                       className={cx(
-                        'press -mt-6 flex size-14 items-center justify-center rounded-full border-2 border-ink shadow-pop',
-                        isActive ? 'bg-lime' : 'bg-pink',
+                        'press -mt-6 flex size-14 items-center justify-center rounded-full shadow-glow',
+                        isActive ? 'bg-fg text-night' : 'bg-lime text-night',
                       )}
                     >
                       <Icon className="size-7" strokeWidth={3} aria-hidden />
@@ -197,13 +201,13 @@ export function AppLayout() {
                 className={({ isActive }) =>
                   cx(
                     'flex flex-col items-center gap-0.5 py-2 text-xs font-bold',
-                    isActive ? 'text-ink' : 'text-ink-soft',
+                    isActive ? 'text-fg' : 'text-muted',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    <span className={cx('rounded-full px-3 py-0.5', isActive && 'bg-lime')}>
+                    <span className={cx('rounded-full px-3 py-0.5 transition-colors', isActive && 'bg-fg/12 text-lime')}>
                       <Icon className="size-5" aria-hidden />
                     </span>
                     {label}

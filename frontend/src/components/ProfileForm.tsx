@@ -107,7 +107,7 @@ export function ProfileForm({ user, currentWeight, weightHint, submitLabel, onSa
             { value: 'male', label: 'Male' },
           ]}
         />
-        <p className="text-sm text-ink-soft">
+        <p className="text-sm text-muted">
           Used by the calorie formula for your starting estimate, and to open Sakhi, the section for adult women.
         </p>
       </div>
@@ -192,7 +192,7 @@ export function ProfileForm({ user, currentWeight, weightHint, submitLabel, onSa
           {submitLabel}
         </Button>
         {saved && (
-          <p role="status" className="animate-pop-in rounded-full border-2 border-ink bg-lime px-3 py-0.5 text-sm font-bold">
+          <p role="status" className="animate-pop-in rounded-full border border-line bg-lime px-3 py-0.5 text-sm font-bold text-night">
             Saved
           </p>
         )}

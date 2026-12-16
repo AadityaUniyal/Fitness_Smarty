@@ -94,8 +94,8 @@ export function SessionsCard({ isDemo }: { isDemo: boolean }) {
           Change password
         </Button>
       </form>
-      <div className="mt-5 border-t-2 border-dashed border-ink/20 pt-4">
-        <p className="text-sm text-ink-soft">
+      <div className="mt-5 border-t-2 border-dashed border-line/20 pt-4">
+        <p className="text-sm text-muted">
           Lost a phone, or signed in on a shared computer? This signs out every device except this one.
         </p>
         <Button variant="secondary" size="sm" className="mt-3" loading={busy === 'revoke'} onClick={signOutEverywhere}>
@@ -104,7 +104,7 @@ export function SessionsCard({ isDemo }: { isDemo: boolean }) {
       </div>
       <div className="mt-3" aria-live="polite">
         {done && (
-          <p className="mb-2 rounded-xl border-2 border-ink bg-lime-soft px-3 py-2 text-sm font-semibold">{done}</p>
+          <p className="mb-2 rounded-xl border border-line bg-lime-soft px-3 py-2 text-sm font-semibold">{done}</p>
         )}
         <InlineError message={error} />
       </div>

@@ -46,7 +46,7 @@ export function LabelPage() {
   if (user.is_demo) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Label meals" mood="thinking" />
+        <PageHeader title="Label meals" />
         <EmptyState
           title="Labels need a real account"
           body="Demo accounts are deleted after 24 hours, and the test set has to last. Create an account to label meals."
@@ -72,7 +72,6 @@ function Labeller() {
     <div className="space-y-6">
       <PageHeader
         title="Label meals"
-        mood="thinking"
         subtitle="Build the held-out test set. You label blind: Smarty’s guess is never shown here, so the test can’t lean towards it."
       />
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -91,7 +90,6 @@ function Labeller() {
             <EmptyState
               title={meals.length ? 'All caught up' : 'Nothing to label yet'}
               body={meals.length ? 'Every queued meal is labelled. Add more to keep going.' : 'Paste meals from a contributor to start.'}
-              mood="happy"
             />
           )}
           <Finished meals={finished} onEdit={setEditing} onChanged={reload} />
@@ -103,7 +101,7 @@ function Labeller() {
               {finished.filter((m) => m.status === 'done').length} labelled · {todo.length} to go ·{' '}
               {finished.filter((m) => m.status === 'skipped').length} skipped
             </p>
-            <p className="mt-2 text-sm text-ink-soft">
+            <p className="mt-2 text-sm text-muted">
               Authors so far: {[...new Set(meals.map((m) => m.author))].sort().join(', ') || 'none'}
             </p>
           </Card>
@@ -154,7 +152,7 @@ function ImportCard({ onImported }: { onImported: () => void }) {
           <textarea
             id={textId}
             rows={6}
-            className="w-full rounded-xl border-2 border-ink bg-white px-3 py-2 text-[15px]"
+            className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[15px]"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -238,8 +236,8 @@ function LabelCard({ meal, onDone, onCancel }: { meal: LabelledMeal; onDone: () 
         <Badge tone="blue">{meal.author}</Badge>
         {meal.status !== 'todo' && <Badge tone="sun">Editing</Badge>}
       </div>
-      <p className="mt-3 rounded-xl border-2 border-ink bg-cream px-4 py-3 text-2xl font-extrabold">“{meal.text}”</p>
-      <p className="mt-3 text-sm text-ink-soft">
+      <p className="mt-3 rounded-xl border border-line bg-raised px-4 py-3 text-2xl font-extrabold">“{meal.text}”</p>
+      <p className="mt-3 text-sm text-muted">
         One row per food, in the order written. Add every food a nutritionist would accept (e.g. both kinds of dal for
         “dal”). A bare count like “2 roti” has no unit; “1 katori dal” has unit katori.
       </p>
@@ -264,7 +262,7 @@ function LabelCard({ meal, onDone, onCancel }: { meal: LabelledMeal; onDone: () 
       <div className="mt-3">
         <InlineError message={error} />
       </div>
-      <div className="mt-4 flex flex-wrap gap-2 border-t-2 border-dashed border-ink/20 pt-4">
+      <div className="mt-4 flex flex-wrap gap-2 border-t-2 border-dashed border-line/20 pt-4">
         <Button onClick={save} loading={busy === 'save'} disabled={restoring || busy !== null}>
           Save labels
         </Button>
@@ -287,7 +285,7 @@ function LabelRow({ row, index, onChange, onRemove }: { row: Row; index: number;
   const id = useId();
   const [picking, setPicking] = useState(row.foods.length === 0 && !row.absent);
   return (
-    <li className="rounded-xl border-2 border-ink bg-white p-3">
+    <li className="rounded-xl border border-line bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-extrabold">Food {index + 1}</p>
         {onRemove && (
@@ -333,13 +331,13 @@ function LabelRow({ row, index, onChange, onRemove }: { row: Row; index: number;
           {row.foods.length > 0 && (
             <ul className="flex flex-wrap gap-2" aria-label={`Accepted foods for food ${index + 1}`}>
               {row.foods.map((f) => (
-                <li key={f.code} className="flex items-center gap-1 rounded-full border-2 border-ink bg-lime-soft py-0.5 pr-1 pl-3 text-sm font-semibold">
+                <li key={f.code} className="flex items-center gap-1 rounded-full border border-line bg-lime-soft py-0.5 pr-1 pl-3 text-sm font-semibold">
                   {f.name}
                   <button
                     type="button"
                     aria-label={`Remove ${f.name}`}
                     onClick={() => onChange({ foods: row.foods.filter((x) => x.code !== f.code) })}
-                    className="rounded-full p-0.5 hover:bg-ink/10"
+                    className="rounded-full p-0.5 hover:bg-fg/10"
                   >
                     <X className="size-3.5" aria-hidden />
                   </button>
@@ -374,12 +372,12 @@ function Finished({ meals, onEdit, onChanged }: { meals: LabelledMeal[]; onEdit:
   return (
     <Card title={`Finished (${meals.length})`}>
       <InlineError message={error} />
-      <ul className="max-h-[28rem] divide-y-2 divide-dashed divide-ink/15 overflow-y-auto">
+      <ul className="max-h-[28rem] divide-y-2 divide-dashed divide-fg/15 overflow-y-auto">
         {[...meals].reverse().map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3 py-2">
             <span className="min-w-0">
               <span className="block truncate text-[15px] font-semibold">{m.text}</span>
-              <span className="text-sm text-ink-soft">
+              <span className="text-sm text-muted">
                 {m.author} · {m.status === 'skipped' ? 'skipped' : `${m.items?.length ?? 0} food${m.items?.length === 1 ? '' : 's'}`}
               </span>
             </span>

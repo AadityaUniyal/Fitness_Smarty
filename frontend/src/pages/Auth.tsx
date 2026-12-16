@@ -1,31 +1,27 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Layout';
-import { Mascot, type Mood } from '@/components/Mascot';
 import { Button, Field, InlineError, Input } from '@/components/ui';
 import { messageOf } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 export function AuthShell({
   title,
-  mood,
   children,
   footer,
 }: {
   title: string;
-  mood: Mood;
   children: ReactNode;
   footer: ReactNode;
 }) {
   return (
-    <div className="paper-dots min-h-dvh">
+    <div className="auth-glow min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-12">
-        <Link to="/" viewTransition className="mb-6 self-start">
+        <Link to="/" viewTransition className="mb-10 self-start">
           <Logo />
         </Link>
-        <div className="relative rounded-2xl border-2 border-ink bg-white p-6 shadow-pop-lg">
-          <Mascot mood={mood} size={72} className="absolute -top-14 right-4" />
-          <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
+        <div className="relative rounded-3xl border border-line bg-surface/80 p-7 shadow-lift backdrop-blur">
+          <h1 className="font-display text-5xl">{title}</h1>
           <div className="mt-6">{children}</div>
         </div>
         <p className="mt-6 text-[15px]">{footer}</p>
@@ -34,7 +30,7 @@ export function AuthShell({
   );
 }
 
-const linkClass = 'font-bold underline decoration-pink decoration-2 underline-offset-4';
+const linkClass = 'font-bold text-lime underline decoration-lime/40 decoration-2 underline-offset-4 hover:decoration-lime';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -60,7 +56,6 @@ export function LoginPage() {
   return (
     <AuthShell
       title="Welcome back"
-      mood={error ? 'worried' : 'waving'}
       footer={
         <>
           New here?{' '}
@@ -122,7 +117,6 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Make your account"
-      mood={error ? 'worried' : 'happy'}
       footer={
         <>
           Already have one?{' '}
@@ -155,7 +149,7 @@ export function RegisterPage() {
         <Button type="submit" loading={busy} size="lg" className="w-full">
           Create account
         </Button>
-        <p className="text-center text-sm text-ink-soft">
+        <p className="text-center text-sm text-muted">
           See{' '}
           <Link to="/privacy" className={linkClass}>
             what Smarty stores

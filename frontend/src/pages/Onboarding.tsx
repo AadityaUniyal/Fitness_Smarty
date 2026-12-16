@@ -2,7 +2,6 @@ import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Layout';
-import { Mascot, type Mood } from '@/components/Mascot';
 import { DEFAULT_RATE, RATES } from '@/components/ProfileForm';
 import { birthYearError } from '@/lib/age';
 import { Button, Field, InlineError, Input, ProgressBar, cx, radioGroupKeys } from '@/components/ui';
@@ -29,12 +28,12 @@ const AIM_DEFAULT_DIET: Record<TrainingAim, { goal: GoalKind; rate: number }> = 
   none: { goal: 'maintain', rate: 0 },
 };
 
-const STEPS: { title: string; mood: Mood; say: string }[] = [
-  { title: 'First, who’s eating?', mood: 'waving', say: 'Namaste! I’m Dabbu. Five quick questions and I’ll set your first target.' },
-  { title: 'Your body today', mood: 'thinking', say: 'These go into the starting formula. I replace it with your own data in a few weeks.' },
-  { title: 'How active are you?', mood: 'happy', say: 'A rough answer is fine: your weigh-ins correct it later.' },
-  { title: 'What are you training for?', mood: 'cheering', say: 'This sets up your weekly workouts and suggests a matching eating pace.' },
-  { title: 'What’s the goal?', mood: 'cheering', say: 'Pick a pace. I never plan more than 1% of your weight a week.' },
+const STEPS: { title: string; say: string }[] = [
+  { title: 'First, who’s eating?', say: 'Namaste! Five quick questions and Smarty sets your first target and your training week.' },
+  { title: 'Your body today', say: 'These go into the starting formula. Smarty replaces it with your own data in a few weeks.' },
+  { title: 'How active are you?', say: 'A rough answer is fine: your weigh-ins correct it later.' },
+  { title: 'What are you training for?', say: 'This sets up your weekly workouts and suggests a matching eating pace.' },
+  { title: 'What’s the goal?', say: 'Pick a pace. Smarty never plans more than 1% of your weight a week.' },
 ];
 
 /** One big tappable option in a radio group. */
@@ -47,8 +46,8 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
       tabIndex={active ? 0 : -1}
       onClick={onClick}
       className={cx(
-        'w-full rounded-xl border-2 border-ink px-4 py-3 text-left text-[15px] font-semibold transition-transform',
-        active ? 'bg-lime shadow-pop-sm' : 'bg-white hover:-translate-y-0.5',
+        'w-full rounded-xl border border-line px-4 py-3 text-left text-[15px] font-semibold transition-transform',
+        active ? 'bg-lime shadow-lift text-night' : 'bg-surface hover:-translate-y-0.5',
       )}
     >
       {children}
@@ -156,13 +155,12 @@ export function Onboarding() {
           </button>
         </div>
         <ProgressBar value={step + 1} max={STEPS.length} tone="pink" overIsBad={false} label="Setup progress" />
-        <p className="mt-2 text-sm font-bold text-ink-soft">
+        <p className="mt-2 text-sm font-bold text-muted">
           Step {step + 1} of {STEPS.length}
         </p>
 
         <div className="mt-6 flex items-end gap-3">
-          <Mascot key={step} mood={s.mood} size={96} className="shrink-0" />
-          <p className="animate-pop-in relative mb-4 rounded-2xl border-2 border-ink bg-white px-4 py-3 text-[15px] font-semibold shadow-pop-sm">
+          <p className="animate-pop-in relative mb-4 rounded-2xl border border-line bg-surface px-4 py-3 text-[15px] font-semibold shadow-lift">
             {s.say}
           </p>
         </div>
@@ -172,9 +170,9 @@ export function Onboarding() {
           ref={formRef}
           onSubmit={next}
           noValidate
-          className="animate-pop-in mt-4 space-y-5 rounded-2xl border-2 border-ink bg-white p-5 shadow-pop sm:p-6"
+          className="animate-pop-in mt-4 space-y-5 rounded-2xl border border-line bg-surface p-5 shadow-lift sm:p-6"
         >
-          <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-extrabold tracking-tight outline-none">
+          <h1 ref={headingRef} tabIndex={-1} className="font-display text-4xl outline-none">
             {s.title}
           </h1>
 
@@ -193,7 +191,7 @@ export function Onboarding() {
                     Male
                   </Choice>
                 </div>
-                <p className="text-sm text-ink-soft">
+                <p className="text-sm text-muted">
                   Used by the calorie formula for your starting estimate, and to open Sakhi, the section for adult women.
                 </p>
               </div>
@@ -240,7 +238,7 @@ export function Onboarding() {
                   }}
                 >
                   <span className="block">{a.label}</span>
-                  <span className="block text-xs font-normal text-ink-soft">{a.blurb}</span>
+                  <span className="block text-xs font-normal text-muted">{a.blurb}</span>
                 </Choice>
               ))}
             </div>
@@ -280,7 +278,7 @@ export function Onboarding() {
                   ))}
                 </div>
               )}
-              <p className="text-sm text-ink-soft">
+              <p className="text-sm text-muted">
                 Your first target comes from the Mifflin-St Jeor formula, which can be off by a few hundred calories for
                 any one person. After two to four weeks of logging and weighing in, Smarty switches to your own data.
               </p>
