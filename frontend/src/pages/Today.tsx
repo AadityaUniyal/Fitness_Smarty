@@ -2,6 +2,7 @@ import { ArrowRight, Repeat2, Send, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ConfidenceBadge } from '@/components/coach';
+import { ActivityCard } from '@/components/ActivityCard';
 import { Mascot } from '@/components/Mascot';
 import { Reveal } from '@/components/motion';
 import {
@@ -86,6 +87,9 @@ export function TodayPage() {
           </Reveal>
           <Reveal delay={160}>
             <TargetCard data={today} />
+          </Reveal>
+          <Reveal delay={200}>
+            <ActivityCard />
           </Reveal>
         </div>
       </div>

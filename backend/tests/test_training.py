@@ -5,8 +5,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.training.exercises import BY_KEY, EXERCISES
+from app.training.exercises import BY_KEY, EXERCISES, candidates
 from app.training.program import SPLITS, build_program
+from app.training.recommend import choose, posterior, week_rng
 from app.training.strength import SetLog, autoregulate, epley, load_for, prescribe, track
 
 
@@ -164,3 +165,47 @@ def test_beginner_prescriptions_use_the_planned_reserve(client, onboarded):
     _setup(client, onboarded, experience="beginner")
     first = client.get("/api/training/program", headers=onboarded).json()["sessions"][0]["exercises"][0]
     assert first["rir"] == 3 and first["prescription"]["rir"] == 3
+
+
+def test_recommender_posterior_and_week_rng():
+    opts = candidates("squat", "gym", 2, set())
+    post = posterior(
+        None,
+        1,
+        "full_a:squat",
+        user_counts={"goblet_squat": (12, 0), "back_squat": (0, 12)},
+        pop_counts={"back_squat": (20, 0)},  # population prior should be overridden by user's 12 failures
+    )
+    assert post["goblet_squat"][0] > post["goblet_squat"][1]
+    assert post["back_squat"][1] > post["back_squat"][0]
+    rng1 = week_rng(42, date(2026, 12, 14))  # Monday
+    rng2 = week_rng(42, date(2026, 12, 16))  # Wednesday same ISO week
+    assert choose(opts, post, rng1).key == choose(opts, post, rng2).key
+
+
+def test_exercise_feedback_and_pain_safety(client, onboarded):
+    _setup(client, onboarded)
+    today = date.today().isoformat()
+    # Idempotent per (user, exercise, day)
+    r1 = client.post(
+        "/api/training/feedback",
+        headers=onboarded,
+        json={"exercise_key": "goblet_squat", "slot": "full_a:squat", "rated_on": today, "rating": "good"},
+    )
+    assert r1.status_code == 200 and r1.json()["avoided"] is False
+    r2 = client.post(
+        "/api/training/feedback",
+        headers=onboarded,
+        json={"exercise_key": "goblet_squat", "slot": "full_a:squat", "rated_on": today, "rating": "pain"},
+    )
+    assert r2.status_code == 200 and r2.json()["avoided"] is True
+    assert "professional" in r2.json()["message"]
+
+    # Pain adds to training_profiles.avoid immediately
+    prof = client.get("/api/training/profile", headers=onboarded).json()
+    assert "goblet_squat" in prof["avoid"]
+
+    # Export includes exercise_feedback
+    export = client.get("/api/me/export", headers=onboarded).json()
+    assert len(export["exercise_feedback"]) == 1
+    assert export["exercise_feedback"][0]["rating"] == "pain"

@@ -8,6 +8,9 @@ from app.age import is_adult, latest_adult_birth_year
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import (
+    CardioSession,
+    DailyMetric,
+    ExerciseFeedback,
     HerVault,
     LabelledMeal,
     LogEntry,
@@ -19,7 +22,16 @@ from app.models import (
     WorkoutSet,
 )
 from app.routers.dates import client_today
-from app.schemas import HerVaultOut, LogEntryOut, ProfileIn, TrainingProfileOut, UserOut, WeightOut
+from app.schemas import (
+    CardioSessionOut,
+    DailyMetricOut,
+    HerVaultOut,
+    LogEntryOut,
+    ProfileIn,
+    TrainingProfileOut,
+    UserOut,
+    WeightOut,
+)
 from app.services.coach_service import reset_current_target
 
 router = APIRouter(prefix="/api/me", tags=["account"])
@@ -70,6 +82,19 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
     sets = db.scalars(
         select(WorkoutSet).where(WorkoutSet.user_id == user.id).order_by(WorkoutSet.performed_on, WorkoutSet.id)
     )
+    ex_feedback = db.scalars(
+        select(ExerciseFeedback)
+        .where(ExerciseFeedback.user_id == user.id)
+        .order_by(ExerciseFeedback.rated_on, ExerciseFeedback.id)
+    )
+    daily_metrics = db.scalars(
+        select(DailyMetric).where(DailyMetric.user_id == user.id).order_by(DailyMetric.day)
+    )
+    cardio_sessions = db.scalars(
+        select(CardioSession)
+        .where(CardioSession.user_id == user.id)
+        .order_by(CardioSession.day, CardioSession.id)
+    )
     return {
         "profile": UserOut.model_validate(user).model_dump(),
         "food_log": [LogEntryOut.model_validate(e).model_dump(mode="json") for e in entries],
@@ -111,6 +136,17 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
             }
             for s in sets
         ],
+        "exercise_feedback": [
+            {
+                "rated_on": f.rated_on.isoformat(),
+                "exercise": f.exercise_key,
+                "slot": f.slot,
+                "rating": f.rating,
+            }
+            for f in ex_feedback
+        ],
+        "daily_metrics": [DailyMetricOut.model_validate(m).model_dump(mode="json") for m in daily_metrics],
+        "cardio_sessions": [CardioSessionOut.model_validate(c).model_dump(mode="json") for c in cardio_sessions],
     }
 
 

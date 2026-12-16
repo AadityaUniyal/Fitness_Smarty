@@ -9,12 +9,31 @@ import { Button, Field, InlineError, Input, ProgressBar, cx, radioGroupKeys } fr
 import { api, messageOf } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { ACTIVITY_LABELS } from '@/lib/format';
-import type { Activity, GoalKind, Sex } from '@/lib/types';
+import type { Activity, GoalKind, Sex, TrainingGoal } from '@/lib/types';
+
+type TrainingAim = TrainingGoal | 'none';
+
+const TRAINING_AIMS: { value: TrainingAim; label: string; blurb: string }[] = [
+  { value: 'muscle', label: 'Build muscle', blurb: '8-12 reps, about 90 s rest' },
+  { value: 'strength', label: 'Get stronger', blurb: '4-6 heavy reps, about 3 min rest' },
+  { value: 'fat_loss', label: 'Lose fat', blurb: '10-15 reps, short rests; diet does most of the work' },
+  { value: 'fitness', label: 'General fitness', blurb: '8-12 reps, comfortable effort' },
+  { value: 'none', label: 'Just food for now', blurb: 'Skip the trainer; you can turn it on anytime on Train' },
+];
+
+const AIM_DEFAULT_DIET: Record<TrainingAim, { goal: GoalKind; rate: number }> = {
+  muscle: { goal: 'gain', rate: 0.25 },
+  fat_loss: { goal: 'lose', rate: 0.5 },
+  strength: { goal: 'maintain', rate: 0 },
+  fitness: { goal: 'maintain', rate: 0 },
+  none: { goal: 'maintain', rate: 0 },
+};
 
 const STEPS: { title: string; mood: Mood; say: string }[] = [
-  { title: 'First, who’s eating?', mood: 'waving', say: 'Namaste! I’m Dabbu. Four quick questions and I’ll set your first target.' },
+  { title: 'First, who’s eating?', mood: 'waving', say: 'Namaste! I’m Dabbu. Five quick questions and I’ll set your first target.' },
   { title: 'Your body today', mood: 'thinking', say: 'These go into the starting formula. I replace it with your own data in a few weeks.' },
   { title: 'How active are you?', mood: 'happy', say: 'A rough answer is fine: your weigh-ins correct it later.' },
+  { title: 'What are you training for?', mood: 'cheering', say: 'This sets up your weekly workouts and suggests a matching eating pace.' },
   { title: 'What’s the goal?', mood: 'cheering', say: 'Pick a pace. I never plan more than 1% of your weight a week.' },
 ];
 
@@ -48,8 +67,10 @@ export function Onboarding() {
   const [height, setHeight] = useState(user.height_cm ? String(user.height_cm) : '');
   const [weight, setWeight] = useState('');
   const [activity, setActivity] = useState<Activity>(user.activity ?? 'light');
-  const [goal, setGoal] = useState<GoalKind>(user.goal_kind ?? 'lose');
-  const [rate, setRate] = useState<number>(user.goal_rate_kg_per_week ?? DEFAULT_RATE[user.goal_kind ?? 'lose']);
+  const [trainingAim, setTrainingAim] = useState<TrainingAim>('fitness');
+  const [goal, setGoal] = useState<GoalKind>(user.goal_kind ?? 'maintain');
+  const [rate, setRate] = useState<number>(user.goal_rate_kg_per_week ?? DEFAULT_RATE[user.goal_kind ?? 'maintain']);
+  const [paceEdited, setPaceEdited] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +123,20 @@ export function Onboarding() {
         goal_kind: goal,
         goal_rate_kg_per_week: goal === 'maintain' ? 0 : rate,
       });
+      if (trainingAim !== 'none') {
+        const def = AIM_DEFAULT_DIET[trainingAim];
+        const effectiveRate = goal === 'maintain' ? 0 : rate;
+        const matchesDefault = goal === def.goal && effectiveRate === def.rate;
+        await api.saveTrainingProfile({
+          goal: trainingAim,
+          experience: 'beginner',
+          days_per_week: 3,
+          session_minutes: 45,
+          equipment: 'none',
+          avoid: [],
+          sync_diet: matchesDefault,
+        });
+      }
       setUser(updated);
       navigate('/');
     } catch (err) {
@@ -190,6 +225,28 @@ export function Onboarding() {
           )}
 
           {step === 3 && (
+            <div role="radiogroup" onKeyDown={radioGroupKeys} aria-label="Training aim" className="space-y-2">
+              {TRAINING_AIMS.map((a) => (
+                <Choice
+                  key={a.value}
+                  active={trainingAim === a.value}
+                  onClick={() => {
+                    setTrainingAim(a.value);
+                    if (!paceEdited) {
+                      const def = AIM_DEFAULT_DIET[a.value];
+                      setGoal(def.goal);
+                      setRate(def.rate);
+                    }
+                  }}
+                >
+                  <span className="block">{a.label}</span>
+                  <span className="block text-xs font-normal text-ink-soft">{a.blurb}</span>
+                </Choice>
+              ))}
+            </div>
+          )}
+
+          {step === 4 && (
             <>
               <div role="radiogroup" onKeyDown={radioGroupKeys} aria-label="Goal" className="grid grid-cols-3 gap-2">
                 {(['lose', 'maintain', 'gain'] as GoalKind[]).map((g) => (
@@ -197,6 +254,7 @@ export function Onboarding() {
                     key={g}
                     active={goal === g}
                     onClick={() => {
+                      setPaceEdited(true);
                       setGoal(g);
                       if (!RATES[g].some((r) => r.value === rate)) setRate(DEFAULT_RATE[g]);
                     }}
@@ -209,7 +267,14 @@ export function Onboarding() {
                 <div role="radiogroup" onKeyDown={radioGroupKeys} aria-label="Pace" className="space-y-2">
                   <p className="text-sm font-bold">How fast?</p>
                   {RATES[goal].map((r) => (
-                    <Choice key={r.value} active={rate === r.value} onClick={() => setRate(r.value)}>
+                    <Choice
+                      key={r.value}
+                      active={rate === r.value}
+                      onClick={() => {
+                        setPaceEdited(true);
+                        setRate(r.value);
+                      }}
+                    >
                       {r.label}
                     </Choice>
                   ))}

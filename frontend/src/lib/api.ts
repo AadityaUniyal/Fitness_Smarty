@@ -1,6 +1,11 @@
 import { localToday } from './dates';
 import type {
+  ActivitySummary,
+  CardioSession,
+  CardioSessionIn,
   Coach,
+  DailyMetric,
+  DailyMetricIn,
   DailyTotal,
   Day,
   Food,
@@ -11,7 +16,9 @@ import type {
   LifeStageKind,
   HerVault,
   HerVaultIn,
+  ExerciseFeedbackOut,
   ExerciseHistory,
+  ExerciseRating,
   TrainingProfile,
   TrainingProfileIn,
   TrainingProgram,
@@ -257,6 +264,22 @@ export const api = {
       exercise_key,
     }),
   exerciseHistory: (key: string) => request<ExerciseHistory>('GET', `/api/training/history?exercise=${q(key)}`),
+  sendExerciseFeedback: (exercise_key: string, slot: string, rating: ExerciseRating) =>
+    request<ExerciseFeedbackOut>('POST', '/api/training/feedback', {
+      exercise_key,
+      slot,
+      rated_on: localToday(),
+      rating,
+    }),
+
+  activity: (days = 14) =>
+    request<ActivitySummary>('GET', `/api/activity?days=${days}&today=${localToday()}`),
+  saveActivityDay: (body: DailyMetricIn) =>
+    request<DailyMetric>('PUT', '/api/activity/day', body),
+  addCardio: (body: CardioSessionIn) =>
+    request<CardioSession>('POST', '/api/activity/cardio', body),
+  deleteCardio: (id: number) =>
+    request<void>('DELETE', `/api/activity/cardio/${id}`),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

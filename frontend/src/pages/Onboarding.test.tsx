@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   navigate: vi.fn(),
   saveProfile: vi.fn(),
+  saveTrainingProfile: vi.fn(),
 }));
 
 const USER = {
@@ -29,7 +30,14 @@ vi.mock('@/lib/auth', () => ({
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
-  return { ...real, api: { ...real.api, saveProfile: mocks.saveProfile } };
+  return {
+    ...real,
+    api: {
+      ...real.api,
+      saveProfile: mocks.saveProfile,
+      saveTrainingProfile: mocks.saveTrainingProfile,
+    },
+  };
 });
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -47,9 +55,10 @@ describe('Onboarding wizard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.saveProfile.mockResolvedValue({ ...USER, sex: 'male' });
+    mocks.saveTrainingProfile.mockResolvedValue({ goal: 'muscle' });
   });
 
-  it('walks the four steps, blocks invalid input and saves the profile', async () => {
+  it('walks all five steps, defaults pace from training aim, and saves both profiles', async () => {
     render(
       <MemoryRouter>
         <Onboarding />
@@ -81,24 +90,62 @@ describe('Onboarding wizard', () => {
     expect(activityHeading).toHaveFocus();
     next();
 
-    // Step 4: choose "Lose" and submit.
+    // Step 4: choose "Build muscle" -> Step 5 defaults to Gain 0.25 kg/week.
+    expect(await screen.findByRole('heading', { name: 'What are you training for?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Build muscle/ }));
+    next();
+
+    // Step 5: verify default is Gain and submit.
     expect(await screen.findByRole('heading', { name: 'What’s the goal?' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Lose' }));
+    expect(screen.getByRole('radio', { name: 'Gain' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /0\.25 kg a week/ })).toHaveAttribute('aria-checked', 'true');
     next();
 
     await waitFor(() => expect(mocks.saveProfile).toHaveBeenCalledTimes(1));
-    const body = mocks.saveProfile.mock.calls[0][0];
-    expect(body).toMatchObject({
+    expect(mocks.saveProfile.mock.calls[0][0]).toMatchObject({
       name: 'Asha',
       sex: 'male',
       birth_year: 1998,
       height_cm: 172,
       weight_kg: 74.5,
-      goal_kind: 'lose',
+      goal_kind: 'gain',
+      goal_rate_kg_per_week: 0.25,
     });
-    expect(body.goal_rate_kg_per_week).toBeGreaterThan(0);
+    await waitFor(() => expect(mocks.saveTrainingProfile).toHaveBeenCalledTimes(1));
+    expect(mocks.saveTrainingProfile.mock.calls[0][0]).toMatchObject({
+      goal: 'muscle',
+      sync_diet: true,
+    });
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'));
     expect(mocks.setUser).toHaveBeenCalled();
+  });
+
+  it('skips the trainer when "Just food for now" is chosen', async () => {
+    render(
+      <MemoryRouter>
+        <Onboarding />
+      </MemoryRouter>,
+    );
+    next();
+    fireEvent.change(await screen.findByLabelText('Birth year'), { target: { value: '1992' } });
+    fireEvent.change(screen.getByLabelText('Height (cm)'), { target: { value: '165' } });
+    fireEvent.change(screen.getByLabelText('Weight (kg)'), { target: { value: '62' } });
+    next();
+    next();
+    expect(await screen.findByRole('heading', { name: 'What are you training for?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /Just food for now/ }));
+    next();
+    expect(await screen.findByRole('heading', { name: 'What’s the goal?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Lose' }));
+    next();
+
+    await waitFor(() => expect(mocks.saveProfile).toHaveBeenCalledTimes(1));
+    expect(mocks.saveProfile.mock.calls[0][0]).toMatchObject({
+      goal_kind: 'lose',
+      goal_rate_kg_per_week: 0.5,
+    });
+    expect(mocks.saveTrainingProfile).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'));
   });
 
   it('keeps the user on the last step and shows the error when saving fails', async () => {
@@ -112,6 +159,7 @@ describe('Onboarding wizard', () => {
     fireEvent.change(await screen.findByLabelText('Birth year'), { target: { value: '1990' } });
     fireEvent.change(screen.getByLabelText('Height (cm)'), { target: { value: '160' } });
     fireEvent.change(screen.getByLabelText('Weight (kg)'), { target: { value: '60' } });
+    next();
     next();
     next();
     next();

@@ -1,0 +1,35 @@
+{
+  "split": "dev",
+  "seed": 2000,
+  "users": 2000,
+  "weeks": 12,
+  "ship_rule_hash": "feec2c34fdb5",
+  "summary": {
+    "thompson": {
+      "mean_sessions": 15.05,
+      "mean_regret": 5.837,
+      "disliked_repeat_rate": 0.5081
+    },
+    "fixed": {
+      "mean_sessions": 14.553,
+      "mean_regret": 7.447,
+      "disliked_repeat_rate": 0.6303
+    },
+    "random": {
+      "mean_sessions": 14.575,
+      "mean_regret": 7.452,
+      "disliked_repeat_rate": 0.5261
+    },
+    "eps_greedy": {
+      "mean_sessions": 15.308,
+      "mean_regret": 5.378,
+      "disliked_repeat_rate": 0.5243
+    }
+  },
+  "thompson_minus_fixed_sessions": {
+    "diff": 0.496,
+    "ci95_low": 0.266,
+    "ci95_high": 0.73
+  },
+  "ship": true
+}

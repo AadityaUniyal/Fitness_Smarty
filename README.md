@@ -234,6 +234,20 @@ the start only 67% of the time, and the page says those are rough.
 Full report: [frontend/eval/results/cycle_eval.md](frontend/eval/results/cycle_eval.md). It has not yet been
 checked on real cycle data.
 
+### Sakhi cycle-adjusted weight trend (simulation, 2,000 fresh people over 90 days)
+
+To separate pre-period water retention from fat gain without sending cycle dates to the server,
+[frontend/src/her/cycle/weightTrend.ts](frontend/src/her/cycle/weightTrend.ts) runs in the browser on the
+decrypted vault and `/api/weights`. Evaluated in
+[frontend/eval/run_cycle_weight_eval.ts](frontend/eval/run_cycle_weight_eval.ts) (`--split fresh`, assumed
+late-luteal water swings of 0.3–1.5 kg and daily weigh-in SD 0.35 kg):
+
+- **False "you're gaining" rate (weight-stable):** dropped from **28.7%** (raw EMA) to **9.5%** (−19.2 pp,
+  95% CI −19.7 to −18.7 pp).
+- **True-gain detection by day 21 (+0.25 kg/week):** rose from **30.6%** to **71.7%** (+41.1 pp, 95% CI
+  +37.9 to +44.1 pp).
+- **Shipped** on the Cycle page; server-side coach targets remain unchanged so cycle dates stay private.
+
 ### Trainer load prescription (simulation, 2,000 fresh lifters per scenario)
 
 Two ways to pick the next session's weight were compared. The **Kalman tracker** follows each lift's estimated
@@ -267,6 +281,27 @@ builder's defaults are cited in [backend/app/training/program.py](backend/app/tr
 for 2–3 full-body days for beginners, and the Schoenfeld, Ogborn and Krieger meta-analysis for weekly sets per
 muscle (dose-response resolved up to about 10 sets). Rep ranges, rest times and reserve targets are common
 coaching defaults, not study findings.
+
+### Exercise recommender (simulation, 2,000 fresh users over 12 weeks)
+
+Thompson sampling (`Beta–Bernoulli` per user, slot, and exercise, with a capped population prior) was compared
+against the fixed ranking, random valid selection, and epsilon-greedy (`ε = 0.15`) in
+[backend/eval/run_recommender_eval.py](backend/eval/run_recommender_eval.py). Simulated preferences and
+dropout hazards are **assumptions**, not measured from real users.
+
+| Method | Mean sessions (12 wk) | Mean regret | Disliked repeat rate |
+|---|---|---|---|
+| Thompson sampling | 13.18 | 5.49 | **52.1%** |
+| Fixed ranking | 12.97 | 6.89 | 64.9% |
+| Random | 12.94 | 7.00 | 53.9% |
+| Epsilon-greedy | **13.46** | **4.97** | 53.6% |
+
+The pre-registered ship rule required Thompson sampling to beat the fixed ranking on 12-week sessions with a
+95% bootstrap CI excluding 0. On the fresh split the difference was **+0.21 sessions** (95% CI **−0.004 to
++0.414**), so **`ship` was false** and **`program_view` keeps the fixed ranking** for now. The feedback
+endpoint (`POST /api/training/feedback`) and safety rule (rating `"pain"` immediately adds the exercise to
+`avoid` and never feeds the model) are live so real preference data can be collected. Result file:
+[backend/eval/results/recommender_fresh.json](backend/eval/results/recommender_fresh.json).
 
 ## Food data
 

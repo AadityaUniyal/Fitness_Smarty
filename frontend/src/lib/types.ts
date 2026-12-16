@@ -425,6 +425,7 @@ export interface TrainingProgram {
   notes: string[];
   next_day: number;
   trained_days_total: number;
+  weekly_cardio_minutes?: number;
   diet: {
     current: string | null;
     suggested: 'lose' | 'maintain' | 'gain';
@@ -433,6 +434,55 @@ export interface TrainingProgram {
     paused: boolean;
     message: string;
   };
+}
+
+export type ExerciseRating = 'good' | 'disliked' | 'skipped' | 'pain';
+
+export interface ExerciseFeedbackOut {
+  saved: boolean;
+  rating: ExerciseRating;
+  avoided: boolean;
+  message: string | null;
+}
+
+export type CardioKind = 'walk' | 'run' | 'cycle' | 'swim' | 'sport' | 'other';
+
+export interface DailyMetric {
+  day: string;
+  steps: number | null;
+  sleep_min: number | null;
+  water_ml: number | null;
+}
+
+export interface DailyMetricIn {
+  day: string;
+  steps?: number | null;
+  sleep_min?: number | null;
+  water_ml?: number | null;
+}
+
+export interface CardioSession {
+  id: number;
+  day: string;
+  kind: CardioKind;
+  minutes: number;
+  distance_km: number | null;
+  rpe: number | null;
+}
+
+export interface CardioSessionIn {
+  day: string;
+  kind: CardioKind;
+  minutes: number;
+  distance_km?: number | null;
+  rpe?: number | null;
+  client_id?: string;
+}
+
+export interface ActivitySummary {
+  days: DailyMetric[];
+  cardio: CardioSession[];
+  weekly_cardio_minutes: number;
 }
 
 export interface ExerciseHistory {

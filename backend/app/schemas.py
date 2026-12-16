@@ -516,3 +516,49 @@ class SessionSetsIn(BaseModel):
 class SwapIn(BaseModel):
     slot: str = Field(max_length=40)
     exercise_key: str | None = Field(None, max_length=40, description="null restores the default")
+
+
+class ExerciseFeedbackIn(BaseModel):
+    exercise_key: str = Field(max_length=40)
+    slot: str = Field(max_length=40)
+    rated_on: date
+    rating: Literal["good", "disliked", "skipped", "pain"]
+
+
+class DailyMetricIn(BaseModel):
+    day: date
+    steps: int | None = Field(None, ge=0, le=100_000)
+    sleep_min: int | None = Field(None, ge=0, le=1_440)
+    water_ml: int | None = Field(None, ge=0, le=15_000)
+
+
+class DailyMetricOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    day: date
+    steps: int | None
+    sleep_min: int | None
+    water_ml: int | None
+
+
+CardioKind = Literal["walk", "run", "cycle", "swim", "sport", "other"]
+
+
+class CardioSessionIn(BaseModel):
+    day: date
+    kind: CardioKind
+    minutes: int = Field(ge=1, le=600)
+    distance_km: float | None = Field(None, ge=0, le=500)
+    rpe: int | None = Field(None, ge=1, le=10)
+    client_id: str | None = Field(None, max_length=36)
+
+
+class CardioSessionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    day: date
+    kind: str
+    minutes: int
+    distance_km: float | None
+    rpe: int | None

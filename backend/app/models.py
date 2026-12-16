@@ -6,7 +6,7 @@ The food catalog is not a table: it is read-only reference data loaded into memo
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -46,6 +46,9 @@ class User(Base):
     her_vault: Mapped["HerVault | None"] = relationship(cascade="all, delete-orphan")
     training: Mapped["TrainingProfile | None"] = relationship(cascade="all, delete-orphan")
     workout_sets: Mapped[list["WorkoutSet"]] = relationship(cascade="all, delete-orphan")
+    exercise_feedback: Mapped[list["ExerciseFeedback"]] = relationship(cascade="all, delete-orphan")
+    daily_metrics: Mapped[list["DailyMetric"]] = relationship(cascade="all, delete-orphan")
+    cardio_sessions: Mapped[list["CardioSession"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -204,6 +207,12 @@ class WorkoutSet(Base):
     """One logged set. `weight_kg` is null for bodyweight exercises; `rir` is reps in reserve (0 = failure)."""
 
     __tablename__ = "workout_sets"
+    __table_args__ = (
+        Index("ix_workout_sets_user_exercise_day", "user_id", "exercise_key", "performed_on"),
+        UniqueConstraint(
+            "user_id", "exercise_key", "performed_on", "set_index", name="uq_workout_sets_user_ex_day_idx"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
@@ -214,3 +223,47 @@ class WorkoutSet(Base):
     reps: Mapped[int] = mapped_column(Integer)
     rir: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ExerciseFeedback(Base):
+    """Per-day exercise rating in a program slot; feeds the Thompson-sampling recommender."""
+
+    __tablename__ = "exercise_feedback"
+    __table_args__ = (
+        UniqueConstraint("user_id", "exercise_key", "rated_on", name="uq_exercise_feedback_user_ex_day"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    exercise_key: Mapped[str] = mapped_column(String(40))
+    slot: Mapped[str] = mapped_column(String(40))
+    rated_on: Mapped[date] = mapped_column(Date)
+    rating: Mapped[str] = mapped_column(String(12))
+
+
+class DailyMetric(Base):
+    """Per-day activity & recovery metrics (steps, sleep, water). Never added to coach calories."""
+
+    __tablename__ = "daily_metrics"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    steps: Mapped[int | None] = mapped_column(Integer)
+    sleep_min: Mapped[int | None] = mapped_column(Integer)
+    water_ml: Mapped[int | None] = mapped_column(Integer)
+
+
+class CardioSession(Base):
+    """Logged cardio session; `client_id` makes offline outbox retries idempotent."""
+
+    __tablename__ = "cardio_sessions"
+    __table_args__ = (UniqueConstraint("user_id", "client_id", name="uq_cardio_sessions_user_client"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    minutes: Mapped[int] = mapped_column(Integer)
+    distance_km: Mapped[float | None] = mapped_column(Float)
+    rpe: Mapped[int | None] = mapped_column(Integer)
+    client_id: Mapped[str | None] = mapped_column(String(36))

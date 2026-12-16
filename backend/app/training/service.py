@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.her import life_stage as stages
-from app.models import TrainingProfile, User, WorkoutSet
+from app.models import CardioSession, TrainingProfile, User, WorkoutSet
 
 from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
 from .program import LEVEL, SCHEMES, build_program
@@ -201,6 +201,17 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         sessions.append(
             {"day": s.day, "template": s.template, "name": s.name, "minutes": s.minutes, "exercises": items}
         )
+    week_start = today - timedelta(days=today.weekday())
+    weekly_cardio_minutes = int(
+        db.scalar(
+            select(func.coalesce(func.sum(CardioSession.minutes), 0)).where(
+                CardioSession.user_id == user.id,
+                CardioSession.day >= week_start,
+                CardioSession.day <= today,
+            )
+        )
+        or 0
+    )
     return {
         "sessions": sessions,
         "weekly_sets": {k: round(v, 1) for k, v in sorted(program.weekly_sets.items())},
@@ -208,5 +219,6 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         # Rotate through the week's sessions in order; a session started today stays the suggestion today.
         "next_day": done_before_today % len(sessions) + 1,
         "trained_days_total": len(logged_days),
+        "weekly_cardio_minutes": weekly_cardio_minutes,
         "diet": diet_link(user, profile, today),
     }

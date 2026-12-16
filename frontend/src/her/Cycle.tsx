@@ -1,11 +1,14 @@
 import { KeyRound, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { cx } from '@/components/ui';
 import { api, ApiError, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
-import type { HerVault } from '@/lib/types';
+import type { HerVault, Weight } from '@/lib/types';
+import { useAsync } from '@/lib/useAsync';
 import { predictNextPeriod } from './cycle/predict';
+import { cycleAdjustedTrend } from './cycle/weightTrend';
 import {
   addPeriod,
   changePassphrase,
@@ -289,10 +292,43 @@ function Open({
 
   const periods = session.data.periods;
   const next = predictNextPeriod(periods.map((p) => p.start));
+  const weights = useAsync(() => api.weights(90).catch(() => [] as Weight[]));
+  const weightTrend =
+    weights.data && weights.data.length >= 2 && periods.length >= 1
+      ? cycleAdjustedTrend(
+          weights.data,
+          periods.map((p) => p.start),
+          next?.forecast.mean ?? 29.3,
+        )
+      : null;
 
   return (
     <div className="space-y-6">
       {next ? <Prediction next={next} today={today} /> : null}
+      {weightTrend && weightTrend.points.length >= 2 && (
+        <SoftCard>
+          <h2 className="sakhi-display text-2xl font-semibold">Cycle-adjusted weight trend</h2>
+          <p className="mt-1 text-sm leading-relaxed text-plum-soft">
+            {weightTrend.estimated_water_kg >= 0.2
+              ? `Sakhi estimates about +${weightTrend.estimated_water_kg} kg of pre-period water weight in your logs; the adjusted line smooths that out.`
+              : 'No strong pre-period water spike detected yet, so the adjusted line tracks your regular trend.'}{' '}
+            Computed in this browser only — your cycle dates never leave this device, and your server-side coach target stays unchanged.
+          </p>
+          <div className="mt-4 h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={weightTrend.points}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e9dde4" />
+                <XAxis dataKey="date" tickFormatter={formatShort} tick={{ fontSize: 12, fill: '#5f4654' }} />
+                <YAxis domain={['auto', 'auto']} tick={{ fontSize: 12, fill: '#5f4654' }} width={42} />
+                <Tooltip labelFormatter={(v) => formatShort(String(v))} />
+                <Line type="monotone" dataKey="weight_kg" name="Scale (kg)" stroke="#b8a3b0" dot={{ r: 2 }} strokeWidth={1} />
+                <Line type="monotone" dataKey="raw_trend_kg" name="Raw trend" stroke="#7d5a6e" dot={false} strokeWidth={2} strokeDasharray="4 4" />
+                <Line type="monotone" dataKey="adjusted_trend_kg" name="Cycle-adjusted" stroke="#b8326a" dot={false} strokeWidth={2.5} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </SoftCard>
+      )}
 
       <SoftCard>
         <h2 className="sakhi-display text-2xl font-semibold">Log a period</h2>

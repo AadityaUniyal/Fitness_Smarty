@@ -1,0 +1,25 @@
+{
+  "split": "fresh",
+  "seed": 93000,
+  "people": 2000,
+  "ship_rule_hash": "a8123f441d6f",
+  "stable_false_gain_rate": {
+    "raw": 0.2869,
+    "adjusted": 0.0945,
+    "adj_minus_raw": {
+      "diff": -0.1924,
+      "ci95_low": -0.1968,
+      "ci95_high": -0.1874
+    }
+  },
+  "true_gain_detected_day21": {
+    "raw": 0.306,
+    "adjusted": 0.717,
+    "adj_minus_raw": {
+      "diff": 0.411,
+      "ci95_low": 0.379,
+      "ci95_high": 0.441
+    }
+  },
+  "ship": true
+}

@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.db import get_db
 from app.her import life_stage as stages
-from app.models import TrainingProfile, User, WorkoutSet
+from app.models import ExerciseFeedback, TrainingProfile, User, WorkoutSet
 from app.routers.dates import client_today
-from app.schemas import SessionSetsIn, SwapIn, TrainingProfileIn, TrainingProfileOut
+from app.schemas import ExerciseFeedbackIn, SessionSetsIn, SwapIn, TrainingProfileIn, TrainingProfileOut
 from app.services.coach_service import reset_current_target
 from app.training.exercises import BY_KEY, EXERCISES
 from app.training.service import DIET_FOR_GOAL, _sessions, program_view, strength_trend
@@ -79,6 +79,53 @@ def swap(body: SwapIn, user: User = Depends(get_current_user), db: Session = Dep
     profile.swaps = swaps
     db.commit()
     return {"swaps": swaps}
+
+
+@router.post("/feedback")
+def feedback(body: ExerciseFeedbackIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Record per-day feedback for an exercise (idempotent per user, exercise, day).
+
+    'pain' never feeds the recommender: it adds the exercise to `avoid` at once.
+    """
+    if body.exercise_key not in BY_KEY:
+        raise HTTPException(422, "Unknown exercise")
+    existing = (
+        db.query(ExerciseFeedback)
+        .filter(
+            ExerciseFeedback.user_id == user.id,
+            ExerciseFeedback.exercise_key == body.exercise_key,
+            ExerciseFeedback.rated_on == body.rated_on,
+        )
+        .one_or_none()
+    )
+    if existing is None:
+        db.add(
+            ExerciseFeedback(
+                user_id=user.id,
+                exercise_key=body.exercise_key,
+                slot=body.slot,
+                rated_on=body.rated_on,
+                rating=body.rating,
+            )
+        )
+    else:
+        existing.slot = body.slot
+        existing.rating = body.rating
+
+    avoided = False
+    message = None
+    if body.rating == "pain":
+        profile = db.get(TrainingProfile, user.id)
+        if profile is not None:
+            avoid = list(profile.avoid or [])
+            if body.exercise_key not in avoid:
+                avoid.append(body.exercise_key)
+                profile.avoid = avoid
+            avoided = True
+        message = "Removed from your plan. If the pain persists, see a qualified professional."
+
+    db.commit()
+    return {"saved": True, "rating": body.rating, "avoided": avoided, "message": message}
 
 
 @router.get("/exercises")

@@ -20,6 +20,7 @@ import { ApiError, api, messageOf } from '@/lib/api';
 import { formatShort } from '@/lib/dates';
 import type {
   Equipment,
+  ExerciseRating,
   Experience,
   PlannedExercise,
   TrainingGoal,
@@ -272,7 +273,7 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
       />
       <DietCard program={p} profile={profile} onChanged={program.reload} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented
           label="Session"
           value={String(shown)}
@@ -282,6 +283,9 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
             label: s.day === p.next_day ? `Day ${s.day} · next` : `Day ${s.day}`,
           }))}
         />
+        {p.weekly_cardio_minutes !== undefined && (
+          <Badge tone="sun">{p.weekly_cardio_minutes} min cardio this week</Badge>
+        )}
       </div>
 
       <Card
@@ -408,6 +412,8 @@ function ExerciseCard({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [swapping, setSwapping] = useState(false);
+  const [rating, setRating] = useState<ExerciseRating | null>(null);
+  const [feedbackNote, setFeedbackNote] = useState<string | null>(null);
   const done = Boolean(x.logged_today);
 
   const update = (i: number, change: Partial<WorkoutSetIn>) =>
@@ -438,6 +444,19 @@ function ExerciseCard({
     } catch (e) {
       setError(messageOf(e));
       setSwapping(false);
+    }
+  }
+
+  async function rate(value: ExerciseRating) {
+    setError(null);
+    setFeedbackNote(null);
+    try {
+      const res = await api.sendExerciseFeedback(x.key, x.slot, value);
+      setRating(value);
+      if (res.message) setFeedbackNote(res.message);
+      if (res.avoided) onSaved();
+    } catch (e) {
+      setError(messageOf(e));
     }
   }
 
@@ -585,6 +604,31 @@ function ExerciseCard({
         </p>
       )}
       <InlineError message={error} />
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink/15 pt-2.5 text-xs">
+        <span className="mr-1 font-bold text-ink-soft">How was it?</span>
+        {(
+          [
+            ['good', 'Good'],
+            ['disliked', "Didn't like"],
+            ['skipped', 'Skipped'],
+            ['pain', 'Pain'],
+          ] as [ExerciseRating, string][]
+        ).map(([val, label]) => (
+          <button
+            key={val}
+            type="button"
+            onClick={() => rate(val)}
+            aria-pressed={rating === val}
+            className={cx(
+              'rounded-lg border-2 border-ink px-2.5 py-1 font-bold transition-colors',
+              rating === val ? (val === 'pain' ? 'bg-pink text-ink' : 'bg-lime text-ink') : 'bg-white hover:bg-cream',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {feedbackNote && <p className="mt-2 rounded-lg border-2 border-ink bg-pink/30 px-3 py-1.5 text-xs font-bold">{feedbackNote}</p>}
     </article>
   );
 }
