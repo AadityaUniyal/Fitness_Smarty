@@ -4,6 +4,7 @@ Run locally (from backend/):  uvicorn app.main:app --reload
 """
 
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 
@@ -68,7 +69,9 @@ for module in (auth, me, foods, log, weights, coach, labels, her, training, acti
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "foods": len(get_catalog().foods)}
+    # Render sets RENDER_GIT_COMMIT on every deploy; comparing it with `main` shows a stale backend.
+    commit = os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local"
+    return {"status": "ok", "foods": len(get_catalog().foods), "commit": commit}
 
 
 @app.get("/metrics")

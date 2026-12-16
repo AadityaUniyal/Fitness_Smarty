@@ -5,6 +5,13 @@ def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
 
 
+def test_health_reports_the_deployed_commit(client, monkeypatch):
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    assert client.get("/health").json()["commit"] == "local"
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "8642ab96371369e12c7924c29fabc914af9bf652")
+    assert client.get("/health").json()["commit"] == "8642ab9"
+
+
 def test_register_login_and_duplicate(client):
     body = {"email": "Ravi@Example.com", "password": "long enough pw", "name": "Ravi"}
     assert client.post("/api/auth/register", json=body).status_code == 201
