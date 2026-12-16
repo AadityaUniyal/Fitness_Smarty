@@ -184,3 +184,11 @@ def test_expired_demo_accounts_are_removed(client):
         remove_expired_demo_users(db)
         emails = set(db.scalars(select(User.email).where(User.email.like("%-demo@demo.local"))))
     assert emails == {"fresh-demo@demo.local"}
+
+
+def test_forwarded_echo_is_off_unless_enabled(client, monkeypatch):
+    monkeypatch.delenv("DEBUG_FORWARDED", raising=False)
+    assert client.get("/debug/forwarded").status_code == 404
+    monkeypatch.setenv("DEBUG_FORWARDED", "1")
+    r = client.get("/debug/forwarded", headers={"X-Forwarded-For": "203.0.113.1"})
+    assert r.json()["headers"]["x-forwarded-for"] == "203.0.113.1"
