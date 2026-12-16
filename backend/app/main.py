@@ -8,7 +8,7 @@ import os
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
@@ -97,21 +97,10 @@ for module in (auth, me, foods, log, weights, coach, labels, her, training, acti
 
 @app.get("/health")
 def health():
-    # Render sets RENDER_GIT_COMMIT on every deploy, and the Lambda image is built with GIT_COMMIT; comparing
+    # Render sets RENDER_GIT_COMMIT on every deploy, and the Docker image is built with GIT_COMMIT; comparing
     # it with `main` shows a stale backend.
     commit = (os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or "")[:7] or "local"
     return {"status": "ok", "foods": len(get_catalog().foods), "commit": commit}
-
-
-@app.get("/debug/forwarded", include_in_schema=False)
-def debug_forwarded(request: Request):
-    """Off unless DEBUG_FORWARDED=1: shows the caller only their own forwarding headers, to check which client IP
-    source a new host can't have forged (see Settings.client_ip_source)."""
-    if os.environ.get("DEBUG_FORWARDED") != "1":
-        raise HTTPException(404, "Not Found")
-    names = ("x-forwarded-for", "cf-connecting-ip", "x-amzn-request-context", "forwarded")
-    client = request.client.host if request.client else None
-    return {"headers": {n: request.headers.get(n) for n in names}, "client_host": client}
 
 
 @app.get("/metrics")

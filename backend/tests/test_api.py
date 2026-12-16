@@ -11,7 +11,7 @@ def test_health_reports_the_deployed_commit(client, monkeypatch):
     monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
     monkeypatch.delenv("GIT_COMMIT", raising=False)
     assert client.get("/health").json()["commit"] == "local"
-    monkeypatch.setenv("GIT_COMMIT", "67ee30f")  # the Lambda image
+    monkeypatch.setenv("GIT_COMMIT", "67ee30f")  # the Docker image
     assert client.get("/health").json()["commit"] == "67ee30f"
     monkeypatch.setenv("RENDER_GIT_COMMIT", "8642ab96371369e12c7924c29fabc914af9bf652")
     assert client.get("/health").json()["commit"] == "8642ab9"
@@ -184,11 +184,3 @@ def test_expired_demo_accounts_are_removed(client):
         remove_expired_demo_users(db)
         emails = set(db.scalars(select(User.email).where(User.email.like("%-demo@demo.local"))))
     assert emails == {"fresh-demo@demo.local"}
-
-
-def test_forwarded_echo_is_off_unless_enabled(client, monkeypatch):
-    monkeypatch.delenv("DEBUG_FORWARDED", raising=False)
-    assert client.get("/debug/forwarded").status_code == 404
-    monkeypatch.setenv("DEBUG_FORWARDED", "1")
-    r = client.get("/debug/forwarded", headers={"X-Forwarded-For": "203.0.113.1"})
-    assert r.json()["headers"]["x-forwarded-for"] == "203.0.113.1"

@@ -117,11 +117,9 @@ def test_client_ip_never_trusts_what_the_client_wrote(monkeypatch):
 def test_client_ip_source_follows_the_platform(monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "client_ip_source", "")
-    for name in ("RENDER", "RENDER_SERVICE_ID", "AWS_LAMBDA_FUNCTION_NAME"):
+    for name in ("RENDER", "RENDER_SERVICE_ID"):
         monkeypatch.delenv(name, raising=False)
     assert settings.client_ip_mode == "peer"
-    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "smarty-api")
-    assert settings.client_ip_mode == "xff-last"
     monkeypatch.setenv("RENDER", "true")
     assert settings.client_ip_mode == "cf-connecting-ip"
 

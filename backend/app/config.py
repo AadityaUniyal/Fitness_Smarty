@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     # Token-bucket limits on sign-in, sign-up and demo creation (see app/ratelimit.py).
     rate_limit_enabled: bool = True
     # Where rate limiting reads the caller's IP: "peer" (the TCP connection, for local runs), "cf-connecting-ip"
-    # (Render, behind Cloudflare, which refuses requests that bring their own) or "xff-last" (Lambda function
-    # URLs append the caller's address last). Empty picks by platform. The leftmost X-Forwarded-For entry is
+    # (Render, behind Cloudflare, which refuses requests that bring their own) or "xff-last" (behind a proxy
+    # that appends the caller's address last). Empty picks by platform. The leftmost X-Forwarded-For entry is
     # written by the client and is never used.
     client_ip_source: str = ""
 
@@ -48,8 +48,6 @@ class Settings(BaseSettings):
             return self.client_ip_source
         if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
             return "cf-connecting-ip"
-        if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-            return "xff-last"
         return "peer"
 
     @property

@@ -464,11 +464,8 @@ changes live in a database table, so every instance shares them, and they key on
 hashes; changing the password or "sign out everywhere" revokes older tokens. The API and the site send security
 headers, including a strict Content Security Policy on the site.
 
-**Container and AWS:** [backend/Dockerfile](backend/Dockerfile) builds one image that runs anywhere with
-`docker run` and on AWS Lambda through the Lambda Web Adapter; the INDB table is built inside it, so it goes only to
-a private registry. The move from Render to Lambda is planned, not done: see
-[docs/AWS_MIGRATION.md](docs/AWS_MIGRATION.md), with CloudFormation in [infra/aws/](infra/aws/) and a deploy
-workflow that stays off until AWS is set up.
+**Container:** [backend/Dockerfile](backend/Dockerfile) builds an image that runs with `docker run`; the INDB table
+is built inside it, so never push it to a public registry.
 
 ## Running it locally
 
@@ -551,9 +548,7 @@ backend/
   eval/             parser test set, protocol, statistics, label export, search benchmark, coach and
                     forecast simulations, results
   tests/
-  Dockerfile        one image for docker run and AWS Lambda (Lambda Web Adapter)
-infra/aws/          CloudFormation: bootstrap (ECR, GitHub OIDC deploy role, budget) and api (function + URL)
-docs/               AWS_MIGRATION.md, the plan for moving the API to Lambda
+  Dockerfile        container image for docker run
 frontend/
   public/           service worker, web app manifest, icon
   src/

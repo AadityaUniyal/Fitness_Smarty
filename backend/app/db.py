@@ -1,6 +1,5 @@
 """Database engine and session handling (SQLite locally, Postgres in production)."""
 
-import os
 from collections.abc import Iterator
 
 from sqlalchemy import MetaData, create_engine
@@ -24,10 +23,6 @@ class Base(DeclarativeBase):
 def _make_engine(url: str):
     if url.startswith("sqlite"):
         return create_engine(url, connect_args={"check_same_thread": False})
-    if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-        # A Lambda instance serves one request at a time, and many instances may run at once: keep each one's
-        # share of Neon's connection limit small. Frozen instances can hold dead connections, hence the recycle.
-        return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, pool_recycle=300)
     return create_engine(url, pool_pre_ping=True)
 
 

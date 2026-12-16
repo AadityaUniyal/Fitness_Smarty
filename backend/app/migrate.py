@@ -13,7 +13,7 @@ from app.db import engine
 
 logger = logging.getLogger("smarty")
 BASELINE = "0001"
-# Any fixed number, shared by every server instance: several Lambda instances starting at once must not run
+# Any fixed number, shared by every server instance: several server instances starting at once must not run
 # the same migration twice. The lock is held until the migration transaction ends.
 MIGRATION_LOCK = 734_627_001
 
