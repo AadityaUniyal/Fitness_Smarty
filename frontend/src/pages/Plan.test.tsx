@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
@@ -95,6 +95,36 @@ describe('Plan page', () => {
     expect(screen.getByText(/1½ × 1 plate/)).toBeInTheDocument();
     expect(screen.getByText('Hits your target')).toBeInTheDocument();
     expect(localStorage.getItem('smarty.plan.veg')).toBe('1');
+  });
+
+  it('plans from the mess menu, remembers it for the weekday and marks add-ons', async () => {
+    const messPlan: MealPlan = {
+      ...PLAN,
+      menu: { lunch: ['ASC096', 'ASC165'] },
+      items: [
+        ...PLAN.items.filter((i) => i.meal !== 'lunch'),
+        item('lunch', 'ASC096', 'Chapati/Roti', { portion: '2 roti', grams: 72, familiar: true }),
+        item('lunch', 'ASC165', 'Kidney bean curry', { familiar: true }),
+        item('lunch', 'USDA171284', 'Curd', { addon: true }),
+      ],
+    };
+    mocks.mealPlan.mockRejectedValueOnce(new ApiError(404, 'No plan for this day')).mockResolvedValue(messPlan);
+    mocks.makeMealPlan.mockResolvedValue(messPlan);
+    renderPage();
+    fireEvent.click(screen.getByRole('radio', { name: 'Hostel mess' }));
+    const lunch = screen.getByRole('group', { name: 'Lunch' });
+    fireEvent.click(within(lunch).getByRole('button', { name: 'Roti' }));
+    fireEvent.click(within(lunch).getByRole('button', { name: 'Rajma' }));
+    expect(within(lunch).getByRole('button', { name: 'Rajma' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(await screen.findByRole('button', { name: /Make my plan/ }));
+    await waitFor(() =>
+      expect(mocks.makeMealPlan).toHaveBeenCalledWith(localToday(), false, { lunch: ['ASC096', 'ASC165'] }),
+    );
+    expect(await screen.findByText('Add-on: keep or buy')).toBeInTheDocument();
+    expect(screen.getAllByText('From the mess')).toHaveLength(2);
+    expect(localStorage.getItem('smarty.plan.mode')).toBe('mess');
+    const day = new Date(`${localToday()}T00:00:00`).getDay();
+    expect(JSON.parse(localStorage.getItem(`smarty.mess.${day}`) ?? '{}').lunch).toHaveLength(2);
   });
 
   it('colours a macro red only where the plan missed by its own rule', async () => {

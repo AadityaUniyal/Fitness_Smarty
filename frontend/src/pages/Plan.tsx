@@ -101,7 +101,7 @@ export function PlanPage() {
     setMaking(true);
     setMakeError(null);
     try {
-      await api.makeMealPlan(date, veg, mess ? codes : undefined);
+      await (mess ? api.makeMealPlan(date, veg, codes) : api.makeMealPlan(date, veg));
       data.reload();
     } catch (err) {
       setMakeError(messageOf(err));
