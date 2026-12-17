@@ -69,14 +69,14 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Ask AI (Groq) | Works live; test protocol written, not run | Unevaluated: treat as a convenience, not a proven gain |
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
-| Meal planner | 69.8% of simulated plans meet the targets; vegetarian 50%, always short on protein | Good for non-vegetarians; vegetarian high-protein targets usually can't be met from the food table |
+| Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
 | Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site | Solid for a student project |
 
 **Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
-developer's own meals or a simulator; (2) the food table is thin on high-protein vegetarian dishes; (3) the
+developer's own meals or a simulator; (2) the food table is still thin on high-protein vegetarian *dishes* (the planner now leans on plain tofu, soya, hung curd and milk); (3) the
 free Render server sleeps, so the first request can take up to a minute; (4) the Ask AI test hasn't run.
 
 ## Results
@@ -235,7 +235,7 @@ Full report: [backend/eval/results/forecast_eval.md](backend/eval/results/foreca
 
 The Plan page builds a day of breakfast, lunch, snack and dinner for the week's calorie, protein, carb and fat
 targets, preferring foods the person already logs. It picks one to three foods per meal, at half to double a
-portion, from 53 everyday dishes plus up to 8 of the person's own foods per meal at their usual portion. One
+portion, from 57 everyday foods (53 in version 1) plus up to 8 of the person's own foods per meal at their usual portion. One
 weighted objective covers calories, protein shortfall, fat over target, carbs, each meal's share of the day,
 unfamiliar foods and repeats from yesterday's plan. The **planner** that ships enumerates every combination per
 meal with NumPy, then runs a beam search and one- and two-meal improvement steps. The **exact** method solves the
@@ -244,7 +244,7 @@ meals; there is no public set of real Indian food logs at dish level.
 
 Success means calories within ±5%, protein at least 90% and fat at most 115% of target.
 
-| 1,000 people | Success | Vegetarian (607) | Non-vegetarian (393) | Solve time p95 |
+| Version 1, 1,000 people | Success | Vegetarian (607) | Non-vegetarian (393) | Solve time p95 |
 |---|---|---|---|---|
 | **Planner (ships)** | **69.8%** | 50.2% | 100.0% | 383 ms (see below) |
 | Exact (integer program) | 70.1% | 50.7% | 100.0% | 24.4 s |
@@ -263,6 +263,30 @@ Success means calories within ±5%, protein at least 90% and fat at most 115% of
   (4 requests).
 - Real use is measured separately: each plan the app makes is stored, and adherence (planned calories that were
   then logged) is shown on the Plan page as measured, without comparing it to the simulation.
+
+**Version 2 (17 December 2026, 1,000 new fresh people).** Version 1 failures were vegetarian protein shortfalls
+that the exact method couldn't fix either, so the food list was the limit, not the search. Four plain vegetarian
+protein foods from USDA SR Legacy joined the list (firm tofu, dry soya chunks, nonfat hung curd, 1% milk), and the
+protein target now uses the BMI-25 weight for the person's height when that is lower than body weight. Each
+condition ran on the same people, written down before the run:
+
+| 1,000 people (586 vegetarian) | All | Vegetarian | Non-vegetarian |
+|---|---|---|---|
+| A: version 1 foods, old protein rule | 72.0% | 52.2% | 100.0% |
+| B: new foods, old protein rule | 100.0% | 100.0% | 100.0% |
+| **C: new foods, new protein rule (ships)** | **100.0%** | **100.0%** | **100.0%** |
+
+- Effect of the foods on vegetarians (B − A): +47.8 points (95% CI +43.7 to +51.9). The new foods supplied 16% of
+  calories in vegetarian plans, even with the penalty for foods the person hasn't logged.
+- The protein rule lowered the target for 70% of people, by 34 g on average for them. It can't show a gain here
+  because B was already at 100%. It is an easier target, not a better plan, and is reported that way.
+- In C, planner and exact both reached 100% on the first 300 people. Planner p95 was 487 ms (p50 141 ms) on a
+  quiet machine, inside the 500 ms rule but with little room.
+- **Swap a dish:** swapping the first non-staple lunch dish kept 98.3% of days on target (p95 58 ms).
+- Caveats: tofu and soya values are raw, so cooking oil isn't counted (the portion text says "oil extra").
+  Simulated people never ate the new foods, and real people may not want tofu or soya every day.
+
+Full version 2 report: [planner_v2_eval.md](backend/eval/results/planner_v2_eval.md).
 
 Full reports: [planner_eval.md](backend/eval/results/planner_eval.md),
 [planner_timing_rerun.md](backend/eval/results/planner_timing_rerun.md). Protocol and deviations:

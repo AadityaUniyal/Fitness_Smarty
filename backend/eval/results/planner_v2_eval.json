@@ -1,0 +1,75 @@
+{
+  "n": 1000,
+  "success_pct": {
+    "A": {
+      "all": 72.0,
+      "veg": 52.218430034129696,
+      "non_veg": 100.0
+    },
+    "B": {
+      "all": 100.0,
+      "veg": 100.0,
+      "non_veg": 100.0
+    },
+    "C": {
+      "all": 100.0,
+      "veg": 100.0,
+      "non_veg": 100.0
+    }
+  },
+  "veg_B_minus_A": {
+    "mean": 47.781569965870304,
+    "lo": 43.68600682593857,
+    "hi": 51.877133105802045
+  },
+  "nonveg_B_minus_A": {
+    "mean": 0.0,
+    "lo": 0.0,
+    "hi": 0.0
+  },
+  "all_B_minus_A": {
+    "mean": 28.0,
+    "lo": 25.2,
+    "hi": 30.8
+  },
+  "C_minus_B_easier_target": {
+    "mean": 0.0,
+    "lo": 0.0,
+    "hi": 0.0
+  },
+  "exact_C": {
+    "n": 300,
+    "planner_pct": 100.0,
+    "exact_pct": 100.0,
+    "planner_minus_exact": {
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0
+    }
+  },
+  "C_planner_ms": {
+    "p50": 140.51655000002938,
+    "p95": 486.6763150000223
+  },
+  "swap": {
+    "n": 1000,
+    "still_meets_target_pct": 98.3,
+    "of_plans_that_met_before_pct": 98.3,
+    "ms_p50": 23.561200000585814,
+    "ms_p95": 57.7234349992068
+  },
+  "protein_rule": {
+    "share_with_lower_target_pct": 70.1,
+    "mean_drop_g_when_lower": 34.099857346647646
+  },
+  "B_new_food_kcal_share_veg_mean": 0.1591987897995579,
+  "ship_rule": {
+    "veg_B_minus_A_at_least_10": true,
+    "nonveg_B_minus_A_lo_above_minus_2": true,
+    "C_planner_minus_exact_lo_above_minus_3": true,
+    "C_p95_ms_at_most_500": true
+  },
+  "ship_foods": true,
+  "commit": "703e890",
+  "set": "fresh"
+}

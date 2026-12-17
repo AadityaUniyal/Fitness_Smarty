@@ -428,13 +428,13 @@ function HowItWorks() {
           Nutrients come from the Indian Nutrient Databank and USDA, never made up.
         </li>
         <li>
-          In vegetarian plans protein is often short: the food table has few high-protein vegetarian dishes. The plan
-          says so instead of hiding it.
+          Vegetarian plans can use tofu, soya chunks, hung curd and low-fat milk for protein. Tofu and soya values
+          are raw, so add the oil you cook them in. Don&apos;t like a dish? Tap Swap: only that meal changes.
         </li>
         <li>
-          Tested on 1,000 simulated people before it shipped: 69.8% of plans landed within 5% of calories with enough
-          protein and not too much fat, against 70.1% for an exact solver and 3.5% for the person&apos;s best logged
-          day. Non-vegetarian plans always did; vegetarian ones half the time.
+          Tested on 1,000 new simulated people: 100% of plans landed within 5% of calories with enough protein and
+          not too much fat, vegetarian ones included (52% before the new foods). This is a simulation; how often you
+          actually eat the plan is shown above as measured.
         </li>
       </ul>
     </Card>
