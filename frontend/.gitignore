@@ -1,3 +1,5 @@
 .vercel
 .env*.local
 *.tsbuildinfo
+test-results/
+playwright-report/
