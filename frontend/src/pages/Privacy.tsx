@@ -13,7 +13,7 @@ export function PrivacyPage() {
     <div>
       <PageHeader
         title="Privacy"
-        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 17 December 2026 (password resets, crash reports)."
+        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 17 December 2026 (meal photos, password resets, crash reports)."
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="What the server stores" tone="cream">
@@ -76,19 +76,29 @@ export function PrivacyPage() {
           </List>
         </Card>
 
-        <Card title="The “Ask AI” button" tone="cream">
+        <Card title="“Ask AI” and meal photos" tone="cream">
           <List>
             <li>
-              When Smarty can’t find a food you typed, it can offer to ask an AI. Nothing is sent unless you press{' '}
-              <b>Ask AI</b>.
+              Nothing goes to an AI service unless you press <b>Ask AI</b> or pick a photo with <b>Snap your plate</b>.
+              Your name, email and the rest of your log are never sent.
             </li>
             <li>
-              Then only the meal text you typed goes to Groq, an AI service in the USA, to be rewritten as a food list.
-              Your name, email and the rest of your log are not sent.
+              <b>Ask AI</b> sends only the meal text you typed to Groq, an AI service in the USA, to be rewritten as a
+              food list. Groq’s policy says it does not keep requests by default, but may log them for up to 30 days to
+              fix faults or investigate abuse. If Groq is busy, the same text goes to Google Gemini instead.
             </li>
             <li>
-              Groq’s policy says it does not keep requests by default, but may log them for up to 30 days to fix faults
-              or investigate abuse.
+              <b>Snap your plate</b> shrinks the photo on your device (which also removes its location data) and sends
+              it to Google Gemini only to name the foods. Smarty doesn’t store the photo.
+            </li>
+            <li>
+              Smarty uses Gemini’s free tier. Google’s terms for it say Google may use what is sent, photos included, to
+              improve its products, and that people at Google may review it after it is separated from Smarty’s
+              account. So photograph only your food: no faces, documents or anything private.
+            </li>
+            <li>
+              Google allows its free tier only outside the EU, EEA, UK and Switzerland, so Gemini is off there. Smarty
+              decides this from your browser’s time zone, which it sends with these requests.
             </li>
             <li>The foods and amounts still come from Smarty’s own database, and you check them before saving.</li>
           </List>

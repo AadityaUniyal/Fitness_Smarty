@@ -30,7 +30,7 @@ def _register(client, email):
 
 
 def test_features_say_reset_is_available_locally(client):
-    assert client.get("/api/auth/features").json() == {"password_reset": True}
+    assert client.get("/api/auth/features").json()["password_reset"] is True
 
 
 def test_reset_flow_changes_password_and_signs_out_other_devices(client, outbox):
@@ -93,11 +93,11 @@ def test_deployed_server_without_smtp_turns_reset_off(client, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "environment", "production")
     monkeypatch.setattr(settings, "smtp_host", "")
-    assert client.get("/api/auth/features").json() == {"password_reset": False}
+    assert client.get("/api/auth/features").json()["password_reset"] is False
     assert client.post("/api/auth/forgot", json={"email": "a@example.com"}).status_code == 503
     monkeypatch.setattr(settings, "smtp_host", "smtp.example.com")
     monkeypatch.setattr(settings, "mail_from", "Smarty <no-reply@example.com>")
-    assert client.get("/api/auth/features").json() == {"password_reset": True}
+    assert client.get("/api/auth/features").json()["password_reset"] is True
 
 
 def test_deleting_the_account_deletes_its_reset_links(client, outbox):

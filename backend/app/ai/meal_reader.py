@@ -1,12 +1,15 @@
-"""Rewrite a meal the parser couldn't read into plain items, using Groq, then parse those with Smarty's own rules.
+"""Read meals with AI: rewrite typed text into plain items (Groq, or Gemini as a fallback), or name the foods in a
+meal photo (Gemini). Smarty's own parser then matches each item to its catalog.
 
-The model only rewrites text ("do plate chhole bhature" -> "2 plate chole", "2 piece bhatura"). Foods still come
-from the catalog and grams from the portion rules, so the model can't invent nutrients. Only the meal text is
-sent: no account details. See eval/AI_READER_PROTOCOL.md for how it is evaluated.
+The model only names foods ("do plate chhole bhature" -> "2 plate chole", "2 piece bhatura"). Foods still come
+from the catalog and grams from the portion rules, so the model can't invent nutrients. Only the meal text or
+photo is sent: no account details. eval/AI_READER_PROTOCOL.md evaluates the Groq text reader; the Gemini text
+fallback and the photo reader have not been evaluated.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import time
@@ -81,8 +84,49 @@ class RewrittenItem:
         return [v for i, v in enumerate(variants) if v and v not in variants[:i]]
 
 
-def is_configured() -> bool:
-    return bool(get_settings().groq_api_key)
+PHOTO_PROMPT = """You look at a photo of a meal and list the foods and drinks in it.
+
+For each one, give:
+- quantity: how many of the unit you can see; estimate portions from plates, bowls and hands in the photo
+- unit: one of g, ml, piece, katori, bowl, plate, glass, cup, slice, tbsp, tsp, serving, or "" if none fits
+- food: the dish's common name in English letters. Name Indian dishes the way an Indian menu writes them, with a
+  short English description in brackets when the name alone may be unclear, e.g. "rajma (kidney bean curry)";
+  name other dishes by their everyday English name, e.g. "fried egg", "spaghetti bolognese"
+
+Rules: list only foods you can see. Split a thali or a combination plate into separate items. Never give
+calories or nutrients. If the photo doesn't show food, return an empty list."""
+
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+PHOTO_TIMEOUT_SECONDS = 20.0
+# Gemini's response schema is an OpenAPI subset: the same shape as SCHEMA without additionalProperties.
+GEMINI_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "quantity": {"type": "number"},
+                    "unit": {"type": "string", "enum": UNITS},
+                    "food": {"type": "string"},
+                },
+                "required": ["quantity", "unit", "food"],
+            },
+        }
+    },
+    "required": ["items"],
+}
+
+
+def is_configured(allow_gemini: bool = True) -> bool:
+    """Typed meals can be read by Groq, or by Gemini when only that key is set and Gemini is allowed."""
+    settings = get_settings()
+    return bool(settings.groq_api_key or (settings.gemini_api_key and allow_gemini))
+
+
+def photo_configured(allow_gemini: bool = True) -> bool:
+    return bool(get_settings().gemini_api_key) and allow_gemini
 
 
 def _post(payload: dict, api_key: str) -> dict:
@@ -100,41 +144,21 @@ def _post(payload: dict, api_key: str) -> dict:
         return json.loads(response.read())
 
 
-def rewrite(text: str) -> list[RewrittenItem]:
-    """Ask Groq for the item list. Raises AIUnavailable on any failure; never returns made-up items."""
-    settings = get_settings()
-    if not settings.groq_api_key:
-        raise AIUnavailable("AI reading isn't set up on this server.")
-    payload = {
-        "model": settings.groq_model,
-        "temperature": 0,
-        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": text}],
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {"name": "meal_items", "strict": True, "schema": SCHEMA},
-        },
-    }
-    t0 = time.perf_counter()
-    try:
-        body = _post(payload, settings.groq_api_key)
-        content = json.loads(body["choices"][0]["message"]["content"])
-        raw = content["items"]
-    except urllib.error.HTTPError as err:
-        logger.warning("Groq returned HTTP %s", err.code)
-        if err.code == 429:
-            raise AIUnavailable("The AI service is busy right now. Please try again later.") from None
-        raise AIUnavailable("The AI service couldn't read that meal. Please try again later.") from None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        logger.warning("Groq request failed or timed out")
-        raise AIUnavailable("The AI service didn't answer in time. Please try again.") from None
-    except (KeyError, IndexError, TypeError, ValueError):
-        logger.warning("Groq answer didn't match the schema")
-        raise AIUnavailable("The AI service gave an answer Smarty couldn't use.") from None
-    finally:
-        logger.info("Groq meal rewrite took %.0f ms", (time.perf_counter() - t0) * 1000.0)
+def _post_gemini(payload: dict, api_key: str, model: str, timeout: float) -> dict:
+    request = urllib.request.Request(
+        GEMINI_URL.format(model=model),
+        data=json.dumps(payload).encode(),
+        headers={"x-goog-api-key": api_key, "Content-Type": "application/json", "User-Agent": "smarty-meal-reader/1"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read())
 
+
+def _clean(raw: object) -> list[RewrittenItem]:
+    """Keep only well-formed items: a known unit, a short name, a sane quantity."""
     items: list[RewrittenItem] = []
-    for entry in raw[:MAX_ITEMS]:
+    for entry in raw[:MAX_ITEMS] if isinstance(raw, list) else []:
         try:
             quantity = float(entry["quantity"])
             unit = str(entry["unit"]).strip().lower()
@@ -145,6 +169,75 @@ def rewrite(text: str) -> list[RewrittenItem]:
             continue
         items.append(RewrittenItem(quantity, unit if unit in UNITS else "", food))
     return items
+
+
+def _call(name: str, send) -> list:
+    """Run one AI request; turn every kind of failure into AIUnavailable with a message users can read."""
+    t0 = time.perf_counter()
+    try:
+        return send()
+    except urllib.error.HTTPError as err:
+        logger.warning("%s returned HTTP %s", name, err.code)
+        if err.code == 429:
+            raise AIUnavailable("The AI service is busy right now. Please try again later.") from None
+        raise AIUnavailable("The AI service couldn't read that meal. Please try again later.") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        logger.warning("%s request failed or timed out", name)
+        raise AIUnavailable("The AI service didn't answer in time. Please try again.") from None
+    except (KeyError, IndexError, TypeError, ValueError):
+        logger.warning("%s answer didn't match the schema", name)
+        raise AIUnavailable("The AI service gave an answer Smarty couldn't use.") from None
+    finally:
+        logger.info("%s meal read took %.0f ms", name, (time.perf_counter() - t0) * 1000.0)
+
+
+def _groq_items(text: str) -> list:
+    settings = get_settings()
+    payload = {
+        "model": settings.groq_model,
+        "temperature": 0,
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": text}],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "meal_items", "strict": True, "schema": SCHEMA},
+        },
+    }
+    body = _post(payload, settings.groq_api_key)
+    return json.loads(body["choices"][0]["message"]["content"])["items"]
+
+
+def _gemini_items(prompt: str, parts: list[dict], timeout: float) -> list:
+    settings = get_settings()
+    payload = {
+        "systemInstruction": {"parts": [{"text": prompt}]},
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+            "responseSchema": GEMINI_SCHEMA,
+        },
+    }
+    body = _post_gemini(payload, settings.gemini_api_key, settings.gemini_model, timeout)
+    # Thinking models may add "thought" parts before the answer; only the answer is JSON.
+    answer = "".join(p.get("text", "") for p in body["candidates"][0]["content"]["parts"] if not p.get("thought"))
+    return json.loads(answer)["items"]
+
+
+def rewrite(text: str, allow_gemini: bool = True) -> list[RewrittenItem]:
+    """Ask Groq for the item list, or Gemini when Groq isn't set up or fails (and Gemini is allowed where the
+    user is: see app/ai/region.py). Raises AIUnavailable when neither answers; never returns made-up items."""
+    settings = get_settings()
+    use_gemini = bool(settings.gemini_api_key) and allow_gemini
+    if not (settings.groq_api_key or use_gemini):
+        raise AIUnavailable("AI reading isn't available here.")
+    if settings.groq_api_key:
+        try:
+            return _clean(_call("Groq", lambda: _groq_items(text)))
+        except AIUnavailable:
+            if not use_gemini:
+                raise
+            logger.info("Groq failed; reading the meal with Gemini instead")
+    return _clean(_call("Gemini", lambda: _gemini_items(SYSTEM_PROMPT, [{"text": text}], TIMEOUT_SECONDS)))
 
 
 def _best_parse(item: RewrittenItem, catalog: Catalog) -> list[ParsedItem]:
@@ -160,13 +253,30 @@ def _best_parse(item: RewrittenItem, catalog: Catalog) -> list[ParsedItem]:
     return best
 
 
-def read_meal(text: str, catalog: Catalog) -> list[ParsedItem]:
-    """The AI rewrite, then Smarty's parser on each item; every item notes that the AI read it."""
+def _to_parsed(items: list[RewrittenItem], catalog: Catalog, note: str) -> list[ParsedItem]:
     parsed: list[ParsedItem] = []
-    for item in rewrite(text):
+    for item in items:
         for p in _best_parse(item, catalog):
-            p.notes.insert(0, f'AI read this as "{item.as_text()}". Check it before saving.')
+            p.notes.insert(0, note.format(item=item.as_text()))
             if p.confidence == "high":
                 p.confidence = "medium"
             parsed.append(p)
     return parsed
+
+
+def read_meal(text: str, catalog: Catalog, allow_gemini: bool = True) -> list[ParsedItem]:
+    """The AI rewrite, then Smarty's parser on each item; every item notes that the AI read it."""
+    return _to_parsed(rewrite(text, allow_gemini), catalog, 'AI read this as "{item}". Check it before saving.')
+
+
+def read_photo(image: bytes, mime_type: str, catalog: Catalog) -> list[ParsedItem]:
+    """Gemini names the foods in a meal photo; Smarty's parser and catalog give grams and nutrients, as for
+    typed meals. Only the image is sent: no account details, and the photo isn't stored."""
+    if not photo_configured():
+        raise AIUnavailable("Photo reading isn't set up on this server.")
+    parts = [
+        {"text": "List the foods in this meal photo."},
+        {"inline_data": {"mime_type": mime_type, "data": base64.b64encode(image).decode()}},
+    ]
+    items = _clean(_call("Gemini photo", lambda: _gemini_items(PHOTO_PROMPT, parts, PHOTO_TIMEOUT_SECONDS)))
+    return _to_parsed(items, catalog, 'From your photo: "{item}". Portions from a photo are rough, so check them.')

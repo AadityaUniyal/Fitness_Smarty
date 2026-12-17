@@ -30,6 +30,10 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
   const setCustom = (patch: Partial<CustomFood>) =>
     onChange({ ...item, custom: { ...(item.custom ?? { name: '', kcal: '', protein_g: '' }), ...patch } });
 
+  // AI reads explain themselves in their first note ("AI read this as…", "From your photo…").
+  const fromPhoto = item.notes[0]?.startsWith('From your photo') ?? false;
+  const fromAI = fromPhoto || (item.notes[0]?.startsWith('AI read this') ?? false);
+
   return (
     <li
       className="animate-pop-in rounded-2xl border border-line bg-surface p-4 shadow-lift"
@@ -37,7 +41,11 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          {item.text && <p className="text-sm text-muted">You wrote “{item.text}”</p>}
+          {item.text && (
+            <p className="text-sm text-muted">
+              {fromPhoto ? 'Seen in your photo' : 'You wrote'} “{item.text}”
+            </p>
+          )}
           {item.food ? (
             <p className="mt-0.5 font-extrabold">
               {item.food.name} <Badge>{sourceLabel(item.food.source)}</Badge>
@@ -81,7 +89,10 @@ export function DraftRow({ item, onChange, onRemove, delayMs = 0 }: Props) {
             <span className="text-sm text-fg">g</span>
           </div>
           {item.notes.length > 0 && (
-            <p className="text-sm text-muted">Read as {item.notes.join(' ').replace(/ x /g, ' × ')}</p>
+            <p className="text-sm text-muted">
+              {fromAI ? '' : 'Read as '}
+              {item.notes.join(' ').replace(/ x /g, ' × ')}
+            </p>
           )}
           {!picking && (
             <button

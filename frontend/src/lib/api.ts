@@ -193,10 +193,21 @@ export const API_BASE = BASE;
 export const REQUEST_TIMEOUT_MS = 75_000;
 
 /** `cache: false` keeps a GET out of the offline read cache, for data whose stale copy would mislead. */
-async function request<T>(method: string, path: string, body?: unknown, { cache = true } = {}): Promise<T> {
+/** The browser's time zone, sent only with AI requests: Gemini's free tier may not serve Europe, so the server
+ * turns Gemini features off for European zones (backend/app/ai/region.py). */
+function timeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  } catch {
+    return '';
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown, { cache = true, zone = false } = {}): Promise<T> {
   const token = tokenStore.get();
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (zone && timeZone()) headers['X-Time-Zone'] = timeZone();
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   let res: Response;
@@ -244,7 +255,8 @@ export const api = {
   register: (body: { email: string; password: string; name: string }) =>
     request<TokenOut>('POST', '/api/auth/register', body),
   login: (body: { email: string; password: string }) => request<TokenOut>('POST', '/api/auth/login', body),
-  authFeatures: () => request<{ password_reset: boolean }>('GET', '/api/auth/features'),
+  authFeatures: () =>
+    request<{ password_reset: boolean; meal_photo?: boolean }>('GET', '/api/auth/features', undefined, { zone: true }),
   forgotPassword: (email: string) => request<{ detail: string }>('POST', '/api/auth/forgot', { email }),
   resetPassword: (token: string, newPassword: string) =>
     request<TokenOut>('POST', '/api/auth/reset', { token, new_password: newPassword }),
@@ -270,9 +282,11 @@ export const api = {
     ),
 
   searchFoods: (text: string, limit = 8) => request<Food[]>('GET', `/api/foods/search?q=${q(text)}&limit=${limit}`),
-  parseMeal: (text: string) => request<ParseOut>('POST', '/api/foods/parse', { text }),
+  parseMeal: (text: string) => request<ParseOut>('POST', '/api/foods/parse', { text }, { zone: true }),
   /** Only when the user asks: the meal text goes to the server's AI reader (Groq). */
-  parseMealWithAI: (text: string) => request<ParseOut>('POST', '/api/foods/parse/ai', { text }),
+  parseMealWithAI: (text: string) => request<ParseOut>('POST', '/api/foods/parse/ai', { text }, { zone: true }),
+  parseMealPhoto: (image: string, mime_type: string) =>
+    request<ParseOut>('POST', '/api/foods/parse/photo', { image, mime_type }, { zone: true }),
   food: (code: string) => request<Food>('GET', `/api/foods/${q(code)}`),
 
   addToLog: (body: LogIn) => request<LogEntry[]>('POST', '/api/log', body),

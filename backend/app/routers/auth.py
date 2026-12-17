@@ -2,10 +2,12 @@ import hashlib
 import secrets
 from datetime import UTC, date, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.ai import meal_reader
+from app.ai.region import gemini_allowed
 from app.auth import create_access_token, hash_password, revoke_sessions, verify_password
 from app.config import get_settings
 from app.db import get_db
@@ -66,9 +68,13 @@ def _as_utc(moment: datetime) -> datetime:
 
 
 @router.get("/features", response_model=AuthFeaturesOut)
-def features():
-    """What the sign-in screen can offer: password reset needs an email server."""
-    return AuthFeaturesOut(password_reset=get_settings().password_reset_enabled)
+def features(request: Request):
+    """What the app can offer: password reset needs an email server; meal photos need a Gemini key and a region
+    where Gemini's free tier may be used."""
+    return AuthFeaturesOut(
+        password_reset=get_settings().password_reset_enabled,
+        meal_photo=meal_reader.photo_configured(gemini_allowed(request)),
+    )
 
 
 @router.post("/forgot", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(forgot_limit)])

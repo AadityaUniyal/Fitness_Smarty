@@ -16,6 +16,8 @@ os.environ["ENVIRONMENT"] = "test"
 os.environ["RATE_LIMIT_ENABLED"] = "false"  # every test registers a user; test_ratelimit.py turns it on
 os.environ["GROQ_API_KEY"] = ""  # never call the real AI service from tests, even with a key in backend/.env
 os.environ["GROQ"] = ""
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["GEMINI"] = ""
 os.environ["SMTP_HOST"] = ""  # never send real email from tests
 
 import pytest  # noqa: E402

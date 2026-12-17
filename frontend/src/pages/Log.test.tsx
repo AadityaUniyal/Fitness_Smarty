@@ -9,7 +9,12 @@ const mocks = vi.hoisted(() => ({
   parseMeal: vi.fn(),
   parseMealWithAI: vi.fn(),
   searchFoods: vi.fn(),
+  authFeatures: vi.fn(),
+  parseMealPhoto: vi.fn(),
 }));
+
+// jsdom can't decode images, so the shrinking step is replaced; lib/photo.test.ts covers its sizing.
+vi.mock('@/lib/photo', () => ({ shrinkPhoto: vi.fn(async () => ({ data: 'c21hbGw=', mimeType: 'image/jpeg' })) }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
@@ -60,6 +65,7 @@ describe('Ask AI on the log page', () => {
     vi.clearAllMocks();
     mocks.day.mockResolvedValue({ date: localToday(), entries: [], totals: zero });
     mocks.searchFoods.mockResolvedValue([]);
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, meal_photo: false });
   });
 
   it('offers AI only for a food the parser missed, and replaces that read with the AI one', async () => {
@@ -70,7 +76,7 @@ describe('Ask AI on the log page', () => {
     readMeal('roti, litti');
 
     expect(await screen.findByText(/couldn’t find one of these foods/)).toBeInTheDocument();
-    expect(screen.getByText(/Only the text you typed is sent to Groq/)).toBeInTheDocument();
+    expect(screen.getByText(/Only the text you typed is sent to an AI service/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Ask AI/ }));
 
     await waitFor(() => expect(mocks.parseMealWithAI).toHaveBeenCalledWith('roti, litti'));
@@ -92,5 +98,55 @@ describe('Ask AI on the log page', () => {
     readMeal('asdf');
     fireEvent.click(await screen.findByRole('button', { name: /Ask AI/ }));
     expect(await screen.findByText(/AI found no foods in that either/)).toBeInTheDocument();
+  });
+});
+
+describe('Meal photos on the log page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.day.mockResolvedValue({ date: localToday(), entries: [], totals: zero });
+    mocks.searchFoods.mockResolvedValue([]);
+    URL.createObjectURL = vi.fn(() => 'blob:meal');
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  function renderPage() {
+    render(
+      <MemoryRouter>
+        <LogPage />
+      </MemoryRouter>,
+    );
+  }
+
+  it('hides the photo button when the server has no photo reader', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, meal_photo: false });
+    renderPage();
+    await waitFor(() => expect(mocks.authFeatures).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /Snap your plate/ })).not.toBeInTheDocument();
+  });
+
+  it('reads a photo into draft items to check before saving, and says where the photo goes', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, meal_photo: true });
+    mocks.parseMealPhoto.mockResolvedValue(parsed([item('1 plate rajma', food('RJ', 'Rajma'))], true));
+    renderPage();
+    expect(await screen.findByRole('button', { name: /Snap your plate/ })).toBeInTheDocument();
+    expect(screen.getByText(/Photos go to Google Gemini/)).toBeInTheDocument();
+
+    const file = new File(['x'], 'plate.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Meal photo'), { target: { files: [file] } });
+
+    await waitFor(() => expect(mocks.parseMealPhoto).toHaveBeenCalledWith('c21hbGw=', 'image/jpeg'));
+    expect(await screen.findByText('Rajma')).toBeInTheDocument();
+    expect(screen.getByText(/Found 1 food in your photo/)).toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:meal');
+  });
+
+  it('explains when the photo shows no food', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, meal_photo: true });
+    mocks.parseMealPhoto.mockResolvedValue(parsed([], true));
+    renderPage();
+    const file = new File(['x'], 'cat.jpg', { type: 'image/jpeg' });
+    fireEvent.change(await screen.findByLabelText('Meal photo'), { target: { files: [file] } });
+    expect(await screen.findByText(/No food found in that photo/)).toBeInTheDocument();
   });
 });

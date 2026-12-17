@@ -23,7 +23,8 @@ All three are on free plans. Render's free server sleeps after about 15 minutes 
 | `ENVIRONMENT` | `production` | yes |
 | `CORS_ORIGINS` | `https://smartyfit.vercel.app` (comma-separated if more) | yes |
 | `GROQ` (or `GROQ_API_KEY`) | Groq key for "Ask AI" | no; the button hides without it |
-| `GEMINI` | Gemini key | no |
+| `GEMINI` (or `GEMINI_API_KEY`) | Gemini key for meal photos, and for "Ask AI" when Groq fails | no; "Snap your plate" hides without it |
+| `GEMINI_MODEL` | Gemini model id, default `gemini-3.1-flash-lite` | no; change it if Google retires that model |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | email for password reset | no; "Forgot your password?" hides without them |
 | `APP_URL` | the site, for links in emails | no; defaults to the first non-local `CORS_ORIGINS` entry |
 

@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.ai import meal_reader
 from app.config import get_settings
 from app.db import SessionLocal
 from app.migrate import upgrade_database
@@ -99,7 +100,7 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Time-Zone"],
     expose_headers=["X-Request-ID"],
 )
 
@@ -146,7 +147,9 @@ def health():
     # Render sets RENDER_GIT_COMMIT on every deploy, and the Docker image is built with GIT_COMMIT; comparing
     # it with `main` shows a stale backend.
     commit = (os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("GIT_COMMIT") or "")[:7] or "local"
-    return {"status": "ok", "foods": len(get_catalog().foods), "commit": commit}
+    # Whether each AI feature has a key, as true/false only: never the keys themselves.
+    ai = {"meal_text": meal_reader.is_configured(), "meal_photo": meal_reader.photo_configured()}
+    return {"status": "ok", "foods": len(get_catalog().foods), "commit": commit, "ai": ai}
 
 
 @app.get("/metrics")

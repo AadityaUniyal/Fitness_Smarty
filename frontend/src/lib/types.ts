@@ -76,6 +76,8 @@ export interface ParseOut {
   totals: Nutrients;
   /** The server can offer "Ask AI" for foods the parser couldn't find. */
   ai_available?: boolean;
+  /** The server can read a meal photo. */
+  photo_available?: boolean;
 }
 
 /** What the parser suggested for an item that came from a typed meal, saved next to the user's choice

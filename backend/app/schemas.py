@@ -33,6 +33,7 @@ class ResetPasswordIn(BaseModel):
 
 class AuthFeaturesOut(BaseModel):
     password_reset: bool
+    meal_photo: bool = False
 
 
 class RegisterIn(BaseModel):
@@ -142,8 +143,16 @@ class ParseIn(BaseModel):
 class ParseOut(BaseModel):
     items: list[ParsedItemOut]
     totals: Nutrients
-    # Whether this server can offer "Ask AI" for foods the parser couldn't find.
+    # Whether this server can offer "Ask AI" for foods the parser couldn't find, and reading a meal photo.
     ai_available: bool = False
+    photo_available: bool = False
+
+
+class PhotoIn(BaseModel):
+    """A meal photo, base64-encoded. The app shrinks photos to about 1024 px before sending, so 1.5 MB is plenty."""
+
+    image: str = Field(min_length=100, max_length=2_100_000)
+    mime_type: Literal["image/jpeg", "image/png", "image/webp"]
 
 
 # ── Food log ───────────────────────────────────────────────────────────────

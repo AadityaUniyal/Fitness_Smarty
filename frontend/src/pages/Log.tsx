@@ -1,4 +1,4 @@
-import { Pencil, Plus, Search, Sparkles, Trash2, WifiOff } from 'lucide-react';
+import { Camera, Pencil, Plus, Search, Sparkles, Trash2, WifiOff } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DraftRow } from '@/components/DraftRow';
@@ -29,6 +29,7 @@ import {
 } from '@/lib/draft';
 import { MEAL_LABELS, MEALS, kcal, num, sourceLabel } from '@/lib/format';
 import { outbox } from '@/lib/outbox';
+import { shrinkPhoto } from '@/lib/photo';
 import { rankRecents, recentFoods, rememberFoods } from '@/lib/recents';
 import { useOnline, usePendingMeals, useReloadOnSync } from '@/lib/sync';
 import type { Day, Food, LogEntry, Meal } from '@/lib/types';
@@ -119,6 +120,9 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
   // After a read the parser couldn't fully match: the text and the drafts an AI read would replace.
   const [aiOffer, setAiOffer] = useState<{ said: string; keys: string[]; missing: number } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [photoAvailable, setPhotoAvailable] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null); // preview URL while a photo is being read
+  const photoInput = useRef<HTMLInputElement>(null);
   const suggestions = useSuggestions(text, online && open);
   const showList = open && suggestions.length > 0;
   const started = useRef(false);
@@ -131,6 +135,43 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
     }
     // Runs once for the text the page was opened with.
   }, []);
+
+  useEffect(() => {
+    let current = true;
+    api.authFeatures().then(
+      (f) => current && setPhotoAvailable(Boolean(f.meal_photo)),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  async function readPhoto(file: File | undefined) {
+    if (!file || photo || !online) return;
+    const preview = URL.createObjectURL(file);
+    setPhoto(preview);
+    setError(null);
+    setNotice(null);
+    setAiOffer(null);
+    try {
+      const { data, mimeType } = await shrinkPhoto(file);
+      const parsed = await api.parseMealPhoto(data, mimeType);
+      if (parsed.items.length === 0) {
+        setError('No food found in that photo. Try one taken from above, closer to the plate, or type the meal.');
+        return;
+      }
+      setItems((list) => [...list, ...parsed.items.map(draftFromParsed)]);
+      const count = parsed.items.length === 1 ? '1 food' : `${parsed.items.length} foods`;
+      setNotice(`Found ${count} in your photo. Check the amounts, then add them.`);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      URL.revokeObjectURL(preview);
+      setPhoto(null);
+      if (photoInput.current) photoInput.current.value = '';
+    }
+  }
 
   async function read(input: string) {
     const said = input.trim();
@@ -352,6 +393,23 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
           <Button type="submit" loading={parsing} disabled={!text.trim() || !online}>
             {items.length ? 'Add these' : 'Find foods'}
           </Button>
+          {photoAvailable && online && (
+            <>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                id="meal-photo"
+                aria-label="Meal photo"
+                tabIndex={-1}
+                onChange={(e) => void readPhoto(e.target.files?.[0])}
+              />
+              <Button variant="ghost" loading={photo !== null} onClick={() => photoInput.current?.click()}>
+                <Camera className="size-4" aria-hidden /> {photo ? 'Looking at your photo…' : 'Snap your plate'}
+              </Button>
+            </>
+          )}
           <Button variant="ghost" onClick={() => setItems((list) => [...list, emptyDraft()])}>
             {online ? (
               <>
@@ -362,6 +420,21 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
             )}
           </Button>
         </div>
+
+        {photo && (
+          <div className="animate-pop-in flex items-center gap-3 rounded-xl border border-line bg-surface p-2">
+            <img src={photo} alt="Your meal photo" className="size-16 shrink-0 rounded-lg object-cover" />
+            <p className="text-sm font-semibold">
+              Naming the foods on your plate… <span className="text-muted">this takes a few seconds.</span>
+            </p>
+          </div>
+        )}
+        {photoAvailable && online && !photo && items.length === 0 && (
+          <p className="text-xs text-muted">
+            Photos go to Google Gemini, an AI service, only to name the foods; Smarty doesn’t keep them. Amounts and
+            nutrients come from Smarty’s database. <Link to="/privacy" className="font-semibold underline">Privacy</Link>
+          </p>
+        )}
 
         {recents.length > 0 && (
           <div>
@@ -412,8 +485,8 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
               Ask AI to read it again?
             </p>
             <p className="mt-0.5 text-muted">
-              Only the text you typed is sent to Groq, an AI service. Foods and amounts still come from Smarty’s
-              database, and you check them before saving. <Link to="/privacy" className="font-semibold underline">Privacy</Link>
+              Only the text you typed is sent to an AI service (Groq, or Google Gemini if Groq is busy). Foods and
+              amounts still come from Smarty’s database, and you check them before saving. <Link to="/privacy" className="font-semibold underline">Privacy</Link>
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" loading={asking} onClick={() => void askAI()}>

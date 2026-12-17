@@ -20,7 +20,14 @@ The previous version of this project (v1) is kept on the
   text (nothing else) to Groq, which rewrites it as plain items such as "2 piece litti". Smarty's own parser
   and food table then pick the foods and grams, so the AI never supplies nutrients, and you check every item.
   Daily caps (15 per user, 90 for the server) keep it on Groq's free tier. **Not yet evaluated:** its
-  pre-registered test ([AI_READER_PROTOCOL.md](backend/eval/AI_READER_PROTOCOL.md)) hasn't been run.
+  pre-registered test ([AI_READER_PROTOCOL.md](backend/eval/AI_READER_PROTOCOL.md)) hasn't been run. If Groq
+  is missing or fails, Google Gemini reads the text instead.
+- **Snap your plate:** pick or take a photo of a meal; it is shrunk on the phone (which drops its location data)
+  and sent to Google Gemini, which only names the foods and rough portions. Smarty's parser and food table again
+  supply the grams and nutrients, and you check them before saving. Caps of 8 photos per user and 100 for the
+  server a day. Gemini's free tier may not serve the EU, EEA, UK or Switzerland, so both Gemini features are off
+  when the browser's time zone or the host's country header points there
+  ([region.py](backend/app/ai/region.py)). **Not evaluated:** how well it names foods from photos is unknown.
 - **Mess mode, for hostel students:** tick what the mess served today (common dishes are one tap, and the
   menu is remembered per weekday, since mess menus repeat). Smarty picks how much of each dish to take, and
   suggests add-ons to keep in your room or buy nearby (curd, milk, peanuts, sprouts, eggs) only when the mess
@@ -73,6 +80,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 |---|---|---|
 | Meal parser | 94% top-1 on 49 test items, but written by the developer, and the alias-only baseline gets 76% | Works on the developer's style; untested on anyone else's |
 | Ask AI (Groq) | Works live; test protocol written, not run | Unevaluated: treat as a convenience, not a proven gain |
+| Meal photos (Gemini) | Built and unit-tested with a fake Gemini; no accuracy test | Unevaluated: portions from photos are rough by nature |
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
