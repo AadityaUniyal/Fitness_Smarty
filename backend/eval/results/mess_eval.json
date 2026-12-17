@@ -1,43 +1,43 @@
 {
   "n": 1000,
-  "n_veg": 614,
+  "n_veg": 576,
   "success_pct": {
     "thali": {
-      "all": 1.5,
-      "veg": 2.1172638436482085,
-      "non_veg": 0.5181347150259068
+      "all": 2.4,
+      "veg": 3.298611111111111,
+      "non_veg": 1.179245283018868
     },
     "menu_only": {
-      "all": 75.0,
-      "veg": 73.9413680781759,
-      "non_veg": 76.68393782383419
+      "all": 45.9,
+      "veg": 44.27083333333333,
+      "non_veg": 48.113207547169814
     },
     "menu_addons": {
-      "all": 96.6,
-      "veg": 97.06840390879479,
-      "non_veg": 95.85492227979275
+      "all": 52.2,
+      "veg": 48.61111111111111,
+      "non_veg": 57.07547169811321
     }
   },
   "menu_addons_minus_thali": {
-    "mean": 95.1,
-    "lo": 93.7,
-    "hi": 96.4
+    "mean": 49.8,
+    "lo": 46.6,
+    "hi": 52.9
   },
   "menu_addons_minus_menu_only": {
-    "mean": 21.6,
-    "lo": 19.0,
-    "hi": 24.2
+    "mean": 6.3,
+    "lo": 4.8,
+    "hi": 7.9
   },
   "protein_ratio_mean": {
-    "thali": 0.7614519236461152,
-    "menu_addons": 1.0752233320132614
+    "thali": 0.7750222469483858,
+    "menu_addons": 0.9533471042554186
   },
-  "addons_per_day_mean": 2.337,
-  "addons_at_main_meals_mean": 0.974,
-  "share_no_addons_at_main_meals_pct": 23.1,
+  "addons_per_day_mean": 2.385,
+  "addons_at_main_meals_mean": 0.479,
+  "share_no_addons_at_main_meals_pct": 57.9,
   "planner_ms": {
-    "p50": 35.39470000032452,
-    "p95": 49.78628000053504
+    "p50": 21.684299999833456,
+    "p95": 29.71975999926144
   },
   "ship_rule": {
     "beats_thali_by_10": true,
@@ -46,6 +46,6 @@
   },
   "ship": true,
   "addons_at_meals_ship": true,
-  "commit": "5f3cad0",
+  "commit": "6dddfca",
   "set": "fresh"
 }

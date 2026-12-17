@@ -24,8 +24,9 @@ The previous version of this project (v1) is kept on the
 - **Mess mode, for hostel students:** tick what the mess served today (common dishes are one tap, and the
   menu is remembered per weekday, since mess menus repeat). Smarty picks how much of each dish to take, and
   suggests add-ons to keep in your room or buy nearby (curd, milk, peanuts, sprouts, eggs) only when the mess
-  food can't reach your protein. On 1,000 simulated students it met the targets 96.6% of the time, against
-  1.5% for eating a normal plate of everything scaled to your calories. The menus were simulated, not surveyed.
+  food can't reach your protein, each at one meal and in a sensible amount. On 1,000 simulated students it met
+  the targets 52% of the time, against 2% for a normal plate of everything scaled to your calories. When it
+  can't, it says protein is short rather than piling on curd. The menus were simulated, not surveyed.
 - **A target that adapts to you:** the first week's target comes from a standard formula, which can be off
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
@@ -75,7 +76,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
-| Mess mode | 96.6% of simulated students meet the targets from their mess menu plus add-ons, vs 1.5% for a scaled thali | Promising in simulation; menus are assumed, so it needs real students and real mess menus next |
+| Mess mode | 52% of simulated students meet the targets from their mess menu plus sensible add-ons, vs 2% for a scaled thali; most misses are protein | Useful portion guidance; mess food often can't reach 1.6 g/kg protein. Menus are assumed: needs real students and menus |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
@@ -302,23 +303,31 @@ Full reports: [planner_eval.md](backend/eval/results/planner_eval.md),
 
 Smarty's first target user is a hostel student, who can't choose dishes, only which served dishes to take
 and how much. Mess mode plans breakfast, lunch and dinner from the ticked menu, using the planner's objective
-and meal rules. Add-ons (curd, milk, banana, peanuts, sprouts, hung curd, and eggs for non-vegetarians) cost
-the usual 2-point penalty for a food the person hasn't logged, so one is suggested only when it clearly helps.
-The snack comes from add-ons. Rules written before the run: [MESS_PROTOCOL.md](backend/eval/MESS_PROTOCOL.md).
+and meal rules. Add-ons cost the usual 2-point penalty for a food the person hasn't logged, so one is suggested
+only when it clearly helps. Each is offered at one meal with a cap: milk and eggs at breakfast, curd at lunch,
+and banana, peanuts, sprouts or hung curd at the snack. Rules written before the run:
+[MESS_PROTOCOL.md](backend/eval/MESS_PROTOCOL.md).
 
-| 1,000 students (614 vegetarian) | All | Vegetarian | Non-vegetarian |
+| 1,000 students (576 vegetarian), run 2 | All | Vegetarian | Non-vegetarian |
 |---|---|---|---|
-| Scaled thali: every dish at one portion, scaled to calories | 1.5% | 2.1% | 0.5% |
-| Menu, add-ons at the snack only | 75.0% | 73.9% | 76.7% |
-| **Menu + add-ons (ships)** | **96.6%** | **97.1%** | **95.9%** |
+| Scaled thali: every dish at one portion, scaled to calories | 2.4% | 3.3% | 1.2% |
+| Menu, add-ons at the snack only | 45.9% | 44.3% | 48.1% |
+| **Menu + add-ons (ships)** | **52.2%** | **48.6%** | **57.1%** |
 
-- Menu + add-ons beat the scaled thali by +95.1 points (95% CI +93.7 to +96.4), and add-ons at main meals added
-  +21.6 points (95% CI +19.0 to +24.2) over add-ons at the snack only. The baseline is weak: a fixed plate of
-  everything, roti and rice included, is far from most targets.
-- About 1 add-on a day at main meals on average (23% of days need none), plus the snack. Planner p95 50 ms.
+- Menu + add-ons beat the scaled thali by +49.8 points (95% CI +46.6 to +52.9), and add-ons at breakfast and
+  lunch added +6.3 points (95% CI +4.8 to +7.9) over add-ons at the snack only. Planner p95 30 ms. The baseline
+  is weak: a fixed plate of everything, roti and rice included, is far from most targets.
+- Of the 478 days that missed, 312 were short on protein: mess food plus a sensible amount of curd, milk and
+  eggs often can't reach 1.6 g/kg. The plan says so instead of hiding it.
+- **Deviation, stated plainly:** the first fresh run (seeds 30,000–30,999) scored 96.6%, but a plan made in
+  the app put about 1.4 kg of curd and hung curd in one day. Add-ons could repeat across meals at double
+  portions, and the success measure doesn't check whether a plan is eatable. Each add-on now has one meal and
+  a cap, and the rerun on new seeds gives the 52.2% above. Run 1 is kept in
+  [mess_eval_run1.md](backend/eval/results/mess_eval_run1.md).
 - Limits: menus come from an assumed list of North Indian mess dishes, and INDB recipes assume home-style oil,
   while mess food is often oilier. A plan never puts both roti and rice in one meal, though many students eat
-  both. Next step: real students, real mess menus, and measured adherence.
+  both. "Meets the target" still doesn't measure whether a plan is pleasant to eat. Next step: real students,
+  real mess menus, and measured adherence.
 
 Full report: [mess_eval.md](backend/eval/results/mess_eval.md).
 
