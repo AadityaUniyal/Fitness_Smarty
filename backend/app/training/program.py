@@ -6,6 +6,9 @@ Evidence it leans on, and where it is only a default:
 * Weekly sets per muscle: more sets give more growth, with the evidence resolving the dose-response only up to
   about 10 sets per muscle per week (Schoenfeld, Ogborn and Krieger, J Sports Sci, meta-analysis of 15 studies).
   The builder reports each muscle's weekly sets so the user can see where they stand; it doesn't promise a number.
+* Training a muscle once or twice a week: when weekly sets are matched, studies find similar growth
+  (Schoenfeld, Grgic and Krieger, J Sports Sci 2019, meta-analysis), so body-part ("bro") splits are offered,
+  with a note to keep weekly sets up.
 * Rep ranges, effort (reps in reserve, RIR: Zourdos et al. 2016 scale) and rest times are common coaching
   defaults chosen for this app, not findings of a particular study.
 """
@@ -19,6 +22,7 @@ from typing import Literal
 from .exercises import BY_KEY, Equipment, Exercise, Pattern, candidates
 
 Goal = Literal["muscle", "strength", "fat_loss", "fitness"]
+SplitStyle = Literal["auto", "full_body", "upper_lower", "ppl", "bro"]
 Experience = Literal["beginner", "intermediate", "advanced"]
 
 LEVEL = {"beginner": 1, "intermediate": 2, "advanced": 3}
@@ -52,6 +56,15 @@ TEMPLATES: dict[str, tuple[Pattern, ...]] = {
     "push": ("h_push", "v_push", "chest_iso", "side_delt", "triceps"),
     "pull": ("v_pull", "h_pull", "rear_delt", "biceps", "core"),
     "legs": ("squat", "hinge", "single_leg", "hamstring_iso", "calves"),
+    # Body-part days: a pattern listed twice gets a second, different exercise.
+    "chest": ("h_push", "h_push", "chest_iso", "h_push", "chest_iso", "triceps"),
+    "back": ("v_pull", "h_pull", "h_pull", "v_pull", "rear_delt", "biceps"),
+    "shoulders": ("v_push", "side_delt", "rear_delt", "v_push", "side_delt", "core"),
+    "arms": ("biceps", "triceps", "biceps", "triceps", "biceps", "triceps"),
+    "legs_full": ("squat", "hinge", "single_leg", "squat", "hamstring_iso", "calves", "core"),
+    "chest_triceps": ("h_push", "h_push", "chest_iso", "triceps", "triceps"),
+    "back_biceps": ("v_pull", "h_pull", "h_pull", "biceps", "biceps"),
+    "shoulders_arms": ("v_push", "side_delt", "rear_delt", "biceps", "triceps", "core"),
 }
 SPLITS: dict[int, tuple[str, ...]] = {
     2: ("full_a", "full_b"),
@@ -60,6 +73,55 @@ SPLITS: dict[int, tuple[str, ...]] = {
     5: ("push", "pull", "legs", "upper", "lower"),
     6: ("push", "pull", "legs", "push", "pull", "legs"),
 }
+# Which sessions each split style uses for each number of days. "auto" picks by days, as before.
+SPLIT_STYLES: dict[str, dict[int, tuple[str, ...]]] = {
+    "auto": SPLITS,
+    "full_body": {
+        2: ("full_a", "full_b"),
+        3: ("full_a", "full_b", "full_c"),
+        4: ("full_a", "full_b", "full_c", "full_a"),
+    },
+    "upper_lower": {
+        2: ("upper", "lower"),
+        3: ("upper", "lower", "upper"),
+        4: ("upper", "lower", "upper", "lower"),
+        6: ("upper", "lower", "upper", "lower", "upper", "lower"),
+    },
+    "ppl": {3: ("push", "pull", "legs"), 6: ("push", "pull", "legs", "push", "pull", "legs")},
+    "bro": {
+        4: ("chest_triceps", "back_biceps", "legs_full", "shoulders_arms"),
+        5: ("chest", "back", "legs_full", "shoulders", "arms"),
+    },
+}
+SPLIT_LABELS = {
+    "auto": "Smarty picks",
+    "full_body": "Full body",
+    "upper_lower": "Upper / lower",
+    "ppl": "Push / pull / legs",
+    "bro": "Body part (bro split)",
+}
+# Training weekdays (0 = Monday) when the user hasn't picked any: spread out, weekends free where possible.
+DEFAULT_WEEKDAYS: dict[int, tuple[int, ...]] = {
+    2: (0, 3),
+    3: (0, 2, 4),
+    4: (0, 1, 3, 4),
+    5: (0, 1, 2, 3, 4),
+    6: (0, 1, 2, 3, 4, 5),
+}
+
+
+def split_days(style: str) -> list[int]:
+    """The days-per-week a split style supports."""
+    return sorted(SPLIT_STYLES[style])
+
+
+def weekdays_for(days: int, chosen: list[int] | None) -> list[int]:
+    """The user's training weekdays if they fit the number of days, otherwise the default spread."""
+    if chosen and len(set(chosen)) == days and all(0 <= d <= 6 for d in chosen):
+        return sorted(set(chosen))
+    return list(DEFAULT_WEEKDAYS[days])
+
+
 SESSION_NAMES = {
     "full_a": "Full body A",
     "full_b": "Full body B",
@@ -69,6 +131,14 @@ SESSION_NAMES = {
     "push": "Push",
     "pull": "Pull",
     "legs": "Legs",
+    "chest": "Chest",
+    "back": "Back",
+    "shoulders": "Shoulders",
+    "arms": "Arms",
+    "legs_full": "Legs",
+    "chest_triceps": "Chest and triceps",
+    "back_biceps": "Back and biceps",
+    "shoulders_arms": "Shoulders and arms",
 }
 
 
@@ -89,6 +159,7 @@ class Session:
     name: str
     exercises: list[PlannedExercise]
     minutes: int
+    slots: list[str] = field(default_factory=list)  # each exercise's slot key, for swaps
 
 
 @dataclass
@@ -111,23 +182,35 @@ def build_program(
     equipment: Equipment,
     avoid: set[str] | None = None,
     swaps: dict[str, str] | None = None,
+    split: str = "auto",
 ) -> Program:
-    """`swaps` maps a slot ("full_a:squat") to an exercise key the user chose for it."""
+    """`swaps` maps a slot ("full_a:squat", or "chest:2:h_push" for a pattern's second exercise in a session) to
+    an exercise key the user chose for it. `split` is a key of SPLIT_STYLES; it must support `days`."""
     if days not in SPLITS:
         raise ValueError("days must be between 2 and 6")
+    if days not in SPLIT_STYLES.get(split, {}):
+        raise ValueError(f"The {SPLIT_LABELS.get(split, split)} split doesn't come in {days} days a week")
+    if split == "bro" and equipment == "none":
+        raise ValueError(
+            "A body-part split needs dumbbells or a gym: without them there are too few exercises per muscle"
+        )
     avoid = avoid or set()
     swaps = swaps or {}
     scheme = SCHEMES[goal]
     sets = SETS[experience]
     sessions: list[Session] = []
-    for day, template in enumerate(SPLITS[days], start=1):
+    for day, template in enumerate(SPLIT_STYLES[split][days], start=1):
         chosen: list[PlannedExercise] = []
+        slots: list[str] = []
         used: set[str] = set()
+        seen: dict[str, int] = defaultdict(int)
         for pattern in TEMPLATES[template]:
+            seen[pattern] += 1
+            slot = f"{template}:{pattern}" if seen[pattern] == 1 else f"{template}:{seen[pattern]}:{pattern}"
             options = [e for e in candidates(pattern, equipment, LEVEL[experience], avoid) if e.key not in used]
             if not options:
                 continue
-            swap = swaps.get(f"{template}:{pattern}")
+            swap = swaps.get(slot)
             pick = BY_KEY[swap] if swap in {e.key for e in options} else options[0]
             used.add(pick.key)
             # Accessories (single-joint work) get one set fewer than the main lifts, never below 2.
@@ -142,10 +225,12 @@ def build_program(
                     scheme.rest_s,
                 )
             )
+            slots.append(slot)
             if _minutes(chosen) > session_minutes:
                 chosen.pop()
+                slots.pop()
                 break
-        sessions.append(Session(day, template, SESSION_NAMES[template], chosen, _minutes(chosen)))
+        sessions.append(Session(day, template, SESSION_NAMES[template], chosen, _minutes(chosen), slots))
 
     weekly: dict[str, float] = defaultdict(float)
     for s in sessions:
@@ -159,6 +244,11 @@ def build_program(
         notes.append(
             "Fewer than 6 weekly sets for " + ", ".join(low) + ". More sessions or longer ones would add volume; "
             "research on muscle growth finds more weekly sets help, up to at least about 10 per muscle."
+        )
+    if split == "bro":
+        notes.append(
+            "A body-part split trains each muscle once a week. Studies that match weekly sets find this builds "
+            "about as much muscle as twice a week, so the sets per muscle below are what matter."
         )
     if experience == "beginner":
         notes.append("Beginners keep one extra rep in reserve while learning technique.")

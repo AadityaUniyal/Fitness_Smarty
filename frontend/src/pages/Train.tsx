@@ -1,4 +1,4 @@
-import { Check, Dumbbell, LineChart, Repeat2, Settings2 } from 'lucide-react';
+import { Check, Dumbbell, Flame, LineChart, Moon, Repeat2, Settings2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
@@ -23,6 +23,7 @@ import type {
   ExerciseRating,
   Experience,
   PlannedExercise,
+  SplitStyle,
   TrainingGoal,
   TrainingProfile,
   TrainingProgram,
@@ -62,6 +63,38 @@ const EQUIPMENT: { value: Equipment; label: string }[] = [
   { value: 'dumbbells', label: 'Dumbbells at home' },
   { value: 'gym', label: 'A gym' },
 ];
+// Mirrors backend/app/training/program.py SPLIT_STYLES: the days each split comes in.
+const SPLITS: { value: SplitStyle; label: string; blurb: string; days: number[] }[] = [
+  {
+    value: 'auto',
+    label: 'Let Smarty pick',
+    blurb: 'Full body at 2-3 days, upper/lower at 4, push/pull/legs at 5-6',
+    days: [2, 3, 4, 5, 6],
+  },
+  { value: 'full_body', label: 'Full body', blurb: 'Every muscle, every session', days: [2, 3, 4] },
+  { value: 'upper_lower', label: 'Upper / lower', blurb: 'Upper body one day, legs the next', days: [2, 3, 4, 6] },
+  { value: 'ppl', label: 'Push / pull / legs', blurb: 'Chest-shoulders-triceps, back-biceps, legs', days: [3, 6] },
+  {
+    value: 'bro',
+    label: 'Body part (bro split)',
+    blurb: 'Chest, back, legs, shoulders, arms: a day each',
+    days: [4, 5],
+  },
+];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DEFAULT_WEEKDAYS: Record<number, number[]> = {
+  2: [0, 3],
+  3: [0, 2, 4],
+  4: [0, 1, 3, 4],
+  5: [0, 1, 2, 3, 4],
+  6: [0, 1, 2, 3, 4, 5],
+};
+/** [2, 3, 4] -> "2, 3 or 4". */
+const listDays = (days: number[]) =>
+  days.length > 1 ? `${days.slice(0, -1).join(', ')} or ${days[days.length - 1]}` : String(days[0]);
+/** Today's weekday with Monday as 0, like the server. */
+const todayWeekday = () => (new Date().getDay() + 6) % 7;
+
 const DIET_WORDS = {
   lose: 'losing weight',
   maintain: 'keeping weight',
@@ -128,12 +161,37 @@ function SetupForm({
   const [days, setDays] = useState(initial?.days_per_week ?? 3);
   const [minutes, setMinutes] = useState(initial?.session_minutes ?? 60);
   const [equipment, setEquipment] = useState<Equipment>(initial?.equipment ?? 'gym');
+  const [split, setSplit] = useState<SplitStyle>(initial?.split ?? 'auto');
+  const [weekdays, setWeekdays] = useState<number[]>(() =>
+    initial?.weekdays?.length === (initial?.days_per_week ?? 3)
+      ? initial!.weekdays!
+      : DEFAULT_WEEKDAYS[initial?.days_per_week ?? 3],
+  );
+
+  const splitFits = (value: SplitStyle, d: number, kit: Equipment) =>
+    SPLITS.find((x) => x.value === value)!.days.includes(d) && !(value === 'bro' && kit === 'none');
+  function changeDays(d: number) {
+    setDays(d);
+    setWeekdays(DEFAULT_WEEKDAYS[d]);
+    if (!splitFits(split, d, equipment)) setSplit('auto');
+  }
+  function changeEquipment(kit: Equipment) {
+    setEquipment(kit);
+    if (!splitFits(split, days, kit)) setSplit('auto');
+  }
+  function toggleWeekday(w: number) {
+    setWeekdays((list) => (list.includes(w) ? list.filter((x) => x !== w) : [...list, w].sort((a, b) => a - b)));
+  }
   const [syncDiet, setSyncDiet] = useState(!initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (weekdays.length !== days) {
+      setError(`Pick ${days} training days, or change “Days a week”.`);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -143,6 +201,8 @@ function SetupForm({
         days_per_week: days,
         session_minutes: minutes,
         equipment,
+        split,
+        weekdays,
         avoid: initial?.avoid ?? [],
         sync_diet: syncDiet,
       });
@@ -188,7 +248,7 @@ function SetupForm({
             </Select>
           </Field>
           <Field label="Equipment" htmlFor="kit">
-            <Select id="kit" value={equipment} onChange={(e) => setEquipment(e.target.value as Equipment)}>
+            <Select id="kit" value={equipment} onChange={(e) => changeEquipment(e.target.value as Equipment)}>
               {EQUIPMENT.map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
@@ -202,7 +262,7 @@ function SetupForm({
               label="Days a week"
               size="sm"
               value={String(days)}
-              onChange={(v) => setDays(Number(v))}
+              onChange={(v) => changeDays(Number(v))}
               options={[2, 3, 4, 5, 6].map((d) => ({
                 value: String(d),
                 label: d,
@@ -221,6 +281,35 @@ function SetupForm({
             />
           </Field>
         </div>
+        <div className="mt-5 space-y-1.5">
+          <p className="text-sm font-bold" id="weekdays-label">
+            Which days? <span className="font-semibold text-muted">Pick {days}.</span>
+          </p>
+          <div role="group" aria-labelledby="weekdays-label" className="flex flex-wrap gap-2">
+            {WEEKDAYS.map((label, w) => {
+              const on = weekdays.includes(w);
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleWeekday(w)}
+                  className={cx(
+                    'w-14 rounded-xl border border-line py-2 text-sm font-extrabold transition-transform',
+                    on ? 'bg-lime text-night shadow-lift' : 'bg-surface text-muted hover:-translate-y-0.5',
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          {weekdays.length !== days && (
+            <p className="text-sm font-semibold text-sun">
+              {weekdays.length} picked; your plan has {days} sessions.
+            </p>
+          )}
+        </div>
         <label className="mt-4 flex items-start gap-3 text-[15px]">
           <input
             type="checkbox"
@@ -234,6 +323,36 @@ function SetupForm({
             breastfeeding.
           </span>
         </label>
+      </Card>
+      <Card title="How do you like to split it?">
+        <div role="radiogroup" aria-label="Training split" className="grid gap-3 sm:grid-cols-2">
+          {SPLITS.map((x) => {
+            const fits = splitFits(x.value, days, equipment);
+            return (
+              <button
+                key={x.value}
+                type="button"
+                role="radio"
+                aria-checked={split === x.value}
+                disabled={!fits}
+                onClick={() => setSplit(x.value)}
+                className={cx(
+                  'rounded-xl border border-line p-3 text-left transition-transform disabled:cursor-not-allowed disabled:opacity-45',
+                  split === x.value ? 'bg-lime shadow-lift text-night' : 'bg-surface enabled:hover:-translate-y-0.5',
+                )}
+              >
+                <span className="block font-extrabold">{x.label}</span>
+                <span className={cx('text-sm', split === x.value ? 'text-night/75' : 'text-muted')}>
+                  {fits
+                    ? x.blurb
+                    : x.value === 'bro' && equipment === 'none'
+                      ? 'Needs dumbbells or a gym'
+                      : `Works with ${listDays(x.days)} days a week`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </Card>
       <InlineError message={error} />
       <div className="flex gap-3">
@@ -257,15 +376,21 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
   if (!program.data)
     return program.error ? <ErrorState message={program.error} onRetry={program.reload} /> : <Spinner />;
   const p = program.data;
-  const shown = day ?? p.next_day;
-  const session = p.sessions.find((s) => s.day === shown) ?? p.sessions[0];
   const goal = GOALS.find((g) => g.value === profile.goal)!;
+  const today = todayWeekday();
+  const byWeekday = new Map(p.sessions.map((s, i) => [s.weekday ?? i, s]));
+  // On a rest day, the next planned session this week (or next week).
+  const upcoming = p.today_day
+    ? null
+    : [1, 2, 3, 4, 5, 6, 7].map((n) => byWeekday.get((today + n) % 7)).find(Boolean);
+  const shown = day ?? p.today_day ?? upcoming?.day ?? p.next_day;
+  const session = p.sessions.find((s) => s.day === shown) ?? p.sessions[0];
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Your trainer"
-        subtitle={`${goal.label}, ${profile.days_per_week} days a week, about ${profile.session_minutes} min each.`}
+        subtitle={`${goal.label} · ${p.split_label ?? 'Smarty picks'} · ${profile.days_per_week} days a week, about ${profile.session_minutes} min each.`}
         action={
           <Button variant="secondary" size="sm" onClick={onEdit}>
             <Settings2 className="size-4" aria-hidden /> Change plan
@@ -274,16 +399,63 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
       />
       <DietCard program={p} profile={profile} onChanged={program.reload} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Segmented
-          label="Session"
-          value={String(shown)}
-          onChange={(v) => setDay(Number(v))}
-          options={p.sessions.map((s) => ({
-            value: String(s.day),
-            label: s.day === p.next_day ? `Day ${s.day} · next` : `Day ${s.day}`,
-          }))}
-        />
+      {p.kcal_today ? (
+        <p
+          role="status"
+          className="animate-pop-in flex items-start gap-3 rounded-2xl border border-line bg-lime px-4 py-3 text-night"
+        >
+          <Flame className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <span className="text-[15px]">
+            <strong>About {p.kcal_today} kcal burned lifting today.</strong> Your calorie target already counts your
+            usual training, so it stays the same: eat to the target, not back the burn.
+          </span>
+        </p>
+      ) : null}
+
+      <nav aria-label="This week" className="grid grid-cols-7 gap-1.5 sm:gap-2">
+        {WEEKDAYS.map((label, w) => {
+          const s = byWeekday.get(w);
+          const selected = s?.day === session.day;
+          const doneToday = w === today && Boolean(p.kcal_today);
+          return (
+            <button
+              key={label}
+              type="button"
+              disabled={!s}
+              aria-pressed={selected}
+              aria-label={`${label}${w === today ? ' (today)' : ''}: ${s ? s.name : 'rest'}`}
+              onClick={() => s && setDay(s.day)}
+              className={cx(
+                'relative flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-center transition-all',
+                selected
+                  ? 'border-lime bg-lime text-night shadow-lift'
+                  : s
+                    ? 'border-line bg-surface hover:-translate-y-0.5 hover:border-lime/60'
+                    : 'border-line/50 bg-transparent text-muted',
+                w === today && !selected && 'ring-2 ring-lime/60',
+              )}
+            >
+              <span className="text-[11px] font-extrabold uppercase tracking-wider">{label}</span>
+              {s ? (
+                <span className="line-clamp-2 text-[11px] font-bold leading-tight sm:text-xs">{s.name}</span>
+              ) : (
+                <Moon className="size-4 opacity-60" aria-hidden />
+              )}
+              {doneToday && <Check className="absolute right-1 top-1 size-3.5" aria-hidden />}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <p className="font-semibold text-muted">
+          {p.today_day
+            ? session.day === p.today_day
+              ? 'Today’s session.'
+              : `Looking ahead: ${WEEKDAYS[session.weekday ?? 0]}.`
+            : upcoming
+              ? `Rest day today. Next up: ${upcoming.name} on ${WEEKDAYS[upcoming.weekday ?? 0]}, shown below.`
+              : 'Rest day today.'}
+        </p>
         {p.weekly_cardio_minutes !== undefined && (
           <Badge tone="sun">{p.weekly_cardio_minutes} min cardio this week</Badge>
         )}
@@ -295,7 +467,12 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
             <Dumbbell className="size-5" aria-hidden /> {session.name}
           </span>
         }
-        action={<Badge tone="sun">about {session.minutes} min</Badge>}
+        action={
+          <span className="flex flex-wrap justify-end gap-1.5">
+            <Badge tone="sun">about {session.minutes} min</Badge>
+            {session.kcal ? <Badge tone="pink">about {session.kcal} kcal</Badge> : null}
+          </span>
+        }
       >
         <div className="space-y-4">
           {session.exercises.map((x) => (
@@ -416,6 +593,8 @@ function ExerciseCard({
   const [rating, setRating] = useState<ExerciseRating | null>(null);
   const [feedbackNote, setFeedbackNote] = useState<string | null>(null);
   const done = Boolean(x.logged_today);
+  const burned =
+    done && x.kcal_per_set ? Math.round(x.logged_today!.sets.filter((r) => r.reps > 0).length * x.kcal_per_set) : 0;
 
   const update = (i: number, change: Partial<WorkoutSetIn>) =>
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...change } : row)));
@@ -468,6 +647,11 @@ function ExerciseCard({
           <h3 className="flex items-center gap-2 text-lg font-extrabold">
             {done && <Check className="size-5" aria-label="Logged today" />}
             {x.name}
+            {burned > 0 && (
+              <span className="animate-pop-in inline-flex items-center gap-1 rounded-full bg-pink px-2 py-0.5 text-xs font-extrabold text-night">
+                <Flame className="size-3.5" aria-hidden /> ~{burned} kcal
+              </span>
+            )}
           </h3>
           <p className="text-sm text-muted">
             {x.sets} sets of {x.reps_low}-{x.reps_high} reps, stop with {x.rir} in reserve, rest{' '}

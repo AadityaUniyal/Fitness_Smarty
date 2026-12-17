@@ -1,4 +1,4 @@
-import { ArrowRight, Repeat2, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, Flame, Repeat2, Send, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ConfidenceBadge } from '@/components/coach';
@@ -250,6 +250,15 @@ function CaloriesCard({ data, program }: { data: TodayView; program: TrainingPro
           </div>
         ))}
       </dl>
+      {data.training_kcal ? (
+        <p className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+          <Flame className="size-4 shrink-0 text-pink" aria-hidden />
+          <span>
+            <strong>About {num(data.training_kcal)} kcal burned lifting today.</strong>{' '}
+            <span className="text-muted">Already part of your target, so it doesn’t change.</span>
+          </span>
+        </p>
+      ) : null}
       {!program && (
         <p className="mt-4 text-sm font-semibold">
           <Link to="/train" className="underline underline-offset-2">

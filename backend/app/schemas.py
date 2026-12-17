@@ -5,7 +5,9 @@ import binascii
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator, model_validator
+
+from app.training.program import SPLIT_LABELS, split_days
 
 Sex = Literal["male", "female"]
 Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
@@ -460,6 +462,9 @@ class TodayOut(BaseModel):
     day: DayOut
     latest_weight: WeightOut | None
     trend_kg: float | None
+    # About how many calories today's logged lifting burned. Shown, never added to the target: the target's
+    # burn estimate already includes the user's usual training.
+    training_kcal: int | None = None
 
 
 # ── Labelling (blind labels for the held-out test set) ──────────────────────
@@ -529,7 +534,30 @@ class TrainingProfileIn(BaseModel):
     session_minutes: int = Field(ge=20, le=120)
     equipment: Literal["none", "dumbbells", "gym"]
     avoid: list[str] = Field(default_factory=list, max_length=40)
+    split: Literal["auto", "full_body", "upper_lower", "ppl", "bro"] = "auto"
+    weekdays: list[int] | None = Field(None, description="Training weekdays, 0 = Monday; one per day a week")
     sync_diet: bool = Field(False, description="Also set the eating goal that suits this training goal")
+
+    @field_validator("weekdays")
+    @classmethod
+    def _weekdays(cls, v: list[int] | None) -> list[int] | None:
+        if v is None:
+            return None
+        if any(d < 0 or d > 6 for d in v) or len(set(v)) != len(v):
+            raise ValueError("weekdays are distinct numbers from 0 (Monday) to 6 (Sunday)")
+        return sorted(v)
+
+    @model_validator(mode="after")
+    def _fits(self):
+        if self.weekdays is not None and len(self.weekdays) != self.days_per_week:
+            raise ValueError(f"Pick {self.days_per_week} training days")
+        if self.days_per_week not in split_days(self.split):
+            days = [str(d) for d in split_days(self.split)]
+            allowed = days[0] if len(days) == 1 else f"{', '.join(days[:-1])} or {days[-1]}"
+            raise ValueError(f"The {SPLIT_LABELS[self.split]} split works with {allowed} days a week")
+        if self.split == "bro" and self.equipment == "none":
+            raise ValueError("A body-part split needs dumbbells or a gym")
+        return self
 
 
 class TrainingProfileOut(BaseModel):
@@ -542,6 +570,8 @@ class TrainingProfileOut(BaseModel):
     equipment: str
     avoid: list[str]
     swaps: dict[str, str]
+    split: str = "auto"
+    weekdays: list[int] | None = None
 
 
 class SetIn(BaseModel):

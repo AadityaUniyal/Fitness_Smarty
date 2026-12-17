@@ -11,11 +11,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.her import life_stage as stages
-from app.models import CardioSession, TrainingProfile, User, WorkoutSet
+from app.models import CardioSession, TrainingProfile, User, WeightEntry, WorkoutSet
 
 from . import performance
 from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
-from .program import LEVEL, SCHEMES, build_program
+from .program import LEVEL, SCHEMES, SPLIT_LABELS, WORK_SECONDS_PER_SET, build_program, weekdays_for
 from .strength import SetLog, autoregulate, track
 
 # Rep target inside each goal's range: the reps the load is prescribed for.
@@ -29,6 +29,41 @@ DIET_FOR_GOAL = {
     "fitness": ("maintain", 0.0),
 }
 GOAL_WORDS = {"lose": "losing weight", "maintain": "keeping your weight", "gain": "gaining weight"}
+
+# Energy of lifting: the Compendium of Physical Activities lists resistance training (multiple exercises, 8-15
+# reps) at about 3.5 METs. Smarty counts the net cost, 2.5 METs above rest, over each set and its rest, because
+# resting energy is already in the daily target. A rough estimate, shown as "about".
+RESISTANCE_MET = 3.5
+
+
+def set_kcal(body_kg: float, rest_s: int) -> float:
+    """Net calories for one working set and the rest after it."""
+    return (RESISTANCE_MET - 1.0) * body_kg * (WORK_SECONDS_PER_SET + rest_s) / 3600.0
+
+
+def body_weight(db: Session, user: User, today: date) -> float | None:
+    """The latest weigh-in on or before today, for the calorie estimate."""
+    return db.scalar(
+        select(WeightEntry.weight_kg)
+        .where(WeightEntry.user_id == user.id, WeightEntry.measured_on <= today)
+        .order_by(WeightEntry.measured_on.desc())
+        .limit(1)
+    )
+
+
+def training_kcal_on(db: Session, user: User, day: date) -> int | None:
+    """About how many calories the user's logged lifting burned on a day (net of rest), or None without a
+    training profile, a weigh-in or any sets that day."""
+    profile = db.get(TrainingProfile, user.id)
+    kg = body_weight(db, user, day)
+    if profile is None or kg is None:
+        return None
+    done = db.scalar(
+        select(func.count()).where(WorkoutSet.user_id == user.id, WorkoutSet.performed_on == day, WorkoutSet.reps > 0)
+    )
+    if not done:
+        return None
+    return round(done * set_kcal(kg, SCHEMES[profile.goal].rest_s))
 
 
 def _sets_by_exercise(db: Session, user: User) -> dict[str, list[WorkoutSet]]:
@@ -182,8 +217,11 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         profile.equipment,
         set(profile.avoid or []),
         dict(profile.swaps or {}),
+        profile.split or "auto",
     )
     sets = _sets_by_exercise(db, user)
+    kg = body_weight(db, user, today)
+    weekdays = weekdays_for(profile.days_per_week, profile.weekdays)
     logged_days = sorted({r.performed_on for rows in sets.values() for r in rows})
     done_before_today = len([d for d in logged_days if d < today])
     kit = EQUIPMENT_INCLUDES[profile.equipment]
@@ -198,14 +236,14 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
     sessions = []
     for s in program.sessions:
         items = []
-        for p in s.exercises:
+        for slot, p in zip(s.slots, s.exercises, strict=True):
             ex = p.exercise
             rows = sets.get(ex.key, [])
             history = _sessions(rows)
             trend = strength_trend(rows) if ex.loaded else []
             items.append(
                 {
-                    "slot": f"{s.template}:{ex.pattern}",
+                    "slot": slot,
                     "key": ex.key,
                     "name": ex.name,
                     "primary": ex.primary,
@@ -221,6 +259,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                     "prescription": prescription(ex.key, rows, profile.goal, today, p.rir),
                     "last": history[-1] if history else None,
                     "logged_today": next((h for h in history if h["date"] == today), None),
+                    "kcal_per_set": round(set_kcal(kg, p.rest_s), 1) if kg else None,
                     "e1rm": trend[-1] if trend else None,
                     "forecast": forecasts.get(ex.key),
                     "alternatives": [
@@ -234,8 +273,17 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                     ],
                 }
             )
+        kcal = round(sum(p.sets * set_kcal(kg, p.rest_s) for p in s.exercises)) if kg else None
         sessions.append(
-            {"day": s.day, "template": s.template, "name": s.name, "minutes": s.minutes, "exercises": items}
+            {
+                "day": s.day,
+                "weekday": weekdays[s.day - 1],
+                "template": s.template,
+                "name": s.name,
+                "minutes": s.minutes,
+                "kcal": kcal,
+                "exercises": items,
+            }
         )
     week_start = today - timedelta(days=today.weekday())
     weekly_cardio_minutes = int(
@@ -260,4 +308,9 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         "week_sessions_planned": len(sessions),
         "weekly_cardio_minutes": weekly_cardio_minutes,
         "diet": diet_link(user, profile, today),
+        "split": profile.split or "auto",
+        "split_label": SPLIT_LABELS[profile.split or "auto"],
+        # The session planned for today's weekday, or null on a rest day.
+        "today_day": next((s["day"] for s in sessions if s["weekday"] == today.weekday()), None),
+        "kcal_today": training_kcal_on(db, user, today),
     }

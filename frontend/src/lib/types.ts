@@ -192,6 +192,8 @@ export interface TodayView {
   day: Day;
   latest_weight: Weight | null;
   trend_kg: number | null;
+  /** About how many calories today's logged lifting burned; shown, never added to the target. */
+  training_kcal?: number | null;
 }
 
 // ── Blind labelling (held-out test set) ─────────────────────────────────────
@@ -362,7 +364,12 @@ export interface TrainingProfile {
   equipment: Equipment;
   avoid: string[];
   swaps: Record<string, string>;
+  split?: SplitStyle;
+  /** Training weekdays, 0 = Monday; null means the default spread. */
+  weekdays?: number[] | null;
 }
+
+export type SplitStyle = 'auto' | 'full_body' | 'upper_lower' | 'ppl' | 'bro';
 
 export interface TrainingProfileIn extends Omit<TrainingProfile, 'swaps'> {
   sync_diet: boolean;
@@ -415,13 +422,18 @@ export interface PlannedExercise {
   /** Performance model: today's one-rep max, median and 80% range (null before 5 sessions). */
   forecast?: StrengthPoint | null;
   alternatives: { key: string; name: string }[];
+  /** About how many calories one set and its rest burn (null without a weigh-in). */
+  kcal_per_set?: number | null;
 }
 
 export interface PlannedSession {
   day: number;
+  /** 0 = Monday. */
+  weekday?: number;
   template: string;
   name: string;
   minutes: number;
+  kcal?: number | null;
   exercises: PlannedExercise[];
 }
 
@@ -430,6 +442,11 @@ export interface TrainingProgram {
   weekly_sets: Record<string, number>;
   notes: string[];
   next_day: number;
+  /** The session planned for today's weekday, or null on a rest day. */
+  today_day?: number | null;
+  kcal_today?: number | null;
+  split?: SplitStyle;
+  split_label?: string;
   trained_days_total: number;
   weekly_cardio_minutes?: number;
   week_sessions_done?: number;

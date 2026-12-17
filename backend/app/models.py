@@ -207,6 +207,8 @@ class TrainingProfile(Base):
     equipment: Mapped[str] = mapped_column(String(10))
     avoid: Mapped[list[str]] = mapped_column(JSON, default=list)  # exercise keys to leave out
     swaps: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)  # "template:pattern" -> exercise key
+    split: Mapped[str] = mapped_column(String(12), default="auto", server_default="auto")  # program.SPLIT_STYLES
+    weekdays: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)  # 0 = Monday; None = default spread
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 

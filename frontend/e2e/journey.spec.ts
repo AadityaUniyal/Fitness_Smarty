@@ -59,5 +59,8 @@ test('the trainer builds a week of workouts', async ({ page }) => {
   await signUp(page, `train-${Date.now()}@example.com`);
   await onboard(page);
   await page.getByRole('link', { name: 'Train' }).first().click();
-  await expect(page.getByText(/Day 1/).first()).toBeVisible();
+  const week = page.getByRole('navigation', { name: 'This week' });
+  await expect(week).toBeVisible();
+  await expect(week.getByRole('button')).toHaveCount(7);
+  await expect(page.getByText(/kcal/).first()).toBeVisible();
 });

@@ -11,6 +11,7 @@ from app.routers.dates import client_today
 from app.routers.log import day_summary
 from app.schemas import CoachOut, PhaseFlagIn, TargetOut, TodayOut, WeightOut
 from app.services.coach_service import coach_summary, current_weight, reset_current_target, target_for_week, week_start
+from app.training.service import training_kcal_on
 
 router = APIRouter(prefix="/api", tags=["coach"])
 
@@ -43,6 +44,7 @@ def today_view(
         day=day_summary(db, user, today),
         latest_weight=WeightOut.model_validate(latest) if latest else None,
         trend_kg=round(trend, 2) if trend is not None else None,
+        training_kcal=training_kcal_on(db, user, today),
     )
 
 

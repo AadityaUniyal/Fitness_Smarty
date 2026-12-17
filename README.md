@@ -49,7 +49,10 @@ The previous version of this project (v1) is kept on the
   (useful with PCOS) shows regularity, protein and fibre without prescribing a diet.
 - **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
   later, along with experience, days a week, session length and kit, and Smarty builds a week of workouts
-  from a 36-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Log each set's
+  from a 67-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Choose the split
+  (full body, upper/lower, push-pull-legs, or a bro split of one or two muscles a day) and the weekdays you
+  train; the week strip shows each day's session. Logged sets show a rough burn (3.5 METs, Compendium of
+  Physical Activities), shown for interest only and never added back to the calorie target. Log each set's
   weight, reps and reps in reserve; the next load follows from how hard the last session was, a Kalman
   filter charts estimated strength, and after five sessions a personal performance model forecasts today's
   one-rep max on each lift with an 80% range. Rate exercises after a session; marking `"pain"` immediately adds the
