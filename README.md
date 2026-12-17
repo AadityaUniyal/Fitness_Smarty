@@ -80,11 +80,13 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
-| Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site | Solid for a student project |
+| Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site; password reset by email (off until SMTP is set) | Solid for a student project |
+| Reliability | End-to-end browser tests in CI, request ids and crash reports in the server log, a weekly encrypted backup (off until its secrets are set), a [runbook](docs/RUNBOOK.md) | No paid monitoring or alerts: problems show up in the logs, not as a notification |
 
 **Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
 developer's own meals or a simulator; (2) the food table is still thin on high-protein vegetarian *dishes* (the planner now leans on plain tofu, soya, hung curd and milk); (3) the
-free Render server sleeps, so the first request can take up to a minute; (4) the Ask AI test hasn't run.
+free Render server sleeps, so the first request can take up to a minute (the app now says so while it waits); (4) the Ask AI test hasn't run. The
+[pilot study plan](docs/STUDY_PROTOCOL.md) is the next step for (1).
 
 ## Results
 
@@ -639,6 +641,8 @@ python -m eval.bench_api                       # API p50/p95 latency benchmark
 
 cd ../frontend
 npm test                                 # vitest
+npx playwright install chromium          # once
+npm run e2e                              # end-to-end: real backend + frontend in Chromium (needs Python deps)
 node --experimental-strip-types eval/run_cycle_eval.ts --split fresh   # Sakhi period prediction (Node 22+)
 node --experimental-strip-types eval/run_cycle_weight_eval.ts --split fresh # Sakhi cycle-adjusted weight trend
 npm run build                            # type-check + production build

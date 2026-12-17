@@ -1,0 +1,52 @@
+name: Database backup
+
+# Weekly encrypted dump of the production database, kept 30 days as a workflow artifact. Neon's free plan can
+# only restore the last 6 hours, so this is the copy for anything noticed later. The repository is public, so
+# the dump is encrypted (AES-256, gpg) before upload and is useless without BACKUP_PASSPHRASE.
+#
+# Off until both secrets exist (Settings > Secrets and variables > Actions):
+#   BACKUP_DATABASE_URL  the Neon connection string (a read-only role is best)
+#   BACKUP_PASSPHRASE    a long random passphrase, also kept somewhere safe outside GitHub
+# Restore steps: docs/RUNBOOK.md.
+
+on:
+  schedule:
+    - cron: '30 20 * * 0' # Sundays 20:30 UTC (Monday 02:00 IST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Skip unless configured
+        id: check
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "Backup secrets not set; nothing to do."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Dump, compress and encrypt
+        if: steps.check.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          name="smarty-$(date -u +%Y-%m-%d).sql.gz.gpg"
+          # pg_dump from the same major version as the server (Postgres 17).
+          docker run --rm -e DATABASE_URL postgres:17 sh -c 'pg_dump --no-owner --no-privileges "$DATABASE_URL"' \
+            | gzip -9 \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PASSPHRASE" -o "$name"
+          test -s "$name"
+          echo "FILE=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.run == 'true'
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30

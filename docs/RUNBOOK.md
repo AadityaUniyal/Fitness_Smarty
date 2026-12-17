@@ -1,0 +1,107 @@
+# Smarty runbook
+
+How to run, fix and recover the live app. Written 17 December 2026. Values of secrets never go in this file,
+in the repository, or in chat: only their names.
+
+## What runs where
+
+| Part | Host | Deploys from | Health check |
+|---|---|---|---|
+| Frontend (React) | Vercel (the project serving smartyfit.vercel.app) | `main`, automatically | https://smartyfit.vercel.app |
+| Backend (FastAPI) | Render, service `smarty-api` | `main`, automatically | https://smarty-api.onrender.com/health shows the deployed commit |
+| Database (Postgres 17) | Neon, project `smarty`, Singapore | migrations run when the backend starts | the backend's `/health` answers only if it can start |
+
+All three are on free plans. Render's free server sleeps after about 15 minutes without traffic; the app shows
+"Waking up the server" while it starts.
+
+### Backend environment variables (Render)
+
+| Name | What it is | Required |
+|---|---|---|
+| `DATABASE_URL` | Neon connection string | yes |
+| `JWT_SECRET` | random string, 32+ characters, signs sign-in tokens | yes |
+| `ENVIRONMENT` | `production` | yes |
+| `CORS_ORIGINS` | `https://smartyfit.vercel.app` (comma-separated if more) | yes |
+| `GROQ` (or `GROQ_API_KEY`) | Groq key for "Ask AI" | no; the button hides without it |
+| `GEMINI` | Gemini key | no |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | email for password reset | no; "Forgot your password?" hides without them |
+| `APP_URL` | the site, for links in emails | no; defaults to the first non-local `CORS_ORIGINS` entry |
+
+## Rotate a secret
+
+Do this now for any secret that was ever pasted into a chat, a screenshot, an issue or a commit, and from
+then on whenever someone who had it shouldn't any more.
+
+1. **`JWT_SECRET`.** Generate one on your own machine:
+
+   ```powershell
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+   Paste it into Render > `smarty-api` > Environment > `JWT_SECRET`, and save. Render redeploys. Everyone is
+   signed out once, which is expected.
+2. **Neon database password.** Neon console > project `smarty` > Roles > reset the password of the app's role.
+   Copy the new connection string into Render's `DATABASE_URL` (and `BACKUP_DATABASE_URL` in GitHub, if set).
+   The backend is down from the reset until Render finishes redeploying, about two minutes.
+3. **Groq and Gemini keys.** In each provider's console, create a new key, put it in Render (`GROQ`,
+   `GEMINI`), save, then delete the old key in the provider's console.
+4. **SMTP password.** Create a new one at the email provider, update `SMTP_PASSWORD`, then revoke the old one.
+5. Check https://smarty-api.onrender.com/health shows the new commit or restart time, and sign in on the site.
+
+## Turn on password reset
+
+1. Choose an email provider with a free tier that allows SMTP, and check its current limits and terms yourself.
+   A Gmail account with an "app password" also works for small numbers of emails, but sends from that address.
+2. Verify the sender address the provider asks you to verify.
+3. In Render, set `SMTP_HOST`, `SMTP_PORT` (usually 587), `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` (for
+   example `Smarty <you@example.com>`). Save; Render redeploys.
+4. Open https://smartyfit.vercel.app/login. "Forgot your password?" now appears. Try it on your own account.
+5. If no email arrives, search Render's logs for `Sending email failed`.
+
+## Read the logs
+
+Render > `smarty-api` > Logs. Useful searches:
+
+- `Unhandled error`: a server crash, with its traceback. Each line has `rid=`, the same reference the user
+  saw ("Reference: 3f9a…").
+- `rid=` with `->`: requests that returned a 5xx or took over 3 seconds.
+- `client error`: a crash in someone's browser (message, short stack, page path; never personal data).
+- `Sending email failed`: password-reset email problems.
+
+## Backups and restore
+
+Neon's free plan keeps 6 hours of history (checked 17 December 2026: `history_retention_seconds` = 21600).
+
+**A mistake noticed within 6 hours.** Neon console > Branches > create a branch from a point in time before
+the mistake. Check it by pointing a local backend at its connection string (`DATABASE_URL` in `backend/.env`).
+If it's right, use Neon's restore on the main branch to that time, then delete the extra branch. Restoring
+the main branch undoes everything written after that time, so note what will be lost first.
+
+**Anything older: the weekly encrypted dump** (`.github/workflows/backup.yml`).
+
+1. Turn it on once: in GitHub > Settings > Secrets and variables > Actions, add `BACKUP_DATABASE_URL` (a
+   Neon connection string, ideally for a read-only role) and `BACKUP_PASSPHRASE` (long and random; keep a copy
+   in your password manager, since without it the backups can't be opened). Then run "Database backup" once
+   from the Actions tab and check it uploaded a file.
+2. To restore: download the artifact from the run, then on your machine:
+
+   ```powershell
+   gpg --decrypt smarty-2026-12-20.sql.gz.gpg > smarty.sql.gz
+   ```
+
+   Unzip it, create a new Neon branch (or database), and load it with
+   `psql "<connection string of the new branch>" -f smarty.sql`. Check the data with a local backend first,
+   then point Render's `DATABASE_URL` at it.
+3. A dump holds every user's personal data. Delete local copies when you're done, and never commit one.
+
+**Practice a restore** once a term: restore last week's dump to a new branch, sign in through a local backend,
+check your own meals are there, then delete the branch. A backup that has never been restored isn't known to
+work.
+
+## When something breaks
+
+1. Is it everyone? Open `/health`. If it doesn't answer within a minute, check Render's events and logs.
+2. Is the deployed commit the one you expect? `/health` shows it; Vercel's dashboard shows the frontend's.
+3. Did a deploy cause it? Roll back by reverting the commit on `main` and pushing; both hosts redeploy.
+4. Was data damaged? Stop and restore (above) before more is written on top.
+5. Afterwards, write down what happened, why, and what stops it happening again.
