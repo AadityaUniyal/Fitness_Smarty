@@ -794,5 +794,95 @@
   "source": "usda_sr_legacy",
   "source_description": "Sweet potato, cooked, baked in skin, flesh, without salt",
   "quality_flags": []
+ },
+ {
+  "code": "USDA172475",
+  "name": "Tofu (firm)",
+  "aliases": [
+   "tofu",
+   "firm tofu",
+   "soya paneer",
+   "soy paneer"
+  ],
+  "kcal_100g": 144.0,
+  "protein_100g": 17.27,
+  "carbs_100g": 2.78,
+  "fat_100g": 8.72,
+  "fibre_100g": 2.3,
+  "iron_mg_100g": 2.66,
+  "calcium_mg_100g": 683.0,
+  "folate_ug_100g": 29.0,
+  "serving_unit": "piece",
+  "serving_g": 81.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Tofu, raw, firm, prepared with calcium sulfate",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA174275",
+  "name": "Dry soy protein (defatted soy flour; dry chunks)",
+  "aliases": [
+   "dry soya chunks",
+   "soya chunks dry",
+   "nutrela dry"
+  ],
+  "kcal_100g": 327.0,
+  "protein_100g": 51.46,
+  "carbs_100g": 33.92,
+  "fat_100g": 1.22,
+  "fibre_100g": 17.5,
+  "iron_mg_100g": 9.24,
+  "calcium_mg_100g": 241.0,
+  "folate_ug_100g": 305.0,
+  "serving_unit": "serving (30 g dry)",
+  "serving_g": 30.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Soy flour, defatted",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170894",
+  "name": "Hung curd (Greek yogurt; nonfat)",
+  "aliases": [
+   "hung curd",
+   "greek yogurt",
+   "greek yoghurt",
+   "chakka"
+  ],
+  "kcal_100g": 59.0,
+  "protein_100g": 10.19,
+  "carbs_100g": 3.6,
+  "fat_100g": 0.39,
+  "fibre_100g": 0.0,
+  "iron_mg_100g": 0.07,
+  "calcium_mg_100g": 110.0,
+  "folate_ug_100g": 7.0,
+  "serving_unit": "bowl",
+  "serving_g": 170.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)",
+  "quality_flags": []
+ },
+ {
+  "code": "USDA170872",
+  "name": "Low-fat milk (1%; like double-toned)",
+  "aliases": [
+   "double toned milk",
+   "low fat milk",
+   "low-fat milk"
+  ],
+  "kcal_100g": 42.0,
+  "protein_100g": 3.37,
+  "carbs_100g": 4.99,
+  "fat_100g": 0.97,
+  "fibre_100g": 0.0,
+  "iron_mg_100g": 0.03,
+  "calcium_mg_100g": 125.0,
+  "folate_ug_100g": 5.0,
+  "serving_unit": "glass",
+  "serving_g": 244.0,
+  "source": "usda_sr_legacy",
+  "source_description": "Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D",
+  "quality_flags": []
  }
 ]

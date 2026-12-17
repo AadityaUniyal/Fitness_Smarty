@@ -260,3 +260,47 @@ def test_protein_note_never_suggests_meat_to_a_vegetarian():
         note = plan_out(row)["notes"][0]
         assert note.startswith("Protein comes to 60 g of your 150 g target")
         assert ("chicken" in note) is not veg and ("eggs" in note) is not veg
+
+
+def test_swap_dish_keeps_the_rest_of_the_meal_and_the_day():
+    from app.planner.optimise import swap_dish
+
+    sabzi = cand("sabzi", "main", 110, 3, 12, 6, familiar=True)
+    fixed = {"kcal": 1200, "protein": 45, "carbs": 160, "fat": 35}
+    # Lunch was roti + dal; dropping dal must keep roti and bring in another main.
+    new = swap_dish(TINY.targets, LUNCH, (ROTI, CURD, sabzi, PANEER), {"roti"}, fixed)
+    keys = {c.key for c, _ in new}
+    assert "roti" in keys and "dal" not in keys and keys & {"sabzi", "paneer"}
+    # Nothing valid left: a staple without any main can't make a lunch.
+    assert swap_dish(TINY.targets, LUNCH, (ROTI,), {"roti"}, fixed) is None
+
+
+def test_plan_swap_api(client, onboarded):
+    from datetime import date
+
+    today = date.today()
+    _history(client, onboarded, today)
+    plan = client.post(f"/api/plan?day={today}&today={today}", headers=onboarded, json={"veg": True}).json()
+    lunch = [i for i in plan["items"] if i["meal"] == "lunch"]
+    target = next((i for i in lunch if i["code"] not in ("ASC096", "ASC113", "BFP134")), lunch[0])
+    r = client.post(f"/api/plan/swap?day={today}", headers=onboarded, json={"meal": "lunch", "code": target["code"]})
+    assert r.status_code == 200, r.text
+    swapped = r.json()
+    new_lunch = [i for i in swapped["items"] if i["meal"] == "lunch"]
+    assert target["code"] not in {i["code"] for i in new_lunch}
+    assert [i for i in swapped["items"] if i["meal"] != "lunch"] == [i for i in plan["items"] if i["meal"] != "lunch"]
+    kept = {i["code"] for i in lunch} - {target["code"]}
+    assert kept <= {i["code"] for i in new_lunch}  # the meal's other foods stay
+    assert client.get(f"/api/plan?day={today}", headers=onboarded).json() == swapped
+    bad = client.post(f"/api/plan/swap?day={today}", headers=onboarded, json={"meal": "lunch", "code": "NOPE"})
+    assert bad.status_code == 422
+
+
+def test_protein_uses_the_bmi_25_weight_for_heavier_people():
+    from app.coach.targets import _macros, reference_weight
+
+    assert reference_weight(60, 170) == 60  # BMI 20.8: own weight
+    assert reference_weight(100, 170) == pytest.approx(72.25)  # BMI 34.6: weight at BMI 25
+    assert reference_weight(100, None) == 100
+    assert _macros(2400, 100, 170)[0] == round(1.6 * 72.25)
+    assert _macros(2400, 100)[0] == 160

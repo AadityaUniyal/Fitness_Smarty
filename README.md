@@ -480,7 +480,9 @@ results are fast, free and reproducible.
 3. Combine the two by precision (inverse variance). Confidence is high when sd ≤ 125 kcal and medium when ≤ 250.
 4. Target = burn − goal rate × 7,700 / 7, with safety rules: loss capped at 1% of body weight a week, gain at
    0.5%; a deficit of at most 25% and never below 1,200 / 1,500 kcal; weekly changes smoothed to ±150 kcal.
-   Protein is 1.6 g/kg (capped at 35% of calories), fat about 25%, and carbs make up the rest.
+   Protein is 1.6 g per kg of a reference weight (capped at 35% of calories), fat about 25%, and carbs make up
+   the rest. The reference weight is body weight, or the weight at BMI 25 for the person's height if that is
+   lower: an app default, because protein needs follow lean mass more than total weight.
 
 Because intake and burn are both measured in *logged* calories, consistent under-reporting cancels out of the
 target.
@@ -490,6 +492,8 @@ allowed combination of foods and portion levels (exactly one staple or one-pot d
 dinner; at lunch and dinner a staple needs a main; no staple, one-pot dish or main curry at the snack), keeps the 300 best by a quick score, searches the
 day with a beam of 300, then improves it by swapping one meal, or two meals at once, for better combinations.
 Two restarts. It plans today or tomorrow, and "Ate this, log it" sends a planned meal through the offline queue.
+"Swap" on a dish re-plans only that meal without it, keeping the meal's other foods when it can and the rest of
+the day as it is.
 
 **Offline-first logging** ([frontend/src/lib/outbox.ts](frontend/src/lib/outbox.ts)): every meal is written to an
 IndexedDB queue first, then sent with a client-generated UUID. The server keeps a unique `(user, client_id)` pair
@@ -563,6 +567,7 @@ python -m eval.run_forecast_eval --set fresh   # weight forecast (--set dev for 
 python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer program vs greedy (needs scipy)
 python -m eval.run_planner_eval --set fresh    # daily meal planner vs exact vs logged days (needs scipy)
 python -m eval.retime_planner --checkpoint eval/data/planner_fresh_<commit>.jsonl  # planner time, quiet machine
+python -m eval.run_planner_v2_eval --set fresh  # version 2: new vegetarian foods, protein rule, swapping a dish
 python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
 python -m eval.run_performance_eval --set fresh   # performance model (--set dev; --fit-prior for the prior)
 python -m eval.run_activity_coach_eval --set fresh # activity-aware TDEE covariate

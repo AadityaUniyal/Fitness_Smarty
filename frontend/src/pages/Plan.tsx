@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, RefreshCw, UtensilsCrossed } from 'lucide-react';
+import { CalendarCheck, Check, RefreshCw, Repeat2, UtensilsCrossed } from 'lucide-react';
 import { useState } from 'react';
 import {
   Badge,
@@ -120,6 +120,7 @@ export function PlanPage() {
           remaking={making}
           remakeError={makeError}
           vegChoice={veg}
+          onChanged={data.reload}
         />
       ) : (
         <Card>
@@ -150,6 +151,7 @@ function PlanView({
   remaking,
   remakeError,
   vegChoice,
+  onChanged,
 }: {
   plan: MealPlan;
   entries: LogEntry[];
@@ -158,6 +160,7 @@ function PlanView({
   remaking: boolean;
   remakeError: string | null;
   vegChoice: boolean;
+  onChanged: () => void;
 }) {
   const pending = usePendingMeals().filter((p) => p.body.eaten_on === plan.day);
   const { totals: t, targets: g } = plan;
@@ -212,6 +215,7 @@ function PlanView({
             items={plan.items.filter((i) => i.meal === meal)}
             logged={mealLogged(meal, plan.items, entries, pending)}
             canLog={isToday}
+            onSwapped={onChanged}
           />
         ))}
       </div>
@@ -255,15 +259,31 @@ function MealCard({
   items,
   logged,
   canLog,
+  onSwapped,
 }: {
   meal: Meal;
   day: string;
   items: PlanItem[];
   logged: boolean;
   canLog: boolean;
+  onSwapped: () => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [swapping, setSwapping] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function swap(code: string) {
+    setSwapping(code);
+    setError(null);
+    try {
+      await api.swapPlanDish(day, meal, code);
+      onSwapped();
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setSwapping(null);
+    }
+  }
   const kcal = items.reduce((s, i) => s + i.kcal, 0);
 
   async function log() {
@@ -324,11 +344,26 @@ function MealCard({
                 )}
               </p>
             </div>
-            <p className="shrink-0 text-right text-sm tabular-nums">
-              <span className="font-bold">{num(i.kcal)} kcal</span>
-              <br />
-              <span className="text-muted">{num(i.protein_g)} g protein</span>
-            </p>
+            <div className="flex shrink-0 items-start gap-2">
+              <p className="text-right text-sm tabular-nums">
+                <span className="font-bold">{num(i.kcal)} kcal</span>
+                <br />
+                <span className="text-muted">{num(i.protein_g)} g protein</span>
+              </p>
+              {!logged && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void swap(i.code)}
+                  loading={swapping === i.code}
+                  disabled={swapping !== null}
+                  aria-label={`Swap ${i.name} for something else`}
+                  title="Swap for something else"
+                >
+                  <Repeat2 className="size-4" aria-hidden />
+                </Button>
+              )}
+            </div>
           </li>
         ))}
       </ul>

@@ -10,9 +10,9 @@ from app.auth import get_current_user
 from app.db import get_db
 from app.models import MealPlan, User
 from app.planner.optimise import Targets, meets_target
-from app.planner.service import adherence, make_plan
+from app.planner.service import adherence, make_plan, swap_in_plan
 from app.routers.dates import client_today
-from app.schemas import AdherenceOut, MealPlanIn, MealPlanOut
+from app.schemas import AdherenceOut, MealPlanIn, MealPlanOut, PlanSwapIn
 
 router = APIRouter(prefix="/api/plan", tags=["planner"])
 
@@ -77,6 +77,25 @@ def create_plan(
     if row is None:
         raise HTTPException(422, "No plan fits these foods")
     return plan_out(row)
+
+
+@router.post("/swap", response_model=MealPlanOut)
+def swap_dish(
+    body: PlanSwapIn,
+    day: date = Query(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Swap one dish: the rest of the day stays, and that meal is re-planned without it."""
+    row = db.scalar(select(MealPlan).where(MealPlan.user_id == user.id, MealPlan.day == day))
+    if row is None:
+        raise HTTPException(404, "No plan for this day")
+    if not any(i["meal"] == body.meal and i["code"] == body.code for i in row.items):
+        raise HTTPException(422, "That dish isn't in this meal")
+    swapped = swap_in_plan(db, user, row, body.meal, body.code)
+    if swapped is None:
+        raise HTTPException(422, "Nothing else fits this meal")
+    return plan_out(swapped)
 
 
 @router.get("", response_model=MealPlanOut)

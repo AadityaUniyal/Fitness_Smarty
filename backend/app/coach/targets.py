@@ -12,10 +12,13 @@ medical advice and not a clinical standard:
   for most simulated loss-goal users (see eval/results/coach_eval.md).
 * **Smoothing.** Week-to-week changes are limited to ``max_weekly_change`` kcal so the
   target does not chase noise and stays easy to follow. The floor overrides smoothing.
-* **Macros.** Protein 1.6 g per kg body weight (within the 1.6-2.2 g/kg range often
+* **Macros.** Protein 1.6 g per kg of a reference weight (within the 1.6-2.2 g/kg range often
   recommended for preserving muscle, so no extra cap is applied), fat 25% of calories,
-  carbohydrate fills the remainder. Protein is capped at 35% of calories so that, for
-  heavier users near the calorie floor, carbohydrate never goes negative.
+  carbohydrate fills the remainder. The reference weight is the person's weight, or the weight
+  at BMI 25 for their height if that is lower: protein needs follow lean mass more than total
+  weight, so per kg of total weight they overstate it for heavier people. This is an app
+  default, not a clinical rule. Protein is also capped at 35% of calories so that carbohydrate
+  never goes negative near the calorie floor.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ MAX_LOSS_FRACTION_PER_WEEK = 0.01
 MAX_GAIN_FRACTION_PER_WEEK = 0.005
 MIN_CALORIES = {"female": 1200, "male": 1500}
 PROTEIN_G_PER_KG = 1.6
+REFERENCE_BMI = 25.0
 FAT_CALORIE_SHARE = 0.25
 MAX_DEFICIT_SHARE = 0.25
 MAX_PROTEIN_CALORIE_SHARE = 0.35
@@ -112,9 +116,16 @@ def compute_target(
             f"below what you burn, so progress may be slower than requested."
         )
 
-    protein_g, carbs_g, fat_g = _macros(rounded, profile.weight_kg)
+    protein_g, carbs_g, fat_g = _macros(rounded, profile.weight_kg, profile.height_cm)
+    reference = reference_weight(profile.weight_kg, profile.height_cm)
+    per = (
+        "of body weight"
+        if reference >= profile.weight_kg
+        else f"of {reference:.0f} kg, the weight at BMI {REFERENCE_BMI:g} for your height, since protein needs "
+        "follow lean mass more than total weight"
+    )
     reasons.append(
-        f"Protein is {protein_g} g ({PROTEIN_G_PER_KG:g} g per kg of body weight), fat is "
+        f"Protein is {protein_g} g ({PROTEIN_G_PER_KG:g} g per kg {per}), fat is "
         f"{fat_g} g (~{FAT_CALORIE_SHARE:.0%} of calories), and carbs fill the rest "
         f"({carbs_g} g)."
     )
@@ -190,9 +201,17 @@ def _cap_rate(rate: float, weight_kg: float) -> tuple[float, bool]:
     return (cap, True) if rate > cap else (rate, False)
 
 
-def _macros(calories: int, weight_kg: float) -> tuple[int, int, int]:
+def reference_weight(weight_kg: float, height_cm: float | None) -> float:
+    """Weight that protein is based on: the person's weight, or the weight at BMI 25 for their height if lower."""
+    if not height_cm:
+        return weight_kg
+    return min(weight_kg, REFERENCE_BMI * (height_cm / 100) ** 2)
+
+
+def _macros(calories: int, weight_kg: float, height_cm: float | None = None) -> tuple[int, int, int]:
     """Protein, carbs, fat in grams. Carbs absorb rounding so the 4/4/9 sum stays close."""
-    protein_g = round(min(PROTEIN_G_PER_KG * weight_kg, MAX_PROTEIN_CALORIE_SHARE * calories / KCAL_PER_G_PROTEIN))
+    reference = reference_weight(weight_kg, height_cm)
+    protein_g = round(min(PROTEIN_G_PER_KG * reference, MAX_PROTEIN_CALORIE_SHARE * calories / KCAL_PER_G_PROTEIN))
     fat_g = round(FAT_CALORIE_SHARE * calories / KCAL_PER_G_FAT)
     remaining = calories - protein_g * KCAL_PER_G_PROTEIN - fat_g * KCAL_PER_G_FAT
     carbs_g = max(0, round(remaining / KCAL_PER_G_CARB))

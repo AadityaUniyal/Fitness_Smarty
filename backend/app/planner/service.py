@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.models import LogEntry, MealPlan, User
 from app.nutrition.catalog import FoodRecord, get_catalog
 from app.planner.foods import MEALS, PLANNABLE, guess_role
-from app.planner.optimise import MEAL_ROLES, Candidate, Problem, Targets, solve_planner
+from app.planner.optimise import MEAL_ROLES, Candidate, Problem, Targets, solve_planner, swap_dish
 from app.services.coach_service import target_for_week, week_start
 
 HISTORY_DAYS = 30
@@ -150,26 +150,24 @@ def _history(db: Session, user: User, day: date) -> list[Logged]:
     return [Logged(meal, code, grams) for meal, code, grams in rows]
 
 
+def _item(meal: str, c: Candidate, level: float) -> dict:
+    return {
+        "meal": meal,
+        "code": c.key,
+        "name": c.name,
+        "portion": c.portion,
+        "level": level,
+        "grams": round(c.grams * level),
+        "kcal": round(c.kcal * level),
+        "protein_g": round(c.protein * level, 1),
+        "carbs_g": round(c.carbs * level, 1),
+        "fat_g": round(c.fat * level, 1),
+        "familiar": c.familiar,
+    }
+
+
 def _plan_items(plan) -> list[dict]:
-    items = []
-    for meal in MEALS:
-        for c, level in plan.meals.get(meal, ()):
-            items.append(
-                {
-                    "meal": meal,
-                    "code": c.key,
-                    "name": c.name,
-                    "portion": c.portion,
-                    "level": level,
-                    "grams": round(c.grams * level),
-                    "kcal": round(c.kcal * level),
-                    "protein_g": round(c.protein * level, 1),
-                    "carbs_g": round(c.carbs * level, 1),
-                    "fat_g": round(c.fat * level, 1),
-                    "familiar": c.familiar,
-                }
-            )
-    return items
+    return [_item(meal, c, level) for meal in MEALS for c, level in plan.meals.get(meal, ())]
 
 
 def make_plan(db: Session, user: User, day: date, veg: bool) -> MealPlan | None:
@@ -193,6 +191,35 @@ def make_plan(db: Session, user: User, day: date, veg: bool) -> MealPlan | None:
     row.method = METHOD
     row.targets = {"kcal": targets.kcal, "protein": targets.protein, "carbs": targets.carbs, "fat": targets.fat}
     row.items = _plan_items(plan)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def swap_in_plan(db: Session, user: User, row: MealPlan, meal: str, code: str) -> MealPlan | None:
+    """Replace one dish in a stored plan. The other meals stay as they are; the meal is re-planned without the
+    dish (keeping its other foods when possible). None if no valid meal is left without it."""
+    t = row.targets
+    targets = Targets(t["kcal"], t["protein"], t["carbs"], t["fat"])
+    yesterday_row = db.scalar(
+        select(MealPlan).where(MealPlan.user_id == user.id, MealPlan.day == row.day - timedelta(days=1))
+    )
+    yesterday = {i["code"] for i in yesterday_row.items} if yesterday_row else set()
+    problem = build_problem(targets, _history(db, user, row.day), row.veg, yesterday, get_catalog().foods)
+    others = [i for i in row.items if i["meal"] != meal]
+    keep = {i["code"] for i in row.items if i["meal"] == meal and i["code"] != code}
+    fixed = {
+        "kcal": sum(i["kcal"] for i in others),
+        "protein": sum(i["protein_g"] for i in others),
+        "carbs": sum(i["carbs_g"] for i in others),
+        "fat": sum(i["fat_g"] for i in others),
+    }
+    candidates = tuple(c for c in problem.candidates[meal] if c.key != code)
+    new = swap_dish(targets, meal, candidates, keep, fixed)
+    if new is None:
+        return None
+    replaced = others + [_item(meal, c, level) for c, level in new]
+    row.items = sorted(replaced, key=lambda i: MEALS.index(i["meal"]))
     db.commit()
     db.refresh(row)
     return row

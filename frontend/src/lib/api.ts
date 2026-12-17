@@ -25,6 +25,7 @@ import type {
   WorkoutSetIn,
   LabelItem,
   LabelledMeal,
+  Meal,
   LogEntry,
   LogIn,
   ParseOut,
@@ -300,6 +301,8 @@ export const api = {
   makeMealPlan: (day: string, veg: boolean) =>
     request<MealPlan>('POST', `/api/plan?day=${day}&today=${localToday()}`, { veg }),
   planAdherence: () => request<PlanAdherence>('GET', `/api/plan/adherence?today=${localToday()}`),
+  swapPlanDish: (day: string, meal: Meal, code: string) =>
+    request<MealPlan>('POST', `/api/plan/swap?day=${day}`, { meal, code }),
 
   labels: () => request<LabelledMeal[]>('GET', '/api/labels'),
   importLabels: (author: string, texts: string[]) =>

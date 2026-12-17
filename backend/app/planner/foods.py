@@ -79,12 +79,18 @@ PLANNABLE: tuple[Plannable, ...] = (
     Plannable("ASC246", "1 katori", KATORI, "main", MAIN_MEALS, veg=False),  # fish curry
     Plannable("BFP240", "1 katori", KATORI, "main", MAIN_MEALS, veg=False),  # egg curry
     Plannable("USDA171477", "100 g", 100.0, "main", MAIN_MEALS, veg=False),  # roasted chicken breast
+    # Plain vegetarian protein (USDA; added 17 December 2026 because vegetarian plans fell short on protein).
+    # Raw values: cooking oil isn't included, which the portion text says.
+    Plannable("USDA172475", "100 g, as bhurji or curry (oil extra)", 100.0, "main", (BREAKFAST, LUNCH, DINNER)),
+    Plannable("USDA174275", "30 g dry, soaked and cooked (oil extra)", 30.0, "main", MAIN_MEALS, max_level=1.5),
     # Sides
     Plannable("ASC273", "1 katori", KATORI, "side", MAIN_MEALS),  # cucumber raita
     Plannable("USDA171284", "1 katori", KATORI, "side", (BREAKFAST, LUNCH, SNACK, DINNER)),  # curd
     Plannable("ASC260", "1 bowl", 100.0, "side", MAIN_MEALS, max_level=1.0),  # salad
+    Plannable("USDA170894", "1 katori", KATORI, "side", (BREAKFAST, LUNCH, SNACK, DINNER)),  # hung curd, nonfat
     # Drinks
     Plannable("USDA171265", "1 glass", 250.0, "drink", (BREAKFAST, SNACK)),  # milk
+    Plannable("USDA170872", "1 glass", 250.0, "drink", (BREAKFAST, SNACK)),  # low-fat milk, like double-toned
     Plannable("ASC001", "1 cup", 150.0, "drink", (BREAKFAST, SNACK), max_level=1.0),  # chai
     Plannable("ASC022", "1 glass", 250.0, "drink", (LUNCH, SNACK), max_level=1.0),  # salted lassi / chaas
     # Fruit

@@ -362,6 +362,43 @@ def solve_planner(problem: Problem) -> DayPlan | None:
 
 
 # ---------------------------------------------------------------------------------------------------------
+# Swap one dish
+
+
+def swap_dish(
+    targets: Targets,
+    meal: str,
+    candidates: tuple[Candidate, ...],
+    keep: set[str],
+    fixed: dict[str, float],
+) -> tuple[tuple[Candidate, float], ...] | None:
+    """Re-plan one meal after the person drops a dish from it.
+
+    ``candidates`` are the meal's foods without the dropped one, ``keep`` the keys of the meal's other foods
+    and ``fixed`` the kcal/protein/carbs/fat of the rest of the day, which doesn't change. The new meal
+    minimises the same objective for the whole day; combinations that keep the meal's other foods (at any
+    portion) win when any is valid, so dropping the dal keeps the roti. None if the meal has no valid
+    combination left.
+    """
+    combos = enumerate_meal(meal, candidates, targets)
+    if len(combos.cost) == 0:
+        return None
+    keep_idx = [i for i, c in enumerate(candidates) if c.key in keep]
+    mask = np.concatenate(
+        [
+            np.all([(f == k).any(axis=1) for k in keep_idx], axis=0) if keep_idx else np.ones(len(f), dtype=bool)
+            for f in combos.foods
+        ]
+    )
+    keys = ("kcal", "protein", "carbs", "fat")
+    values = combos.cost + day_terms(*(fixed[k] + getattr(combos, k) for k in keys), targets)
+    if mask.any():
+        values = np.where(mask, values, np.inf)
+    best = int(np.argmin(values))
+    return tuple((candidates[i], lv) for i, lv in combos.items(best))
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Exact: mixed-integer program
 
 

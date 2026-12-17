@@ -588,6 +588,11 @@ class MealPlanIn(BaseModel):
     veg: bool = False
 
 
+class PlanSwapIn(BaseModel):
+    meal: Meal
+    code: str = Field(min_length=1, max_length=40)
+
+
 class PlanItemOut(BaseModel):
     meal: Meal
     code: str

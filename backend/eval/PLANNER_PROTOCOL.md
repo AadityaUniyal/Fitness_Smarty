@@ -97,3 +97,42 @@ of planned days, and not compared to any simulated figure.
   whose planner, nutrition and evaluation files are unchanged since `d1241db`. It also checks that every plan
   is identical to the run's. Rule 3 is decided by that p95, rules 1 and 2 keep the results above, there is no
   further re-run, and both timings are reported. If the p95 is above 500 ms, the planner does not ship.
+
+## Version 2: vegetarian protein foods, protein from a reference weight, and swapping a dish
+
+Written 17 December 2026, after the three changes were coded and before any version 2 result (development or
+fresh) was seen. The version 1 results above stand as they were.
+
+**What changed.**
+1. Four plain vegetarian protein foods from USDA SR Legacy join the planner's list: firm tofu, dry soya chunks
+   (as defatted soy flour), nonfat hung curd and 1% milk. Version 1's vegetarian success (50.2%) matched the
+   exact method's (50.7%), so the food list, not the search, limited vegetarian plans.
+2. The coach's protein target uses 1.6 g per kg of a reference weight: the person's weight, or the weight at
+   BMI 25 for their height if that is lower. This is a nutrition default, chosen because protein needs follow
+   lean mass more than total weight. It makes targets easier for heavier people, so it is **not** judged by
+   plan success; its effect is reported separately and labelled as an easier target.
+3. A person can swap one dish: the rest of the day stays, and that meal is re-planned without the dish.
+
+**Conditions.** A: version 1 foods, version 1 protein rule. B: version 2 foods, version 1 protein rule.
+C: version 2 foods, version 2 protein rule (what ships). B − A is the effect of the foods; C − B is the effect
+of the easier protein target.
+
+**Simulated people.** As in version 1 (calorie target 1,400–3,200 kcal, weight 45–110 kg, 60% vegetarian,
+14 days of history), plus sex (50/50) and height: women Normal(155, 6) cm, men Normal(168, 7) cm, clipped to
+140–195 cm. Heights are an assumption, not measured data. Histories are drawn from the version 1 food pool in
+every condition, so nobody has "eaten" the new foods and they carry the not-logged penalty.
+Development: seeds 0–199. Fresh: seeds 20,000–20,999, run once.
+
+**Measures.** Success as in version 1. The planner runs in A, B and C; the exact method runs in C for the first
+300 fresh people only (it is slow). Planner time is measured in C with nothing else running on the laptop.
+Swapping is measured in C: for each person the first non-staple lunch dish is swapped once, and the share of
+swapped plans that still meet the target and the swap time are reported.
+
+**Ship rule for the foods (fresh split).**
+1. Vegetarian success B − A is at least +10 points, with the lower end of the 95% paired bootstrap CI above 0.
+2. Non-vegetarian success B − A has the lower end of its 95% CI above −2 points.
+3. In C, planner − exact on the 300 people has the lower end of its 95% CI above −3 points.
+4. In C, the planner's p95 time is at most 500 ms.
+
+If any fails, the four foods are taken out of the planner's list (they stay in the food table for logging).
+The protein rule and swapping ship either way; their numbers are reported as measured.
