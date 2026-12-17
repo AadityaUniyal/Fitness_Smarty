@@ -2,6 +2,7 @@ import { ArrowDown, ArrowRight, Moon, Sparkles, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DayStory } from '@/components/DayStory';
+import { SplitShowcase, Spotlight, StreakWall } from '@/components/LandingExtras';
 import { Logo, LogoMark } from '@/components/Layout';
 import { CountUp, Reveal, useScrollProgress } from '@/components/motion';
 import { Button, ButtonLink } from '@/components/ui';
@@ -36,7 +37,7 @@ export function Landing() {
   }
 
   return (
-    <div className="overflow-x-clip bg-bg">
+    <div className="grain overflow-x-clip bg-bg">
       <div
         className="fixed inset-x-0 top-0 z-40 h-0.5 origin-left bg-lime"
         style={{ transform: `scaleX(${page.progress})` }}
@@ -59,6 +60,8 @@ export function Landing() {
       <Hero onDemo={tryDemo} busy={busy} />
       <Marquee />
       <DayStory />
+      <SplitShowcase />
+      <StreakWall />
       <SakhiTeaser />
       <Proof />
       <UnderTheHood />
@@ -102,6 +105,9 @@ function Hero({ onDemo, busy }: { onDemo: () => void; busy: boolean }) {
   const leave = Math.max(0, progress - 0.5) * 2;
   return (
     <section ref={ref} className="hero-glow relative flex min-h-[100svh] items-center overflow-hidden">
+      <span className="aurora -top-32 -left-24 size-[28rem] bg-lime/40" aria-hidden />
+      <span className="aurora right-0 bottom-0 size-[32rem] bg-blue/40" style={{ animationDelay: '-6s' }} aria-hidden />
+      <span className="aurora top-1/3 left-1/2 size-[22rem] bg-pink/30" style={{ animationDelay: '-12s' }} aria-hidden />
       <Suspense fallback={null}>
         <Hero3D className="absolute inset-0 opacity-90 md:left-1/3" />
       </Suspense>
@@ -239,10 +245,10 @@ function UnderTheHood() {
                   : undefined
               }
             >
-              <div className="h-full rounded-3xl border border-line bg-surface p-6 transition-colors hover:border-lime/40">
+              <Spotlight className="h-full rounded-3xl border border-line bg-surface p-6 hover:border-lime/40">
                 <p className="text-lg font-bold">{e.title}</p>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted">{e.body}</p>
-              </div>
+              </Spotlight>
             </Reveal>
           ))}
         </div>
@@ -253,7 +259,10 @@ function UnderTheHood() {
 
 function FinalCta({ onDemo, busy }: { onDemo: () => void; busy: boolean }) {
   return (
-    <section className="hero-glow px-4 py-32 text-center sm:px-6">
+    <section className="hero-glow relative overflow-hidden px-4 py-32 text-center sm:px-6">
+      <Reveal variant="scale">
+        <LogoMark size={84} className="logo-float mx-auto mb-10 drop-shadow-[0_0_40px_rgb(212_255_58/0.45)]" />
+      </Reveal>
       <Reveal>
         <h2 className="font-display mx-auto max-w-4xl text-[clamp(3.5rem,10vw,8rem)]">
           Your next set <span className="text-lime">starts here</span>

@@ -156,3 +156,33 @@ export function useScrollProgress<T extends HTMLElement>() {
   }, []);
   return { ref, progress };
 }
+
+/** For a tall section with a sticky child: 0 when the section's top reaches the top of the screen (it pins), 1
+ * when its bottom reaches the bottom (it unpins). */
+export function usePinnedProgress<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const el = ref.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const travel = rect.height - window.innerHeight;
+      setProgress(travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+  return { ref, progress };
+}

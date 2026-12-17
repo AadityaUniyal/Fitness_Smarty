@@ -1,7 +1,7 @@
 import { Camera, Check, Dumbbell, Flame, Moon, TrendingDown } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ActivityRings } from '@/components/ActivityRings';
-import { CountUp, prefersReducedMotion } from '@/components/motion';
+import { CountUp, prefersReducedMotion, usePinnedProgress } from '@/components/motion';
 import { cx } from '@/components/ui';
 
 /** "A day with Smarty": the section pins while you scroll, a clock runs down the rail, and the phone's screen
@@ -58,35 +58,6 @@ const BEATS: Beat[] = [
     screen: (active) => <AdaptScreen active={active} />,
   },
 ];
-
-/** 0 at the moment the section pins, 1 when it unpins. */
-function usePinnedProgress<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [progress, setProgress] = useState(0);
-  useEffect(() => {
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const el = ref.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const travel = rect.height - window.innerHeight;
-      setProgress(travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    measure();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-    };
-  }, []);
-  return { ref, progress };
-}
 
 export function DayStory() {
   if (prefersReducedMotion()) return <StaticStory />;
