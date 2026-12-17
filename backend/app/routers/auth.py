@@ -101,7 +101,7 @@ def forgot_password(body: ForgotPasswordIn, background: BackgroundTasks, db: Ses
     db.add(PasswordReset(user_id=user.id, token_hash=_hash_token(token), expires_at=expires))
     db.commit()
     # The token goes in the URL fragment, which browsers never send to a server or in a Referer header.
-    link = f"{settings.app_url.rstrip('/')}/reset-password#token={token}"
+    link = f"{settings.public_app_url.rstrip('/')}/reset-password#token={token}"
     text = (
         f"Hi {user.name},\n\nSomeone asked to reset the password for your Smarty account. If it was you, open this "
         f"link within {RESET_MINUTES} minutes to choose a new password:\n\n{link}\n\nIf it wasn't you, ignore this "

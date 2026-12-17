@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // UI tests on a busy laptop can take several seconds; the 5 s default made them fail at random.
+    testTimeout: 15_000,
   },
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },

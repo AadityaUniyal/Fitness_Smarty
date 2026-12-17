@@ -153,6 +153,41 @@ export const connection = {
   markOnline: () => setReachable(true),
 };
 
+// ── Server waking up ───────────────────────────────────────────────────────
+/** After this long without an answer, the app says the free server is probably waking from sleep. */
+export const SLOW_AFTER_MS = 3000;
+type WakeListener = (waking: boolean) => void;
+const wakeListeners = new Set<WakeListener>();
+let slowInFlight = 0;
+
+function setSlow(delta: number) {
+  const before = slowInFlight > 0;
+  slowInFlight = Math.max(0, slowInFlight + delta);
+  const now = slowInFlight > 0;
+  if (before !== now) wakeListeners.forEach((l) => l(now));
+}
+
+/** Whether a request has been waiting longer than SLOW_AFTER_MS (a sleeping free-tier server, usually). */
+export const serverWake = {
+  get waking() {
+    return slowInFlight > 0;
+  },
+  subscribe(listener: WakeListener) {
+    wakeListeners.add(listener);
+    return () => {
+      wakeListeners.delete(listener);
+    };
+  },
+};
+
+/** Start waking the server early (from the landing page), so it is up by the time someone signs in. */
+export function warmUpServer(): void {
+  fetch(`${BASE}/health`).catch(() => undefined);
+}
+
+/** Where crash reports go (see lib/report.ts). */
+export const API_BASE = BASE;
+
 /** Longest wait for a response before giving up (the outbox retries saves later). Long enough for a free-tier
  * backend to wake from sleep (about 30-60 s on Render), short enough that a stalled request does not hang. */
 export const REQUEST_TIMEOUT_MS = 75_000;
@@ -168,6 +203,11 @@ async function request<T>(method: string, path: string, body?: unknown, { cache 
   // Without a deadline a stalled connection keeps "Saving..." spinning forever and Retry can never start.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let slow = false;
+  const slowTimer = setTimeout(() => {
+    slow = true;
+    setSlow(1);
+  }, SLOW_AFTER_MS);
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
@@ -185,6 +225,8 @@ async function request<T>(method: string, path: string, body?: unknown, { cache 
     throw new ApiError(0, "Can't reach the server. Check your connection, or that the backend is running.");
   } finally {
     clearTimeout(timer);
+    clearTimeout(slowTimer);
+    if (slow) setSlow(-1);
   }
   setReachable(true);
   if (res.status === 401 && token) onUnauthorized?.();

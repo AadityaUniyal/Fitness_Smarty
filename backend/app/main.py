@@ -5,22 +5,46 @@ Run locally (from backend/):  uvicorn app.main:app --reload
 
 import logging
 import os
+import sys
 import time
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.db import SessionLocal
 from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
 from app.ratelimit import remove_idle_buckets
-from app.routers import activity, auth, coach, foods, her, labels, log, me, planner, training, weights
+from app.routers import (
+    activity,
+    auth,
+    client_errors,
+    coach,
+    foods,
+    her,
+    labels,
+    log,
+    me,
+    planner,
+    training,
+    weights,
+)
 from app.services.demo_service import remove_expired_demo_users
 from app.telemetry import telemetry
 
 logger = logging.getLogger("smarty")
+if not logger.handlers:
+    # One line per event on stdout, which Render keeps as the service's logs.
+    _handler = logging.StreamHandler(sys.stdout)
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+SLOW_REQUEST_MS = 3000
 
 
 @asynccontextmanager
@@ -49,12 +73,34 @@ app = FastAPI(
     docs_url=None if settings.is_deployed else "/docs",
     redoc_url=None,
 )
+
+
+@app.middleware("http")
+async def request_id_and_errors(request: Request, call_next):
+    """Tag every response with a request id, log server errors and slow requests with it, and turn an unhandled
+    exception into a JSON 500 that quotes the id, so a user's report can be matched to the log line. Added before
+    CORS, so the 500 still carries CORS headers and the app can show its message."""
+    rid = uuid.uuid4().hex[:12]
+    t0 = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("Unhandled error rid=%s %s %s", rid, request.method, request.url.path)
+        response = JSONResponse({"detail": f"Something went wrong on our side. Reference: {rid}"}, status_code=500)
+    ms = (time.perf_counter() - t0) * 1000.0
+    if response.status_code >= 500 or ms > SLOW_REQUEST_MS:
+        logger.warning("rid=%s %s %s -> %d in %.0f ms", rid, request.method, request.url.path, response.status_code, ms)
+    response.headers["X-Request-ID"] = rid
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    expose_headers=["X-Request-ID"],
 )
 
 
@@ -91,7 +137,7 @@ async def record_latency(request: Request, call_next):
     return response
 
 
-for module in (auth, me, foods, log, weights, coach, labels, her, training, activity, planner):
+for module in (auth, me, foods, log, weights, coach, labels, her, training, activity, planner, client_errors):
     app.include_router(module.router)
 
 

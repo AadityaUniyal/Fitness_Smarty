@@ -13,6 +13,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
+import { reportError } from '@/lib/report';
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ');
 
@@ -379,6 +380,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Screen crashed', error, info.componentStack);
+    reportError('render', error);
   }
 
   componentDidUpdate(prev: { resetKey?: string }) {

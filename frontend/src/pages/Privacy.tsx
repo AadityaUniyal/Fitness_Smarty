@@ -13,7 +13,7 @@ export function PrivacyPage() {
     <div>
       <PageHeader
         title="Privacy"
-        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 17 December 2026."
+        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 17 December 2026 (password resets, crash reports)."
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="What the server stores" tone="cream">
@@ -33,6 +33,15 @@ export function PrivacyPage() {
             <li>
               <b>Corrections:</b> when you change a food or an amount Smarty suggested, it keeps both, to measure how
               well it matches real meals.
+            </li>
+            <li>
+              <b>Password resets:</b> if you ask for one, a fingerprint (hash) of the one-time link and when it expires.
+              The link itself is only in the email.
+            </li>
+            <li>
+              <b>Crash reports:</b> if the app crashes, it sends the error message, a few lines of code location and
+              the page&apos;s path (such as /plan) to the server log, not the database. Never your meals, the rest of
+              the address, or what you typed.
             </li>
           </List>
         </Card>

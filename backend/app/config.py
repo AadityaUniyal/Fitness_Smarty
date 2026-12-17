@@ -71,6 +71,16 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
+    def public_app_url(self) -> str:
+        """Where links in emails point: APP_URL if set, else the first non-local CORS origin (the deployed site)."""
+        if "app_url" in self.model_fields_set:
+            return self.app_url
+        for origin in self.cors_origin_list:
+            if "localhost" not in origin and "127.0.0.1" not in origin:
+                return origin
+        return self.app_url
+
+    @property
     def password_reset_enabled(self) -> bool:
         return bool(self.smtp_host and self.mail_from) or not self.is_deployed
 

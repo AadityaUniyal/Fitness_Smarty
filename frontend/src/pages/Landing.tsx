@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowRight, Check, Dumbbell, Moon, Sparkles, UtensilsCrossed, X } from 'lucide-react';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ActivityRings } from '@/components/ActivityRings';
 import { Logo } from '@/components/Layout';
 import { CountUp, Reveal, useInView, useScrollProgress, useTypewriter } from '@/components/motion';
 import { Button, ButtonLink, cx } from '@/components/ui';
-import { messageOf } from '@/lib/api';
+import { messageOf, warmUpServer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { CLAIMS, ENGINEERING, type Stat } from '@/lib/claims';
 
@@ -26,6 +26,8 @@ export function Landing() {
   const { startDemo } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  // The free server sleeps; start waking it while the visitor reads, so sign-in or the demo is quick.
+  useEffect(warmUpServer, []);
   const [error, setError] = useState<string | null>(null);
   const page = useScrollProgress<HTMLElement>();
 

@@ -4,10 +4,13 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { enableMotion } from './components/motion';
 import { ErrorBoundary } from './components/ui';
+import { WakeBanner } from './components/WakeBanner';
 import { AuthProvider } from './lib/auth';
+import { installErrorReporting } from './lib/report';
 import './index.css';
 
 enableMotion();
+installErrorReporting();
 
 if ('serviceWorker' in navigator) {
   if (import.meta.env.PROD) {
@@ -26,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
           <App />
         </AuthProvider>
       </BrowserRouter>
+      <WakeBanner />
     </ErrorBoundary>
   </StrictMode>,
 );

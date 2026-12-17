@@ -1,6 +1,7 @@
 """Password reset by email: one-time, short-lived, hashed links that reveal nothing about who has an account."""
 
 import re
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -34,6 +35,7 @@ def test_features_say_reset_is_available_locally(client):
 
 def test_reset_flow_changes_password_and_signs_out_other_devices(client, outbox):
     old = _register(client, "reset-flow@example.com")
+    time.sleep(1.1)  # token times are whole seconds; the reset happens a second after that sign-in
     r = client.post("/api/auth/forgot", json={"email": "Reset-Flow@example.com"})
     assert r.status_code == 202
     assert len(outbox) == 1 and outbox[0][0] == "reset-flow@example.com"
