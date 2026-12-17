@@ -1,35 +1,104 @@
-import { CircleUserRound, CloudOff, Dumbbell, Gauge, House, Moon, Plus, RefreshCw, UtensilsCrossed } from 'lucide-react';
-import { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { canOpenSakhi } from '@/her/eligibility';
-import { useAuth, useUser } from '@/lib/auth';
-import { outbox } from '@/lib/outbox';
-import { useOnline, usePendingMeals } from '@/lib/sync';
-import { cx, ErrorBoundary, Spinner } from './ui';
+import {
+  ChartLine,
+  CircleUserRound,
+  CloudOff,
+  Dumbbell,
+  House,
+  Moon,
+  Plus,
+  RefreshCw,
+  UtensilsCrossed,
+} from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { canOpenSakhi } from "@/her/eligibility";
+import { useAuth, useUser } from "@/lib/auth";
+import { outbox } from "@/lib/outbox";
+import { useOnline, usePendingMeals } from "@/lib/sync";
+import { cx, ErrorBoundary, Spinner } from "./ui";
 
 const NAV = [
-  { to: '/', label: 'Today', icon: House, end: true },
-  { to: '/coach', label: 'Coach', icon: Gauge, end: false },
-  { to: '/train', label: 'Train', icon: Dumbbell, end: false },
-  { to: '/me', label: 'Me', icon: CircleUserRound, end: false },
+  { to: "/", label: "Home", icon: House, end: true },
+  { to: "/eat", label: "Eat", icon: UtensilsCrossed, end: false },
+  { to: "/train", label: "Train", icon: Dumbbell, end: false },
+  { to: "/progress", label: "Progress", icon: ChartLine, end: false },
 ];
-// The desktop header has room for the meal plan; on phones it is reached from Today.
-const DESKTOP_NAV = [NAV[0], NAV[1], { to: '/plan', label: 'Plan', icon: UtensilsCrossed, end: false }, NAV[2], NAV[3]];
+const ME = { to: "/me", label: "Me", icon: CircleUserRound, end: false };
+// Phones: Home, Eat, Log (centre), Train, Progress; Me opens from the avatar in the header.
+const DESKTOP_NAV = [...NAV, ME];
 
 /** Three nested arcs (the goal rings) and a condensed wordmark. */
 /** Smarty's S: the letter crossed by a dumbbell bar, for "diet planner + gym trainer". Same art as /favicon.svg. */
 const S_PATH =
-  'M21.9 11c-.9-2.3-3.3-3.4-5.9-3.4-3.4 0-5.9 1.8-5.9 4.4 0 2.4 2 3.4 5.9 4 3.9.6 5.9 1.6 5.9 4 0 2.6-2.5 4.4-5.9 4.4-2.7 0-5.1-1.1-6-3.4';
+  "M21.9 11c-.9-2.3-3.3-3.4-5.9-3.4-3.4 0-5.9 1.8-5.9 4.4 0 2.4 2 3.4 5.9 4 3.9.6 5.9 1.6 5.9 4 0 2.6-2.5 4.4-5.9 4.4-2.7 0-5.1-1.1-6-3.4";
 
-export function LogoMark({ size = 30, className }: { size?: number; className?: string }) {
+export function LogoMark({
+  size = 30,
+  className,
+}: {
+  size?: number;
+  className?: string;
+}) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className={className}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden
+      className={className}
+    >
       <rect className="lm-tile" width="32" height="32" rx="9" fill="#c6f432" />
-      <rect className="lm-bar" x="5.5" y="14.7" width="21" height="2.6" rx="1.3" fill="#0b0b0c" />
-      <rect className="lm-plate-l" x="3.3" y="11.6" width="3.4" height="8.8" rx="1.5" fill="#ff5ca8" />
-      <rect className="lm-plate-r" x="25.3" y="11.6" width="3.4" height="8.8" rx="1.5" fill="#ff5ca8" />
-      <path className="lm-s" pathLength={1} d={S_PATH} fill="none" stroke="#c6f432" strokeWidth="6.4" strokeLinecap="round" />
-      <path className="lm-s" pathLength={1} d={S_PATH} fill="none" stroke="#0b0b0c" strokeWidth="3.4" strokeLinecap="round" />
+      <rect
+        className="lm-bar"
+        x="5.5"
+        y="14.7"
+        width="21"
+        height="2.6"
+        rx="1.3"
+        fill="#0b0b0c"
+      />
+      <rect
+        className="lm-plate-l"
+        x="3.3"
+        y="11.6"
+        width="3.4"
+        height="8.8"
+        rx="1.5"
+        fill="#ff5ca8"
+      />
+      <rect
+        className="lm-plate-r"
+        x="25.3"
+        y="11.6"
+        width="3.4"
+        height="8.8"
+        rx="1.5"
+        fill="#ff5ca8"
+      />
+      <path
+        className="lm-s"
+        pathLength={1}
+        d={S_PATH}
+        fill="none"
+        stroke="#c6f432"
+        strokeWidth="6.4"
+        strokeLinecap="round"
+      />
+      <path
+        className="lm-s"
+        pathLength={1}
+        d={S_PATH}
+        fill="none"
+        stroke="#0b0b0c"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -38,7 +107,9 @@ export function Logo({ size = 30 }: { size?: number }) {
   return (
     <span className="flex items-center gap-2.5 text-fg">
       <LogoMark size={size} />
-      <span className="font-display text-[1.65rem] leading-none tracking-wide">Smarty</span>
+      <span className="font-display text-[1.65rem] leading-none tracking-wide">
+        Smarty
+      </span>
     </span>
   );
 }
@@ -50,15 +121,15 @@ function DemoBanner() {
     <div className="bg-sun px-4 py-2 text-sm text-night">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
         <p>
-          <strong className="font-extrabold">Demo account.</strong> The 8 weeks of logs and weigh-ins are simulated and
-          deleted after 24 hours.
+          <strong className="font-extrabold">Demo account.</strong> The 8 weeks
+          of logs and weigh-ins are simulated and deleted after 24 hours.
         </p>
         <button
           type="button"
           className="font-bold underline underline-offset-2"
           onClick={() => {
             signOut();
-            navigate('/register');
+            navigate("/register");
           }}
         >
           Create a real account
@@ -75,16 +146,26 @@ function SyncStatus() {
   const [dropped, setDropped] = useState<string | null>(null);
 
   useEffect(
-    () => outbox.on('dropped', (meal, reason) => setDropped(`Couldn't save ${meal.label.toLowerCase()}: ${reason}`)),
+    () =>
+      outbox.on("dropped", (meal, reason) =>
+        setDropped(`Couldn't save ${meal.label.toLowerCase()}: ${reason}`),
+      ),
     [],
   );
 
   if (dropped) {
     return (
-      <div role="alert" className="border-b border-line bg-tomato-soft px-4 py-2 text-sm">
+      <div
+        role="alert"
+        className="border-b border-line bg-tomato-soft px-4 py-2 text-sm"
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <p className="font-semibold">{dropped}. Please log it again.</p>
-          <button type="button" className="font-bold underline" onClick={() => setDropped(null)}>
+          <button
+            type="button"
+            className="font-bold underline"
+            onClick={() => setDropped(null)}
+          >
             OK
           </button>
         </div>
@@ -92,11 +173,19 @@ function SyncStatus() {
     );
   }
   if (online && pending.length === 0) return null;
-  const waiting = pending.length === 1 ? '1 meal is' : `${pending.length} meals are`;
+  const waiting =
+    pending.length === 1 ? "1 meal is" : `${pending.length} meals are`;
   return (
-    <div role="status" className="border-b border-line bg-blue-soft px-4 py-2 text-sm">
+    <div
+      role="status"
+      className="border-b border-line bg-blue-soft px-4 py-2 text-sm"
+    >
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1">
-        {online ? <RefreshCw className="size-4" aria-hidden /> : <CloudOff className="size-4" aria-hidden />}
+        {online ? (
+          <RefreshCw className="size-4" aria-hidden />
+        ) : (
+          <CloudOff className="size-4" aria-hidden />
+        )}
         <p className="flex-1 font-semibold">
           {online
             ? `${waiting} saved on this device, waiting to reach the server.`
@@ -120,8 +209,8 @@ function SyncStatus() {
 
 const navItem = (isActive: boolean) =>
   cx(
-    'relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide uppercase transition-colors',
-    isActive ? 'bg-fg/10 text-fg' : 'text-muted hover:text-fg',
+    "relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide uppercase transition-colors",
+    isActive ? "bg-fg/10 text-fg" : "text-muted hover:text-fg",
   );
 
 export function AppLayout() {
@@ -132,12 +221,18 @@ export function AppLayout() {
       {user.is_demo && <DemoBanner />}
       <header className="sticky top-0 z-20 border-b border-line bg-bg/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" viewTransition aria-label="Smarty, today">
+          <Link to="/" viewTransition aria-label="Smarty, home">
             <Logo />
           </Link>
           <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
             {DESKTOP_NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} viewTransition className={({ isActive }) => navItem(isActive)}>
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                viewTransition
+                className={({ isActive }) => navItem(isActive)}
+              >
                 <Icon className="size-4" aria-hidden />
                 {label}
               </NavLink>
@@ -156,8 +251,10 @@ export function AppLayout() {
               viewTransition
               className={({ isActive }) =>
                 cx(
-                  'press ml-3 flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold tracking-wide uppercase',
-                  isActive ? 'bg-fg text-night' : 'bg-lime text-night hover:shadow-glow',
+                  "press ml-3 flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold tracking-wide uppercase",
+                  isActive
+                    ? "bg-fg text-night"
+                    : "bg-lime text-night hover:shadow-glow",
                 )
               }
             >
@@ -165,6 +262,23 @@ export function AppLayout() {
               Log food
             </NavLink>
           </nav>
+          <NavLink
+            to="/me"
+            viewTransition
+            aria-label="Me: profile and settings"
+            className={({ isActive }) =>
+              cx(
+                "flex size-10 items-center justify-center rounded-full border text-sm font-extrabold uppercase md:hidden",
+                isActive
+                  ? "border-lime bg-lime text-night"
+                  : "border-line bg-raised text-fg",
+              )
+            }
+          >
+            {user.name.trim().charAt(0) || (
+              <CircleUserRound className="size-5" aria-hidden />
+            )}
+          </NavLink>
         </div>
         <SyncStatus />
       </header>
@@ -181,53 +295,63 @@ export function AppLayout() {
         aria-label="Main"
         className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-5 items-end rounded-[1.75rem] border border-line bg-surface/85 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lift backdrop-blur-xl md:hidden"
       >
-        {[NAV[0], NAV[1], { to: '/log', label: 'Log', icon: Plus, end: false }, NAV[2], NAV[3]].map(
-          ({ to, label, icon: Icon, end }) =>
-            to === '/log' ? (
-              <NavLink
-                key={to}
-                to={to}
-                viewTransition
-                aria-label="Log food"
-                className="flex flex-col items-center pb-1"
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      className={cx(
-                        'press -mt-6 flex size-14 items-center justify-center rounded-full shadow-glow',
-                        isActive ? 'bg-fg text-night' : 'bg-lime text-night',
-                      )}
-                    >
-                      <Icon className="size-7" strokeWidth={3} aria-hidden />
-                    </span>
-                    <span className="text-xs font-bold">{label}</span>
-                  </>
-                )}
-              </NavLink>
-            ) : (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                viewTransition
-                className={({ isActive }) =>
-                  cx(
-                    'flex flex-col items-center gap-0.5 py-2 text-xs font-bold',
-                    isActive ? 'text-fg' : 'text-muted',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span className={cx('rounded-full px-3 py-0.5 transition-colors', isActive && 'bg-fg/12 text-lime')}>
-                      <Icon className="size-5" aria-hidden />
-                    </span>
-                    {label}
-                  </>
-                )}
-              </NavLink>
-            ),
+        {[
+          NAV[0],
+          NAV[1],
+          { to: "/log", label: "Log", icon: Plus, end: false },
+          NAV[2],
+          NAV[3],
+        ].map(({ to, label, icon: Icon, end }) =>
+          to === "/log" ? (
+            <NavLink
+              key={to}
+              to={to}
+              viewTransition
+              aria-label="Log food"
+              className="flex flex-col items-center pb-1"
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={cx(
+                      "press -mt-6 flex size-14 items-center justify-center rounded-full shadow-glow",
+                      isActive ? "bg-fg text-night" : "bg-lime text-night",
+                    )}
+                  >
+                    <Icon className="size-7" strokeWidth={3} aria-hidden />
+                  </span>
+                  <span className="text-xs font-bold">{label}</span>
+                </>
+              )}
+            </NavLink>
+          ) : (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              viewTransition
+              className={({ isActive }) =>
+                cx(
+                  "flex flex-col items-center gap-0.5 py-2 text-xs font-bold",
+                  isActive ? "text-fg" : "text-muted",
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={cx(
+                      "rounded-full px-3 py-0.5 transition-colors",
+                      isActive && "bg-fg/12 text-lime",
+                    )}
+                  >
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  {label}
+                </>
+              )}
+            </NavLink>
+          ),
         )}
       </nav>
     </div>

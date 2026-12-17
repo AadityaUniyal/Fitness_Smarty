@@ -613,3 +613,85 @@ export interface PlanAdherence {
   mean: number | null;
   days: { day: string; adherence: number }[];
 }
+
+// ── Goal and roadmap (Smarty v3) ─────────────────────────────────────────────
+export type Look = 'muscular' | 'fit' | 'slim' | 'strong' | 'healthy';
+export type BodyType = 'lean' | 'average' | 'soft';
+
+export interface RoadmapPhase {
+  kind: 'lean_out' | 'build' | 'recomp' | 'maintain' | 'diet_break' | 'strength';
+  label: string;
+  start_week: number;
+  weeks: number;
+  /** Share of body weight per week, signed. */
+  rate: number;
+}
+
+export interface RoadmapPoint {
+  week: number;
+  weight: number;
+  weight_lo: number;
+  weight_hi: number;
+  body_fat: number;
+  body_fat_lo: number;
+  body_fat_hi: number;
+  lean: number;
+}
+
+export interface RoadmapData {
+  look: Look;
+  look_label: string;
+  band: [number, number] | null;
+  weeks: number;
+  phases: RoadmapPhase[];
+  path: RoadmapPoint[];
+  reaches_target: boolean;
+  earliest_weeks: number | null;
+  training_goal: TrainingGoal;
+  protein_g_per_kg: number;
+  this_week: { kind: RoadmapPhase['kind']; label: string; rate: number; rate_kg_per_week: number; weeks_left_in_phase: number };
+  estimate: {
+    weight: number;
+    fat_kg: number;
+    lean_kg: number;
+    body_fat: number;
+    body_fat_sd: number;
+    tdee: number;
+    tdee_sd: number;
+    kcal_per_kg: number;
+  };
+  reasons?: string[];
+}
+
+export interface GoalInfo {
+  look: Look;
+  start_date: string;
+  start_weight: number;
+  deadline: string | null;
+  body_type: string | null;
+}
+
+export interface RoadmapView {
+  goal: GoalInfo | null;
+  roadmap: RoadmapData | null;
+  reasons: string[];
+  week_start: string | null;
+}
+
+export interface Tape {
+  waist_cm: number;
+  neck_cm: number;
+  hip_cm?: number | null;
+}
+
+export interface GoalInput {
+  look: Look;
+  deadline: string | null;
+  body_type?: BodyType | null;
+  tape?: Tape | null;
+}
+
+export interface Measurement extends Tape {
+  measured_on: string;
+  body_fat: number | null;
+}

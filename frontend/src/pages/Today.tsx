@@ -1,10 +1,10 @@
-import { ArrowRight, Flame, Repeat2, Send, Sparkles } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ConfidenceBadge } from '@/components/coach';
-import { ActivityCard } from '@/components/ActivityCard';
-import { ActivityRings, type RingSpec } from '@/components/ActivityRings';
-import { Reveal } from '@/components/motion';
+import { ArrowRight, Flame, Repeat2, Send, Sparkles } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ConfidenceBadge } from "@/components/coach";
+import { ActivityCard } from "@/components/ActivityCard";
+import { ActivityRings, type RingSpec } from "@/components/ActivityRings";
+import { Reveal } from "@/components/motion";
 import {
   Badge,
   Button,
@@ -16,32 +16,42 @@ import {
   Input,
   ProgressBar,
   Spinner,
-} from '@/components/ui';
-import { api, messageOf } from '@/lib/api';
-import { useUser } from '@/lib/auth';
-import { addDays, defaultMeal, formatLong, formatShort, localToday } from '@/lib/dates';
-import { MEAL_LABELS, MEALS, kcal, kg, num } from '@/lib/format';
-import { freshCheckIn, repeatItems, todayStatus } from '@/lib/meals';
-import { outbox } from '@/lib/outbox';
-import { mealLogged } from '@/lib/plan';
-import { usePendingMeals, useReloadOnSync } from '@/lib/sync';
-import type { Coach, Day, Meal, MealPlan, TodayView, TrainingProgram } from '@/lib/types';
-import { useAsync, useDayRollover } from '@/lib/useAsync';
+} from "@/components/ui";
+import { api, messageOf } from "@/lib/api";
+import {
+  addDays,
+  defaultMeal,
+  formatLong,
+  formatShort,
+  localToday,
+} from "@/lib/dates";
+import { MEAL_LABELS, MEALS, kcal, kg, num } from "@/lib/format";
+import { freshCheckIn, repeatItems, todayStatus } from "@/lib/meals";
+import { outbox } from "@/lib/outbox";
+import { mealLogged } from "@/lib/plan";
+import { usePendingMeals, useReloadOnSync } from "@/lib/sync";
+import type {
+  Coach,
+  Day,
+  Meal,
+  MealPlan,
+  TodayView,
+  TrainingProgram,
+} from "@/lib/types";
+import { useAsync, useDayRollover } from "@/lib/useAsync";
 
 async function loadToday() {
   const today = await api.today();
   // The check-in banner, "repeat yesterday", and next workout are extras: the page still works if any fails.
-  const [coach, yesterday, program, plan] = await Promise.all([
-    api.coach().catch(() => null),
+  const [yesterday, program, plan] = await Promise.all([
     api.day(addDays(today.date, -1)).catch(() => null),
     api.program().catch(() => null),
     api.mealPlan(today.date).catch(() => null),
   ]);
-  return { today, coach, yesterday, program, plan };
+  return { today, yesterday, program, plan };
 }
 
 export function TodayPage() {
-  const user = useUser();
   const { data, error, loading, reload } = useAsync(loadToday);
   useReloadOnSync(reload);
   // Left open overnight: move on to the new day instead of logging into yesterday.
@@ -51,23 +61,24 @@ export function TodayPage() {
     if (error) return <ErrorState message={error} onRetry={reload} />;
     return <Spinner />;
   }
-  const { today, coach, yesterday, program, plan } = data;
+  const { today, yesterday, program, plan } = data;
   const { line } = todayStatus(today);
 
   return (
     <div aria-busy={loading} className="space-y-5">
       <header className="pt-2">
-        <p className="text-xs font-bold tracking-[0.2em] text-lime uppercase">{formatLong(today.date)}</p>
-        <h1 className="font-display mt-2 text-6xl sm:text-7xl">Namaste, {user.name.split(' ')[0]}</h1>
+        <p className="text-xs font-bold tracking-[0.2em] text-lime uppercase">
+          {formatLong(today.date)}
+        </p>
+        <h1 className="font-display mt-2 text-6xl sm:text-7xl">Today's food</h1>
         <p className="mt-3 text-[15px] text-muted">{line}</p>
       </header>
 
       {error && (
-        <InlineError message={`Couldn’t refresh, so this may be out of date. ${error}`} />
+        <InlineError
+          message={`Couldn’t refresh, so this may be out of date. ${error}`}
+        />
       )}
-      {coach && <CheckInBanner coach={coach} today={today.date} />}
-      <NextActionBanner today={today} program={program} />
-
       <QuickLog />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
@@ -100,41 +111,80 @@ export function TodayPage() {
 
 /** Today's meal plan at a glance, or the way to make one. */
 function PlanCard({ data, plan }: { data: TodayView; plan: MealPlan | null }) {
-  const pending = usePendingMeals().filter((p) => p.body.eaten_on === data.date);
+  const pending = usePendingMeals().filter(
+    (p) => p.body.eaten_on === data.date,
+  );
   if (!plan) {
     return (
       <Card title="Meal plan" tone="cream">
-        <p className="text-[15px]">Not sure what to eat? Smarty can plan today&apos;s meals to fit your target.</p>
-        <ButtonLink to="/plan" variant="secondary" size="sm" className="mt-3">
+        <p className="text-[15px]">
+          Not sure what to eat? Smarty can plan today&apos;s meals to fit your
+          target.
+        </p>
+        <ButtonLink
+          to="/eat?view=plan"
+          variant="secondary"
+          size="sm"
+          className="mt-3"
+        >
           Plan my day
         </ButtonLink>
       </Card>
     );
   }
-  const done = MEALS.filter((m) => mealLogged(m, plan.items, data.day.entries, pending)).length;
+  const done = MEALS.filter((m) =>
+    mealLogged(m, plan.items, data.day.entries, pending),
+  ).length;
   return (
-    <Card title="Today's plan" tone="cream" action={<Link to="/plan" className="font-extrabold underline underline-offset-2">Open plan →</Link>}>
+    <Card
+      title="Today's plan"
+      tone="cream"
+      action={
+        <Link
+          to="/eat?view=plan"
+          className="font-extrabold underline underline-offset-2"
+        >
+          Open plan →
+        </Link>
+      }
+    >
       <p className="text-[15px]">
-        {num(plan.totals.kcal)} kcal and {num(plan.totals.protein)} g protein planned · {done} of {MEALS.length} meals
-        logged.
+        {num(plan.totals.kcal)} kcal and {num(plan.totals.protein)} g protein
+        planned · {done} of {MEALS.length} meals logged.
       </p>
     </Card>
   );
 }
 
-function NextActionBanner({ today, program }: { today: TodayView; program: TrainingProgram | null }) {
-  const proteinLeft = Math.max(0, Math.round(today.target.protein_g - today.day.totals.protein_g));
-  const nextSession = program?.sessions.find((s) => s.day === program.next_day) ?? program?.sessions[0];
+export function NextActionBanner({
+  today,
+  program,
+}: {
+  today: TodayView;
+  program: TrainingProgram | null;
+}) {
+  const proteinLeft = Math.max(
+    0,
+    Math.round(today.target.protein_g - today.day.totals.protein_g),
+  );
+  const nextSession =
+    program?.sessions.find((s) => s.day === program.next_day) ??
+    program?.sessions[0];
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-lime-soft px-4 py-3 text-sm font-semibold shadow-lift">
       <span>
-        {proteinLeft > 0 ? `${proteinLeft} g protein left for today’s target.` : 'Protein target hit today.'}{' '}
+        {proteinLeft > 0
+          ? `${proteinLeft} g protein left for today’s target.`
+          : "Protein target hit today."}{" "}
         {nextSession
           ? `Next workout: Day ${nextSession.day} · ${nextSession.name} (~${nextSession.minutes} min).`
-          : 'No training plan set yet.'}
+          : "No training plan set yet."}
       </span>
-      <Link to={nextSession ? '/train' : '/log'} className="font-extrabold underline underline-offset-2">
-        {nextSession ? 'Open trainer →' : 'Log food →'}
+      <Link
+        to={nextSession ? "/train" : "/log"}
+        className="font-extrabold underline underline-offset-2"
+      >
+        {nextSession ? "Open trainer →" : "Log food →"}
       </Link>
     </div>
   );
@@ -143,14 +193,19 @@ function NextActionBanner({ today, program }: { today: TodayView; program: Train
 /** The fastest way in: type the meal here and land on Log with it already read. */
 function QuickLog() {
   const navigate = useNavigate();
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   const meal = defaultMeal();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         const said = text.trim();
-        navigate(said ? `/log?q=${encodeURIComponent(said)}&meal=${meal}` : `/log?meal=${meal}`, { viewTransition: true });
+        navigate(
+          said
+            ? `/log?q=${encodeURIComponent(said)}&meal=${meal}`
+            : `/log?meal=${meal}`,
+          { viewTransition: true },
+        );
       }}
       className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 pl-4 shadow-lift"
     >
@@ -172,23 +227,36 @@ function QuickLog() {
   );
 }
 
-function CheckInBanner({ coach, today }: { coach: Coach; today: string }) {
+export function CheckInBanner({
+  coach,
+  today,
+}: {
+  coach: Coach;
+  today: string;
+}) {
   const fresh = freshCheckIn(coach.history, today);
   if (!fresh) return null;
   const change = fresh.current.calories - fresh.previous.calories;
   const verb =
-    change === 0 ? 'stays at' : change > 0 ? `went up ${num(change)} kcal to` : `went down ${num(-change)} kcal to`;
+    change === 0
+      ? "stays at"
+      : change > 0
+        ? `went up ${num(change)} kcal to`
+        : `went down ${num(-change)} kcal to`;
   return (
     <Link
-      to="/coach"
+      to="/progress?tab=week"
       viewTransition
       className="press flex items-center gap-3 rounded-2xl border border-line bg-blue p-4 text-white shadow-lift"
     >
       <Sparkles className="size-6 shrink-0" aria-hidden />
       <p className="flex-1 text-[15px]">
-        <strong className="font-extrabold">Weekly check-in.</strong> Your daily target {verb}{' '}
-        <strong className="font-extrabold">{kcal(fresh.current.calories)}</strong>, based on last week’s logs and
-        weigh-ins.
+        <strong className="font-extrabold">Weekly check-in.</strong> Your daily
+        target {verb}{" "}
+        <strong className="font-extrabold">
+          {kcal(fresh.current.calories)}
+        </strong>
+        , based on last week’s logs and weigh-ins.
       </p>
       <span className="flex shrink-0 items-center gap-1 text-sm font-bold">
         Why <ArrowRight className="size-4" aria-hidden />
@@ -197,10 +265,18 @@ function CheckInBanner({ coach, today }: { coach: Coach; today: string }) {
   );
 }
 
-function CaloriesCard({ data, program }: { data: TodayView; program: TrainingProgram | null }) {
+export function CaloriesCard({
+  data,
+  program,
+}: {
+  data: TodayView;
+  program: TrainingProgram | null;
+}) {
   const { target, day } = data;
   // Meals still waiting to sync count too: they were eaten, the server just doesn't know yet.
-  const waiting = usePendingMeals().filter((p) => p.body.eaten_on === data.date && p.totals);
+  const waiting = usePendingMeals().filter(
+    (p) => p.body.eaten_on === data.date && p.totals,
+  );
   const eaten = waiting.reduce(
     (t, p) => ({
       kcal: t.kcal + p.totals!.kcal,
@@ -212,28 +288,57 @@ function CaloriesCard({ data, program }: { data: TodayView; program: TrainingPro
   );
   const left = target.calories - eaten.kcal;
   const rings: RingSpec[] = [
-    { key: 'eat', label: 'Eat', value: eaten.kcal, goal: target.calories, unit: 'kcal', color: '#c6f432', overIsBad: true },
-    { key: 'protein', label: 'Protein', value: eaten.protein_g, goal: target.protein_g, unit: 'g', color: '#ff5ca8' },
+    {
+      key: "eat",
+      label: "Eat",
+      value: eaten.kcal,
+      goal: target.calories,
+      unit: "kcal",
+      color: "#c6f432",
+      overIsBad: true,
+    },
+    {
+      key: "protein",
+      label: "Protein",
+      value: eaten.protein_g,
+      goal: target.protein_g,
+      unit: "g",
+      color: "#ff5ca8",
+    },
   ];
   if (program?.week_sessions_planned) {
     rings.push({
-      key: 'train',
-      label: 'Train this week',
+      key: "train",
+      label: "Train this week",
       value: program.week_sessions_done ?? 0,
       goal: program.week_sessions_planned,
-      unit: 'sessions',
-      color: '#3b5bff',
+      unit: "sessions",
+      color: "#3b5bff",
     });
   }
   const macros = [
-    { label: 'Carbs', eaten: eaten.carbs_g, goal: target.carbs_g, tone: 'sun' as const },
-    { label: 'Fat', eaten: eaten.fat_g, goal: target.fat_g, tone: 'blue' as const },
+    {
+      label: "Carbs",
+      eaten: eaten.carbs_g,
+      goal: target.carbs_g,
+      tone: "sun" as const,
+    },
+    {
+      label: "Fat",
+      eaten: eaten.fat_g,
+      goal: target.fat_g,
+      tone: "blue" as const,
+    },
   ];
   return (
     <Card tone="lime">
       <ActivityRings rings={rings}>
-        <span className="text-2xl font-extrabold tabular-nums">{num(Math.abs(left))}</span>
-        <span className="text-xs font-bold tracking-wide uppercase opacity-80">{left >= 0 ? 'kcal left' : 'kcal over'}</span>
+        <span className="text-2xl font-extrabold tabular-nums">
+          {num(Math.abs(left))}
+        </span>
+        <span className="text-xs font-bold tracking-wide uppercase opacity-80">
+          {left >= 0 ? "kcal left" : "kcal over"}
+        </span>
       </ActivityRings>
       <dl className="mt-5 grid grid-cols-2 gap-4">
         {macros.map((m) => (
@@ -245,7 +350,13 @@ function CaloriesCard({ data, program }: { data: TodayView; program: TrainingPro
               </dd>
             </div>
             <div className="mt-1">
-              <ProgressBar value={m.eaten} max={m.goal} tone={m.tone} overIsBad label={`${m.label} eaten against target`} />
+              <ProgressBar
+                value={m.eaten}
+                max={m.goal}
+                tone={m.tone}
+                overIsBad
+                label={`${m.label} eaten against target`}
+              />
             </div>
           </div>
         ))}
@@ -254,8 +365,12 @@ function CaloriesCard({ data, program }: { data: TodayView; program: TrainingPro
         <p className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
           <Flame className="size-4 shrink-0 text-pink" aria-hidden />
           <span>
-            <strong>About {num(data.training_kcal)} kcal burned lifting today.</strong>{' '}
-            <span className="text-muted">Already part of your target, so it doesn’t change.</span>
+            <strong>
+              About {num(data.training_kcal)} kcal burned lifting today.
+            </strong>{" "}
+            <span className="text-muted">
+              Already part of your target, so it doesn’t change.
+            </span>
           </span>
         </p>
       ) : null}
@@ -263,7 +378,7 @@ function CaloriesCard({ data, program }: { data: TodayView; program: TrainingPro
         <p className="mt-4 text-sm font-semibold">
           <Link to="/train" className="underline underline-offset-2">
             Set up training
-          </Link>{' '}
+          </Link>{" "}
           to add the Train ring.
         </p>
       )}
@@ -271,9 +386,17 @@ function CaloriesCard({ data, program }: { data: TodayView; program: TrainingPro
   );
 }
 
-function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null }) {
+function MealsCard({
+  data,
+  yesterday,
+}: {
+  data: TodayView;
+  yesterday: Day | null;
+}) {
   const entries = data.day.entries;
-  const pending = usePendingMeals().filter((p) => p.body.eaten_on === data.date);
+  const pending = usePendingMeals().filter(
+    (p) => p.body.eaten_on === data.date,
+  );
   const [repeating, setRepeating] = useState<Meal | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -293,7 +416,11 @@ function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null
         { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
       );
       // A synced meal reloads the page through the outbox's "synced" event.
-      await outbox.submit({ eaten_on: data.date, meal, items: repeatItems(entries) }, MEAL_LABELS[meal], totals);
+      await outbox.submit(
+        { eaten_on: data.date, meal, items: repeatItems(entries) },
+        MEAL_LABELS[meal],
+        totals,
+      );
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -301,7 +428,11 @@ function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null
     }
   }
 
-  if (entries.length === 0 && pending.length === 0 && !yesterday?.entries.length) {
+  if (
+    entries.length === 0 &&
+    pending.length === 0 &&
+    !yesterday?.entries.length
+  ) {
     return (
       <Card title="Meals">
         <EmptyState
@@ -317,7 +448,11 @@ function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null
     <Card
       title="Meals"
       action={
-        <Link to="/log" viewTransition className="text-sm font-bold underline underline-offset-2">
+        <Link
+          to="/log"
+          viewTransition
+          className="text-sm font-bold underline underline-offset-2"
+        >
           Add or edit
         </Link>
       }
@@ -327,37 +462,53 @@ function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null
           const items = entries.filter((e) => e.meal === meal);
           const waiting = pending.filter((p) => p.body.meal === meal);
           const total = items.reduce((s, e) => s + e.kcal, 0);
-          const yesterdays = yesterday?.entries.filter((e) => e.meal === meal) ?? [];
+          const yesterdays =
+            yesterday?.entries.filter((e) => e.meal === meal) ?? [];
           return (
-            <li key={meal} className="rounded-xl border border-line bg-raised px-3 py-2.5">
+            <li
+              key={meal}
+              className="rounded-xl border border-line bg-raised px-3 py-2.5"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-extrabold">{MEAL_LABELS[meal]}</p>
                   <p className="truncate text-sm text-muted">
-                    {items.length ? items.map((e) => e.name).join(', ') : waiting.length ? '' : 'Nothing logged'}
+                    {items.length
+                      ? items.map((e) => e.name).join(", ")
+                      : waiting.length
+                        ? ""
+                        : "Nothing logged"}
                   </p>
                   {waiting.length > 0 && (
                     <p className="mt-1">
                       <Badge tone="blue">
-                        {waiting.length === 1 ? '1 meal' : `${waiting.length} meals`} waiting to sync
+                        {waiting.length === 1
+                          ? "1 meal"
+                          : `${waiting.length} meals`}{" "}
+                        waiting to sync
                       </Badge>
                     </p>
                   )}
                 </div>
-                <p className="shrink-0 font-bold tabular-nums">{items.length ? kcal(total) : '–'}</p>
+                <p className="shrink-0 font-bold tabular-nums">
+                  {items.length ? kcal(total) : "–"}
+                </p>
               </div>
-              {items.length === 0 && waiting.length === 0 && yesterdays.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="mt-2"
-                  loading={repeating === meal}
-                  onClick={() => void repeat(meal)}
-                >
-                  <Repeat2 className="size-4" aria-hidden />
-                  Same as yesterday ({num(yesterdays.reduce((s, e) => s + e.kcal, 0))} kcal)
-                </Button>
-              )}
+              {items.length === 0 &&
+                waiting.length === 0 &&
+                yesterdays.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="mt-2"
+                    loading={repeating === meal}
+                    onClick={() => void repeat(meal)}
+                  >
+                    <Repeat2 className="size-4" aria-hidden />
+                    Same as yesterday (
+                    {num(yesterdays.reduce((s, e) => s + e.kcal, 0))} kcal)
+                  </Button>
+                )}
             </li>
           );
         })}
@@ -369,9 +520,15 @@ function MealsCard({ data, yesterday }: { data: TodayView; yesterday: Day | null
   );
 }
 
-function WeightCard({ data, onSaved }: { data: TodayView; onSaved: () => void }) {
+export function WeightCard({
+  data,
+  onSaved,
+}: {
+  data: TodayView;
+  onSaved: () => void;
+}) {
   const weighedToday = data.latest_weight?.measured_on === data.date;
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -379,14 +536,14 @@ function WeightCard({ data, onSaved }: { data: TodayView; onSaved: () => void })
     e.preventDefault();
     const w = Number(value);
     if (!(w >= 30 && w <= 300)) {
-      setError('Enter your weight in kilograms (30 to 300).');
+      setError("Enter your weight in kilograms (30 to 300).");
       return;
     }
     setBusy(true);
     setError(null);
     try {
       await api.saveWeight(data.date, w);
-      setValue('');
+      setValue("");
       onSaved();
     } catch (err) {
       setError(messageOf(err));
@@ -401,23 +558,27 @@ function WeightCard({ data, onSaved }: { data: TodayView; onSaved: () => void })
         <div className="rounded-xl border border-line bg-raised p-3">
           <dt className="text-sm font-bold text-muted">Last weigh-in</dt>
           <dd className="text-2xl font-extrabold tabular-nums">
-            {data.latest_weight ? kg(data.latest_weight.weight_kg) : '–'}
+            {data.latest_weight ? kg(data.latest_weight.weight_kg) : "–"}
           </dd>
           {data.latest_weight && (
             <dd className="text-sm text-muted">
-              {weighedToday ? 'Today' : formatShort(data.latest_weight.measured_on)}
+              {weighedToday
+                ? "Today"
+                : formatShort(data.latest_weight.measured_on)}
             </dd>
           )}
         </div>
         <div className="rounded-xl border border-line bg-raised p-3">
           <dt className="text-sm font-bold text-muted">Trend</dt>
-          <dd className="text-2xl font-extrabold tabular-nums">{data.trend_kg ? kg(data.trend_kg) : '–'}</dd>
+          <dd className="text-2xl font-extrabold tabular-nums">
+            {data.trend_kg ? kg(data.trend_kg) : "–"}
+          </dd>
           <dd className="text-sm text-muted">Daily noise smoothed out</dd>
         </div>
       </dl>
       <form onSubmit={submit} className="mt-4 space-y-2">
         <label htmlFor="today-weight" className="block text-sm font-bold">
-          {weighedToday ? 'Update today’s weight' : 'Today’s weight'}
+          {weighedToday ? "Update today’s weight" : "Today’s weight"}
         </label>
         <div className="flex gap-2">
           <Input
@@ -433,7 +594,10 @@ function WeightCard({ data, onSaved }: { data: TodayView; onSaved: () => void })
           </Button>
         </div>
         <InlineError message={error} />
-        <p className="text-sm text-muted">Weigh in first thing in the morning, most days. Daily jumps are normal.</p>
+        <p className="text-sm text-muted">
+          Weigh in first thing in the morning, most days. Daily jumps are
+          normal.
+        </p>
       </form>
     </Card>
   );
@@ -446,7 +610,11 @@ function TargetCard({ data }: { data: TodayView }) {
       title="This week’s target"
       tone="blue"
       action={
-        <Link to="/coach" viewTransition className="text-sm font-bold underline underline-offset-2">
+        <Link
+          to="/progress?tab=week"
+          viewTransition
+          className="text-sm font-bold underline underline-offset-2"
+        >
           How it’s set
         </Link>
       }

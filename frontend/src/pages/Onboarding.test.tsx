@@ -116,7 +116,7 @@ describe('Onboarding wizard', () => {
       goal: 'muscle',
       sync_diet: true,
     });
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/goal'));
     expect(mocks.setUser).toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe('Onboarding wizard', () => {
       goal_rate_kg_per_week: 0.5,
     });
     expect(mocks.saveTrainingProfile).not.toHaveBeenCalled();
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/goal'));
   });
 
   it('keeps the user on the last step and shows the error when saving fails', async () => {

@@ -54,7 +54,7 @@ function Current({ stage }: { stage: HerLifeStage }) {
             <Stat value={stage.protein_g ? `+${stage.protein_g}` : '+0'} unit="g protein a day" />
           </div>
           <p className="mt-4 text-sm leading-relaxed text-plum-soft">
-            Your <Link to="/coach" className="font-semibold text-rose underline">coach target</Link> now adds these to
+            Your <Link to="/progress?tab=week" className="font-semibold text-rose underline">coach target</Link> now adds these to
             your formula estimate. Weight forecasts are switched off, because weight changes now aren't a simple calorie
             balance.
             {stage.kind === 'pregnant' && stage.trimester === 1 &&

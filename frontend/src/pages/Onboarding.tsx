@@ -137,7 +137,8 @@ export function Onboarding() {
         });
       }
       setUser(updated);
-      navigate('/');
+      // Next: pick the look the roadmap aims for.
+      navigate('/goal');
     } catch (err) {
       setFormError(messageOf(err));
       setBusy(false);

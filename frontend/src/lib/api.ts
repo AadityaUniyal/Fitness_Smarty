@@ -39,6 +39,11 @@ import type {
   Weight,
   MealPlan,
   PlanAdherence,
+  GoalInput,
+  Measurement,
+  RoadmapData,
+  RoadmapView,
+  Tape,
 } from './types';
 
 const BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
@@ -341,6 +346,12 @@ export const api = {
       slot,
       exercise_key,
     }),
+  goal: () => request<RoadmapView>('GET', `/api/goal?today=${localToday()}`),
+  setGoal: (body: GoalInput) => request<RoadmapView>('PUT', `/api/goal?today=${localToday()}`, body),
+  previewGoal: (body: GoalInput) => request<RoadmapData>('POST', `/api/goal/preview?today=${localToday()}`, body),
+  measurements: () => request<Measurement[]>('GET', '/api/body/measurements'),
+  saveMeasurement: (body: Tape & { measured_on: string }) =>
+    request<Measurement>('PUT', `/api/body/measurements?today=${localToday()}`, body),
   trainingLog: (weeks = 12) =>
     request<WorkoutLog>('GET', `/api/training/log?weeks=${weeks}&today=${localToday()}`),
   exerciseLibrary: () => request<ExerciseInfo[]>('GET', '/api/training/exercises'),
