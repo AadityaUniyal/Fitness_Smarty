@@ -26,7 +26,9 @@ from app.routers import (
     client_errors,
     coach,
     foods,
+    goal,
     her,
+    jobs,
     labels,
     log,
     me,
@@ -138,7 +140,22 @@ async def record_latency(request: Request, call_next):
     return response
 
 
-for module in (auth, me, foods, log, weights, coach, labels, her, training, activity, planner, client_errors):
+for module in (
+    auth,
+    me,
+    foods,
+    log,
+    weights,
+    coach,
+    goal,
+    labels,
+    her,
+    training,
+    activity,
+    planner,
+    jobs,
+    client_errors,
+):
     app.include_router(module.router)
 
 

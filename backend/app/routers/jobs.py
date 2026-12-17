@@ -1,0 +1,112 @@
+"""Scheduled jobs, triggered from outside because the free server sleeps (docs/ROADMAP_DESIGN.md, section 6.3).
+
+GitHub Actions calls ``POST /api/jobs/<name>`` with the shared secret in ``X-Job-Token``. Each (job, period) runs to
+completion once: a finished period is a no-op, a failed or abandoned one is retried. Nothing here is needed for the
+app to be correct: weekly targets and roadmap decisions are also made on the first request of the week.
+"""
+
+from __future__ import annotations
+
+import hmac
+import logging
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db import get_db
+from app.models import Goal, JobRun, User
+from app.ratelimit import remove_idle_buckets
+from app.services.coach_service import target_for_week, week_start
+from app.services.demo_service import remove_expired_demo_users
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+logger = logging.getLogger("smarty.jobs")
+
+# Most users are in India, so job periods follow IST; anyone elsewhere still gets their week on first request.
+JOB_TZ = ZoneInfo("Asia/Kolkata")
+STALE_AFTER = timedelta(minutes=30)
+JOBS = ("weekly-replan", "cleanup")
+
+
+def _check_token(x_job_token: str | None = Header(default=None)) -> None:
+    expected = get_settings().job_token
+    if not expected:
+        raise HTTPException(404, "Not found")
+    if not x_job_token or not hmac.compare_digest(x_job_token, expected):
+        raise HTTPException(401, "Wrong job token")
+
+
+def job_today() -> date:
+    return datetime.now(JOB_TZ).date()
+
+
+def _period(job: str, today: date) -> str:
+    return week_start(today).isoformat() if job == "weekly-replan" else today.isoformat()
+
+
+def _start(db: Session, job: str, period: str) -> JobRun | None:
+    """Claim the (job, period), or None if it is finished or still running elsewhere."""
+    run = db.scalar(select(JobRun).where(JobRun.job == job, JobRun.period == period))
+    now = datetime.now(UTC)
+    if run is None:
+        run = JobRun(job=job, period=period, status="running", attempts=1, processed=0)
+        db.add(run)
+        db.commit()
+        return run
+    started = run.started_at if run.started_at.tzinfo else run.started_at.replace(tzinfo=UTC)
+    if run.status == "done" or (run.status == "running" and now - started < STALE_AFTER):
+        return None
+    run.status, run.attempts, run.started_at, run.detail = "running", run.attempts + 1, now, None
+    db.commit()
+    return run
+
+
+def weekly_replan(db: Session, today: date) -> tuple[int, int]:
+    """Make this week's roadmap decision and target for everyone with an active goal. Returns (done, failed)."""
+    start = week_start(today)
+    ids = db.scalars(select(Goal.user_id).where(Goal.active.is_(True)).distinct()).all()
+    done = failed = 0
+    for user_id in ids:
+        user = db.get(User, user_id)
+        if user is None or not user.onboarded:
+            continue
+        try:
+            target_for_week(db, user, start)
+            done += 1
+        except Exception:  # one person's bad data must not stop everyone else's week
+            db.rollback()
+            failed += 1
+            logger.exception("weekly-replan failed for a user")
+    return done, failed
+
+
+@router.post("/{name}", dependencies=[Depends(_check_token)])
+def run_job(name: str, db: Session = Depends(get_db)):
+    if name not in JOBS:
+        raise HTTPException(404, "Unknown job")
+    today = job_today()
+    period = _period(name, today)
+    run = _start(db, name, period)
+    if run is None:
+        existing = db.scalar(select(JobRun).where(JobRun.job == name, JobRun.period == period))
+        return {"job": name, "period": period, "status": existing.status, "skipped": True}
+    try:
+        if name == "weekly-replan":
+            done, failed = weekly_replan(db, today)
+            run.processed, run.detail = done, f"{failed} failed" if failed else None
+        else:
+            remove_expired_demo_users(db)
+            remove_idle_buckets(db)
+        run.status, run.finished_at = "done", datetime.now(UTC)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        run = db.scalar(select(JobRun).where(JobRun.job == name, JobRun.period == period))
+        run.status, run.detail = "failed", type(exc).__name__
+        db.commit()
+        raise
+    return {"job": name, "period": period, "status": run.status, "processed": run.processed, "skipped": False}

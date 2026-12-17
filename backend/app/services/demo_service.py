@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import hash_password
 from app.coach import demo_history
-from app.models import LogEntry, TrainingProfile, User, WeightEntry, WorkoutSet
+from app.models import Goal, LogEntry, TrainingProfile, User, WeightEntry, WorkoutSet
 from app.nutrition.catalog import FoodRecord, get_catalog
 from app.services.coach_service import target_for_week, week_start
 from app.training.program import build_program
@@ -210,6 +210,17 @@ def create_demo_user(db: Session, today: date) -> User:
     # Today's breakfast, so the Today screen isn't empty; the rest of the day is left for the visitor.
     db.add_all(_day_entries(user.id, today, None, DAY_TEMPLATES[0][:1], foods))
     _demo_training(db, user, today)
+    # The simulated person was losing weight, so their look is "slim and toned", set when the history starts.
+    first_day = min(history["weights"])
+    db.add(
+        Goal(
+            user_id=user.id,
+            look="slim",
+            start_date=first_day,
+            start_weight=history["weights"][first_day],
+            body_type="average",
+        )
+    )
     db.commit()
 
     # Replay the weekly check-ins so the history chart shows how the coach adapted.

@@ -317,3 +317,68 @@ class RateLimitBucket(Base):
     key: Mapped[str] = mapped_column(String(120), primary_key=True)  # "login:203.0.113.7"
     tokens: Mapped[float] = mapped_column(Float)
     updated: Mapped[float] = mapped_column(Float)  # Unix time in seconds of the last request
+
+
+class Goal(Base):
+    """The look a person is working towards (app/coach/roadmap.py). One active goal per user; old ones are kept."""
+
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    look: Mapped[str] = mapped_column(String(12))
+    start_date: Mapped[date] = mapped_column(Date)
+    start_weight: Mapped[float] = mapped_column(Float)
+    start_body_fat: Mapped[float | None] = mapped_column(Float)  # 0-1, from tape or body type; None = from BMI
+    body_type: Mapped[str | None] = mapped_column(String(10))  # lean | average | soft
+    deadline: Mapped[date | None] = mapped_column(Date)  # None = whenever is realistic
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class BodyMeasurement(Base):
+    """Optional tape measurements; waist and neck (and hip for women) give a Navy-formula body-fat reading."""
+
+    __tablename__ = "body_measurements"
+    __table_args__ = (UniqueConstraint("user_id", "measured_on"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    measured_on: Mapped[date] = mapped_column(Date)
+    waist_cm: Mapped[float] = mapped_column(Float)
+    neck_cm: Mapped[float] = mapped_column(Float)
+    hip_cm: Mapped[float | None] = mapped_column(Float)
+
+
+class PlanDecision(Base):
+    """What the roadmap decided for one week and why, with enough inputs to replay it (docs/ROADMAP_DESIGN.md 6.4)."""
+
+    __tablename__ = "plan_decisions"
+    __table_args__ = (UniqueConstraint("user_id", "week_start"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"), index=True)
+    week_start: Mapped[date] = mapped_column(Date)
+    model_version: Mapped[str] = mapped_column(String(20))
+    inputs: Mapped[dict] = mapped_column(JSON)
+    outputs: Mapped[dict] = mapped_column(JSON)
+    reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class JobRun(Base):
+    """One run of a scheduled job for one period; the unique key makes re-running a finished period a no-op."""
+
+    __tablename__ = "job_runs"
+    __table_args__ = (UniqueConstraint("job", "period"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(String(40))
+    period: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(10))  # running | done | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    processed: Mapped[int] = mapped_column(Integer, default=0)
+    detail: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

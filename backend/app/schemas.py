@@ -734,3 +734,56 @@ class AdherenceOut(BaseModel):
     planned_days: int
     mean: float | None
     days: list[AdherenceDayOut]
+
+
+# ── Goal and roadmap (Smarty v3) ───────────────────────────────────────────
+Look = Literal["muscular", "fit", "slim", "strong", "healthy"]
+BodyType = Literal["lean", "average", "soft"]
+
+
+class TapeIn(BaseModel):
+    waist_cm: float = Field(ge=40, le=200)
+    neck_cm: float = Field(ge=20, le=70)
+    hip_cm: float | None = Field(default=None, ge=50, le=220)
+
+
+class GoalIn(BaseModel):
+    look: Look
+    deadline: date | None = Field(default=None, description="None means whenever is realistic")
+    body_type: BodyType | None = None
+    tape: TapeIn | None = None
+
+
+class GoalPreviewIn(GoalIn):
+    pass
+
+
+class MeasurementIn(TapeIn):
+    measured_on: date
+
+
+class MeasurementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    measured_on: date
+    waist_cm: float
+    neck_cm: float
+    hip_cm: float | None
+    body_fat: float | None = None
+
+
+class GoalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    look: Look
+    start_date: date
+    start_weight: float
+    deadline: date | None
+    body_type: str | None
+
+
+class RoadmapOut(BaseModel):
+    goal: GoalOut | None
+    roadmap: dict | None = None
+    reasons: list[str] = []
+    week_start: date | None = None

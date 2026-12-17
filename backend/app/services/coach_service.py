@@ -13,8 +13,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior_tdee, weight_trend
+from app.coach.body import energy_per_kg
 from app.coach.expenditure import estimate_expenditure_with_activity
 from app.coach.forecast import ADHERENCE_DAYS, WeightForecast, forecast_weight
+from app.coach.roadmap_policies import body_expenditure
 from app.coach.targets import life_stage_target
 from app.her import life_stage as stages
 from app.models import CardioSession, DailyMetric, LogEntry, User, WeeklyTarget, WeightEntry
@@ -112,6 +114,7 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
     )
     profile, estimate = _estimate(db, user, start - timedelta(days=1))
     stage = stages.current(user, start)
+    planned = None
     if stage and stage.active:
         weight, weight_note = _stage_weight(db, user, stage, profile.weight_kg)
         stage_profile = profile_for(user, weight, start)
@@ -125,10 +128,19 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
             stages.PROTEIN_RDA_G_PER_KG,
         )
     else:
-        target = compute_target(
-            profile, goal_for(user), estimate, previous_calories=previous.calories if previous else None
-        )
-    reasons = target.reasons if stage and stage.active else [*estimate.explanation, *target.reasons[1:]]
+        planned = roadmap_target(db, user, start, previous)
+        if planned is not None:
+            target, estimate, plan_reasons = planned
+        else:
+            target = compute_target(
+                profile, goal_for(user), estimate, previous_calories=previous.calories if previous else None
+            )
+    if stage and stage.active:
+        reasons = target.reasons
+    elif planned is not None:
+        reasons = [*plan_reasons, *target.reasons]
+    else:
+        reasons = [*estimate.explanation, *target.reasons[1:]]
     calories = target.calories
     if (
         not (stage and stage.active)
@@ -155,6 +167,31 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
     db.add(row)
     db.commit()
     return row
+
+
+def roadmap_target(db: Session, user: User, start: date, previous: WeeklyTarget | None):
+    """Calories from the body model and this week's roadmap rate, or None without an active goal."""
+    from app.services.roadmap_service import plan_for_week, profile_on
+
+    plan = plan_for_week(db, user, start)
+    if plan is None:
+        return None
+    decision, est, training = plan
+    week = decision.outputs["this_week"]
+    kg = week["rate_kg_per_week"]
+    goal = Goal("lose", -kg) if kg < 0 else Goal("gain", kg) if kg > 0 else Goal("maintain", 0.0)
+    profile = profile_on(user, est.weight, start)
+    estimate = body_expenditure(est, profile)
+    target = compute_target(
+        profile,
+        goal,
+        estimate,
+        previous_calories=previous.calories if previous else None,
+        kcal_per_kg=energy_per_kg(est.fm, kg, training),
+        protein_g_per_kg=decision.outputs["protein_g_per_kg"],
+    )
+    reasons = [f"{week['label']} phase of your {decision.outputs['look_label'].lower()} roadmap.", *decision.reasons]
+    return target, estimate, reasons
 
 
 def _stage_weight(db: Session, user: User, stage, current_kg: float) -> tuple[float, str]:

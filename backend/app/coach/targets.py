@@ -81,6 +81,7 @@ def compute_target(
     previous_calories: int | None = None,
     max_weekly_change: int = 150,
     kcal_per_kg: float = 7700.0,
+    protein_g_per_kg: float = PROTEIN_G_PER_KG,
 ) -> WeeklyTarget:
     """Daily calorie and macro targets for the coming week, with plain-English reasons."""
     if goal.rate_kg_per_week < 0:
@@ -116,7 +117,7 @@ def compute_target(
             f"below what you burn, so progress may be slower than requested."
         )
 
-    protein_g, carbs_g, fat_g = _macros(rounded, profile.weight_kg, profile.height_cm)
+    protein_g, carbs_g, fat_g = _macros(rounded, profile.weight_kg, profile.height_cm, protein_g_per_kg)
     reference = reference_weight(profile.weight_kg, profile.height_cm)
     per = (
         "of body weight"
@@ -125,7 +126,7 @@ def compute_target(
         "follow lean mass more than total weight"
     )
     reasons.append(
-        f"Protein is {protein_g} g ({PROTEIN_G_PER_KG:g} g per kg {per}), fat is "
+        f"Protein is {protein_g} g ({protein_g_per_kg:g} g per kg {per}), fat is "
         f"{fat_g} g (~{FAT_CALORIE_SHARE:.0%} of calories), and carbs fill the rest "
         f"({carbs_g} g)."
     )
@@ -208,10 +209,12 @@ def reference_weight(weight_kg: float, height_cm: float | None) -> float:
     return min(weight_kg, REFERENCE_BMI * (height_cm / 100) ** 2)
 
 
-def _macros(calories: int, weight_kg: float, height_cm: float | None = None) -> tuple[int, int, int]:
+def _macros(
+    calories: int, weight_kg: float, height_cm: float | None = None, protein_g_per_kg: float = PROTEIN_G_PER_KG
+) -> tuple[int, int, int]:
     """Protein, carbs, fat in grams. Carbs absorb rounding so the 4/4/9 sum stays close."""
     reference = reference_weight(weight_kg, height_cm)
-    protein_g = round(min(PROTEIN_G_PER_KG * reference, MAX_PROTEIN_CALORIE_SHARE * calories / KCAL_PER_G_PROTEIN))
+    protein_g = round(min(protein_g_per_kg * reference, MAX_PROTEIN_CALORIE_SHARE * calories / KCAL_PER_G_PROTEIN))
     fat_g = round(FAT_CALORIE_SHARE * calories / KCAL_PER_G_FAT)
     remaining = calories - protein_g * KCAL_PER_G_PROTEIN - fat_g * KCAL_PER_G_FAT
     carbs_g = max(0, round(remaining / KCAL_PER_G_CARB))

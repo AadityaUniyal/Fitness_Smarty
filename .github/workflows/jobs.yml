@@ -1,0 +1,56 @@
+name: Scheduled jobs
+
+# Wakes the free Render server and runs Smarty's scheduled jobs (backend/app/routers/jobs.py). The app is correct
+# without these: weekly targets and roadmap decisions are also made on the first request of each week. If GitHub
+# switches this workflow off after 60 days without repository activity, re-enable it from the Actions tab.
+#
+# Off until this secret exists (Settings > Secrets and variables > Actions), with the same value as JOB_TOKEN on
+# Render:
+#   JOB_TOKEN   a long random string
+
+on:
+  schedule:
+    - cron: '0 19 * * 0' # Sundays 19:00 UTC = Monday 00:30 IST: weekly re-plan
+    - cron: '30 21 * * *' # daily 21:30 UTC = 03:00 IST: cleanup
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'weekly-replan or cleanup'
+        required: true
+        default: weekly-replan
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      JOB_TOKEN: ${{ secrets.JOB_TOKEN }}
+      API: https://smarty-api.onrender.com
+    steps:
+      - name: Pick the job
+        id: pick
+        run: |
+          if [ -z "$JOB_TOKEN" ]; then
+            echo "JOB_TOKEN not set; nothing to do."
+            echo "job=" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 19 * * 0" ]; then
+            echo "job=weekly-replan" >> "$GITHUB_OUTPUT"
+          else
+            echo "job=cleanup" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Wake the server
+        if: steps.pick.outputs.job != ''
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 20 "$API/health" > /dev/null; then echo "awake"; exit 0; fi
+            sleep 10
+          done
+          echo "server did not wake" && exit 1
+      - name: Run the job
+        if: steps.pick.outputs.job != ''
+        run: |
+          curl -fsS --max-time 600 -X POST -H "X-Job-Token: $JOB_TOKEN" "$API/api/jobs/${{ steps.pick.outputs.job }}"

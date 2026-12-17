@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     mail_from: str = ""
+    # Shared secret for scheduled jobs (POST /api/jobs/...), set in Render and in GitHub Actions. Empty turns the
+    # job endpoints off; the app stays correct without them (targets are also made on first request each week).
+    job_token: str = ""
     # The frontend's address, for links in emails.
     app_url: str = "http://localhost:5173"
 
