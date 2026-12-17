@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** One person's first day: sign up, onboard, see today's targets, then sign out and back in. */
+/** One person's first day: sign up, onboard, pick a look, see the roadmap and today's targets, then sign out and
+ * back in. */
 
 const PASSWORD = 'e2e password 123';
 
@@ -32,10 +33,17 @@ test('sign up, onboard, see targets, sign out and back in', async ({ page }) => 
   const email = `meera-${Date.now()}@example.com`;
   await signUp(page, email);
   await onboard(page);
+  // Onboarding ends on the look picker; the preview is the real body model and planner.
+  await expect(page.getByRole('heading', { name: 'Pick your look' })).toBeVisible();
+  await page.getByRole('radio', { name: /^Muscular/ }).click();
+  await expect(page.getByText(/^(On course|Getting as close)/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Start my roadmap' }).click();
+
   await expect(page.getByRole('heading', { name: 'Namaste, Meera' })).toBeVisible();
+  await expect(page.getByText('Muscular roadmap')).toBeVisible();
   await expect(page.getByRole('list', { name: "Today's goals" })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Me' }).first().click();
+  await page.getByRole('link', { name: 'Me', exact: true }).first().click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);

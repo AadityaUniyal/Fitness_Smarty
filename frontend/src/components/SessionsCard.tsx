@@ -6,7 +6,7 @@ import { api, messageOf, tokenStore } from '@/lib/api';
  * Change the password and sign out other devices. Both calls end every older session on the server and return
  * a fresh token for this device, which is stored so this tab stays signed in.
  */
-export function SessionsCard({ isDemo }: { isDemo: boolean }) {
+export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; hasPassword?: boolean }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -20,15 +20,22 @@ export function SessionsCard({ isDemo }: { isDemo: boolean }) {
     setDone(null);
     if (next.length < 8) return setError('Use at least 8 characters for your new password.');
     if (next !== confirm) return setError('The two new passwords don’t match.');
-    if (next === current) return setError('Choose a password that is different from the current one.');
+    if (hasPassword && next === current) return setError('Choose a password that is different from the current one.');
     setBusy('password');
     try {
-      const { access_token } = await api.changePassword({ current_password: current, new_password: next });
+      const { access_token } = await api.changePassword({
+        current_password: hasPassword ? current : '',
+        new_password: next,
+      });
       tokenStore.set(access_token);
       setCurrent('');
       setNext('');
       setConfirm('');
-      setDone('Password changed. Other devices have been signed out.');
+      setDone(
+        hasPassword
+          ? 'Password changed. Other devices have been signed out.'
+          : 'Password set. You can now sign in with your email too. Other devices have been signed out.',
+      );
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -56,17 +63,24 @@ export function SessionsCard({ isDemo }: { isDemo: boolean }) {
   return (
     <Card title="Password and sessions">
       <form onSubmit={changePassword} className="space-y-3" noValidate>
-        <Field label="Current password" htmlFor="current-password">
-          <Input
-            id="current-password"
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={128}
-            value={current}
-            onChange={(e) => setCurrent(e.target.value)}
-          />
-        </Field>
+        {!hasPassword && (
+          <p className="text-sm text-muted">
+            You sign in with Google. Set a password if you also want to sign in with your email.
+          </p>
+        )}
+        {hasPassword && (
+          <Field label="Current password" htmlFor="current-password">
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              maxLength={128}
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+            />
+          </Field>
+        )}
         <Field label="New password" htmlFor="new-password" hint="At least 8 characters.">
           <Input
             id="new-password"
@@ -90,8 +104,13 @@ export function SessionsCard({ isDemo }: { isDemo: boolean }) {
             onChange={(e) => setConfirm(e.target.value)}
           />
         </Field>
-        <Button type="submit" variant="secondary" loading={busy === 'password'} disabled={!current || !next || !confirm}>
-          Change password
+        <Button
+          type="submit"
+          variant="secondary"
+          loading={busy === 'password'}
+          disabled={(hasPassword && !current) || !next || !confirm}
+        >
+          {hasPassword ? 'Change password' : 'Set a password'}
         </Button>
       </form>
       <div className="mt-5 border-t-2 border-dashed border-line/20 pt-4">

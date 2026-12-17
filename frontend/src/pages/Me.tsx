@@ -1,25 +1,16 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ProfileForm } from "@/components/ProfileForm";
-import { SessionsCard } from "@/components/SessionsCard";
-import {
-  Button,
-  ButtonLink,
-  Card,
-  ErrorState,
-  InlineError,
-  Input,
-  PageHeader,
-  Spinner,
-} from "@/components/ui";
-import { canOpenSakhi } from "@/her/eligibility";
-import { api, messageOf } from "@/lib/api";
-import { useAuth, useUser } from "@/lib/auth";
-import { formatShort, localToday } from "@/lib/dates";
-import { kg } from "@/lib/format";
-import { outbox } from "@/lib/outbox";
-import { usePendingMeals } from "@/lib/sync";
-import { useAsync } from "@/lib/useAsync";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ProfileForm } from '@/components/ProfileForm';
+import { SessionsCard } from '@/components/SessionsCard';
+import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
+import { canOpenSakhi } from '@/her/eligibility';
+import { api, messageOf } from '@/lib/api';
+import { useAuth, useUser } from '@/lib/auth';
+import { formatShort, localToday } from '@/lib/dates';
+import { kg } from '@/lib/format';
+import { outbox } from '@/lib/outbox';
+import { usePendingMeals } from '@/lib/sync';
+import { useAsync } from '@/lib/useAsync';
 
 export function MePage() {
   const user = useUser();
@@ -32,18 +23,14 @@ export function MePage() {
 
   return (
     <div>
-      <PageHeader
-        title="Me"
-        subtitle="Your details, your data, and where the numbers come from."
-      />
+      <PageHeader title="Me" subtitle="Your details, your data, and where the numbers come from." />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <Card title="Your details" tone="cream">
             {today.data ? (
               <>
                 <p className="mb-5 text-[15px] text-muted">
-                  Changing these resets this week’s target. Your weight is saved
-                  as today’s weigh-in.
+                  Changing these resets this week’s target. Your weight is saved as today’s weigh-in.
                 </p>
                 <ProfileForm
                   user={user}
@@ -54,9 +41,7 @@ export function MePage() {
                       : undefined
                   }
                   submitLabel="Save changes"
-                  onSave={async (profile) =>
-                    setUser(await api.saveProfile(profile))
-                  }
+                  onSave={async (profile) => setUser(await api.saveProfile(profile))}
                 />
               </>
             ) : today.error ? (
@@ -69,8 +54,7 @@ export function MePage() {
         <div className="space-y-5 lg:col-span-2">
           <Card title="Your goal" tone="sun">
             <p className="text-sm leading-relaxed">
-              The look you are aiming for sets your calories, protein, training
-              focus and roadmap.
+              The look you are aiming for sets your calories, protein, training focus and roadmap.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <ButtonLink to="/goal" variant="secondary" size="sm">
@@ -84,55 +68,36 @@ export function MePage() {
           {canOpenSakhi(user) && (
             <Card title="Sakhi, for women" tone="pink">
               <p className="text-sm leading-relaxed">
-                A separate section for adult women: iron, calcium and folate
-                from your meals, against ICMR-NIN targets.
+                A separate section for adult women: iron, calcium and folate from your meals, against ICMR-NIN targets.
               </p>
-              <ButtonLink
-                to="/her"
-                variant="secondary"
-                size="sm"
-                className="mt-3"
-              >
+              <ButtonLink to="/her" variant="secondary" size="sm" className="mt-3">
                 Open Sakhi
               </ButtonLink>
             </Card>
           )}
           <Card title="Account" tone="lime">
-            <p className="text-[15px] text-fg">
-              {user.is_demo
-                ? "Demo account (deleted after 24 hours)"
-                : user.email}
-            </p>
+            <p className="text-[15px] text-fg">{user.is_demo ? 'Demo account (deleted after 24 hours)' : user.email}</p>
             {pending.length > 0 && (
               <p className="mt-3 rounded-xl border border-line bg-sun-soft px-3 py-2 text-sm font-semibold">
-                {pending.length === 1
-                  ? "1 meal hasn’t"
-                  : `${pending.length} meals haven’t`}{" "}
-                reached the server yet. If you sign out now,{" "}
-                {pending.length === 1 ? "it stays" : "they stay"} on this device
-                and will be sent the next time you sign in here.
+                {pending.length === 1 ? '1 meal hasn’t' : `${pending.length} meals haven’t`} reached the server yet. If
+                you sign out now, {pending.length === 1 ? 'it stays' : 'they stay'} on this device and will be sent the
+                next time you sign in here.
               </p>
             )}
             <Button variant="secondary" className="mt-4" onClick={signOut}>
               Sign out
             </Button>
           </Card>
-          <SessionsCard isDemo={user.is_demo} />
+          <SessionsCard isDemo={user.is_demo} hasPassword={user.has_password ?? true} />
           <DataCard />
           <Card title="Help measure Smarty" tone="sun">
             <p className="text-sm leading-relaxed">
-              When you change a food or an amount Smarty suggested, it saves
-              what it suggested next to what you chose. That is how its matching
-              is measured on real meals. It is part of your data export and goes
-              when you delete your account.
+              When you change a food or an amount Smarty suggested, it saves what it suggested next to what you chose.
+              That is how its matching is measured on real meals. It is part of your data export and goes when you
+              delete your account.
             </p>
             {!user.is_demo && (
-              <ButtonLink
-                to="/label"
-                variant="secondary"
-                size="sm"
-                className="mt-3"
-              >
+              <ButtonLink to="/label" variant="secondary" size="sm" className="mt-3">
                 Label contributed meals
               </ButtonLink>
             )}
@@ -140,30 +105,17 @@ export function MePage() {
           <Card title="Where the numbers come from" tone="blue">
             <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
               <li>
-                Indian dishes: the Indian Nutrient Databank (INDB), 1,014
-                recipes built on the Indian Food Composition Tables 2017.
-                Recipes with suspicious values are marked with a warning.
+                Indian dishes: the Indian Nutrient Databank (INDB), 1,014 recipes built on the Indian Food Composition
+                Tables 2017. Recipes with suspicious values are marked with a warning.
               </li>
+              <li>Staples like milk, eggs and fruit: USDA FoodData Central (SR Legacy).</li>
               <li>
-                Staples like milk, eggs and fruit: USDA FoodData Central (SR
-                Legacy).
+                Portions: standard servings from INDB, and household measures such as a katori (about 150 g) or a glass
+                (about 250 g). Check these against your own utensils.
               </li>
-              <li>
-                Portions: standard servings from INDB, and household measures
-                such as a katori (about 150 g) or a glass (about 250 g). Check
-                these against your own utensils.
-              </li>
-              <li>
-                This is not medical advice. Talk to a doctor before big changes,
-                especially if you are unwell.
-              </li>
+              <li>This is not medical advice. Talk to a doctor before big changes, especially if you are unwell.</li>
             </ul>
-            <ButtonLink
-              to="/privacy"
-              variant="secondary"
-              size="sm"
-              className="mt-3"
-            >
+            <ButtonLink to="/privacy" variant="secondary" size="sm" className="mt-3">
               Privacy: what is stored and where
             </ButtonLink>
           </Card>
@@ -176,19 +128,17 @@ export function MePage() {
 function DataCard() {
   const { signOut } = useAuth();
   const navigate = useNavigate();
-  const [confirmText, setConfirmText] = useState("");
-  const [busy, setBusy] = useState<"export" | "delete" | null>(null);
+  const [confirmText, setConfirmText] = useState('');
+  const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function exportData() {
-    setBusy("export");
+    setBusy('export');
     setError(null);
     try {
       const data = await api.exportData();
-      const url = URL.createObjectURL(
-        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-      );
-      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a');
       link.href = url;
       link.download = `smarty-export-${localToday()}.json`;
       link.click();
@@ -201,13 +151,13 @@ function DataCard() {
   }
 
   async function deleteAccount() {
-    setBusy("delete");
+    setBusy('delete');
     setError(null);
     try {
       await api.deleteAccount();
       await outbox.discardAll();
       signOut();
-      navigate("/");
+      navigate('/');
     } catch (err) {
       setError(messageOf(err));
       setBusy(null);
@@ -216,23 +166,15 @@ function DataCard() {
 
   return (
     <Card title="Your data">
-      <p className="text-[15px] text-fg">
-        Download everything you’ve logged as a JSON file.
-      </p>
-      <Button
-        variant="secondary"
-        className="mt-3"
-        loading={busy === "export"}
-        onClick={exportData}
-      >
+      <p className="text-[15px] text-fg">Download everything you’ve logged as a JSON file.</p>
+      <Button variant="secondary" className="mt-3" loading={busy === 'export'} onClick={exportData}>
         Download my data
       </Button>
 
       <div className="mt-6 rounded-xl border border-line bg-tomato-soft p-4">
         <p className="text-[15px] font-extrabold">Delete account</p>
         <p className="mt-1 text-sm text-muted">
-          Permanently deletes your account, food log and weigh-ins. This can’t
-          be undone. Type DELETE to confirm.
+          Permanently deletes your account, food log and weigh-ins. This can’t be undone. Type DELETE to confirm.
         </p>
         <div className="mt-3 flex gap-2">
           <label htmlFor="confirm-delete" className="sr-only">
@@ -247,8 +189,8 @@ function DataCard() {
           />
           <Button
             variant="danger"
-            disabled={confirmText !== "DELETE"}
-            loading={busy === "delete"}
+            disabled={confirmText !== 'DELETE'}
+            loading={busy === 'delete'}
             onClick={deleteAccount}
           >
             Delete

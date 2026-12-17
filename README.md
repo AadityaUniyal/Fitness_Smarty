@@ -12,6 +12,16 @@ Frontend on Vercel, FastAPI on Render, Postgres on Neon.
 The previous version of this project (v1) is kept on the
 [`archive/v1`](https://github.com/AadityaUniyal/Fitness_Smarty/tree/archive/v1) branch.
 
+- **Pick a look, get a roadmap:** say what you want to look like (muscular, fit and athletic, slim and toned,
+  strong, or healthy) and Smarty turns it into a body-fat band, then plans phases to get there: lean out, build,
+  recomposition, diet breaks and maintenance, with calories, protein (1.6 to 2.0 g/kg) and the training focus for
+  each. A body model (an unscented Kalman filter over fat mass, lean mass and an energy-balance offset, using the
+  Forbes/Hall partition of weight change) estimates where you are from weigh-ins, food logs, training and an
+  optional tape measure (US Navy formula). A model-predictive planner searches the phase plans over the model's
+  uncertainty, uses only the first week, and re-plans every Monday. Home shows this week's phase and Progress
+  charts the path with an 80% range. Design: [ROADMAP_DESIGN.md](docs/ROADMAP_DESIGN.md).
+- **Tabs:** Home (dashboard: roadmap, today's calories, today's workout, weight), Eat (today's food and the meal
+  plan), Log, Train, Progress (roadmap, this week's target, charts, check-ins) and Me. Sign in with email or Google.
 - **Type a meal in Hinglish:** "2 roti, ek katori dal aur thoda chawal", "poha with curd and chai",
   "1 plate rajma chawal". A deterministic parser splits the meal, reads Hindi and English quantities and
   household units (katori, plate, glass, chammach), and matches each food to the Indian Nutrient Databank.
@@ -74,7 +84,7 @@ table, and in simulation a simple weight-only controller tracks goals better tha
 
 > Not medical advice. The coach has only been evaluated in simulation (see below).
 
-## Current state, honestly (17 December 2026)
+## Current state, honestly (18 December 2026)
 
 **Real use so far: none.** The live database has 0 real accounts, 0 real food logs, 0 contributed test meals
 and 0 feedback records; only demo accounts. So nothing below has been measured on real people. Every feature
@@ -86,6 +96,8 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Meal parser | 94% top-1 on 49 test items, but written by the developer, and the alias-only baseline gets 76% | Works on the developer's style; untested on anyone else's |
 | Ask AI (Groq) | Works live; test protocol written, not run | Unevaluated: treat as a convenience, not a proven gain |
 | Meal photos (Gemini) | Built and unit-tested with a fake Gemini; no accuracy test | Unevaluated: portions from photos are rough by nature |
+| Roadmap (look → phases) | 18.4% of 500 held-out simulated people in their band at 16 weeks vs 9.2% for the current coach (CI of the gap +6.6 to +11.8 points); 80% ranges held 79%; no unsafe weeks | Clear gain in simulation, but low in absolute terms; a simpler weight-only re-planner got 15.4% |
+| Google sign-in | Token checks and the account pre-hijacking rule tested; off until the owner adds a client id | Ready; untested live |
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
@@ -167,6 +179,28 @@ So the next step is real data, collected under a protocol written before any of 
   portion error), not used as a test set, because people tend to keep the first suggestion.
 
 How to collect the data: [docs/CONTRIBUTING_DATA.md](docs/CONTRIBUTING_DATA.md).
+
+### Roadmap: look → phases (simulation, 500 fresh held-out people)
+
+Protocol written before any results ([ROADMAP_PROTOCOL.md](backend/eval/ROADMAP_PROTOCOL.md)). Each simulated person
+has hidden fat and lean mass, a hidden training response, water noise, under-reporting and missed logging. Settings
+were frozen on development seeds 5000–5299; the held-out seeds 6000–6499 were run once. Main metric: body fat inside
+the chosen look's band at week 16.
+
+| Method | In band at week 16 |
+|---|---|
+| Fixed formula | 7.0% |
+| Current coach | 9.2% |
+| Weight-only re-planner | 15.4% |
+| **v3 body model + planner** | **18.4%** |
+
+v3 minus the current coach: +9.2 points (bootstrap 95% CI +6.6 to +11.8; McNemar p = 2.3e-12). The 80% body-fat
+range held 76–79% of the time at weeks 4 to 16, and no week broke a safety rule. Body-fat error at week 16 was 2.29
+points for v3 against 3.87 for a BMI formula alone, and 0.73 for people who add tape measurements. A re-plan takes
+11 ms (median). **Limits:** many simulated people start far from their band, so 16 weeks is too short for most;
+the gap to the weight-only re-planner (3 points) was not tested; and for muscular and fit looks v3 leans people out
+first, so their lean mass falls slightly (−0.6 kg) where the current coach gains some. Full results:
+[roadmap_eval_heldout.md](backend/eval/results/roadmap_eval_heldout.md).
 
 ### Adaptive coach (simulation, 500 fresh held-out users)
 

@@ -36,6 +36,11 @@ class ResetPasswordIn(BaseModel):
 class AuthFeaturesOut(BaseModel):
     password_reset: bool
     meal_photo: bool = False
+    google_client_id: str | None = None
+
+
+class GoogleSignInIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)  # the ID token from Google Identity Services
 
 
 class RegisterIn(BaseModel):
@@ -53,7 +58,8 @@ class RegisterIn(BaseModel):
 
 
 class PasswordChangeIn(BaseModel):
-    current_password: str = Field(min_length=1, max_length=128)
+    # Empty for an account that has no password yet (signed up with Google).
+    current_password: str = Field(default="", max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
     @field_validator("new_password")
@@ -93,6 +99,7 @@ class UserOut(BaseModel):
     email: str
     name: str
     is_demo: bool
+    has_password: bool = True
     onboarded: bool
     sex: Sex | None
     birth_year: int | None

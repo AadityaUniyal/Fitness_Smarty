@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GoogleButton } from '@/components/GoogleButton';
 import { Logo } from '@/components/Layout';
 import { Button, Field, InlineError, Input } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
@@ -25,6 +26,52 @@ export function AuthShell({ title, children, footer }: { title: string; children
 const linkClass =
   'font-bold text-lime underline decoration-lime/40 decoration-2 underline-offset-4 hover:decoration-lime';
 
+type AuthFeatures = Awaited<ReturnType<typeof api.authFeatures>>;
+
+/** What the server offers (password reset, Google sign-in). Null until it answers; an old or sleeping server
+ * just means neither is offered. */
+function useAuthFeatures(): AuthFeatures | null {
+  const [features, setFeatures] = useState<AuthFeatures | null>(null);
+  useEffect(() => {
+    let current = true;
+    api.authFeatures().then(
+      (f) => current && setFeatures(f),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
+  return features;
+}
+
+/** "Sign in with Google" above the email form, when the server has a Google client id. New accounts go on to
+ * onboarding; the app's own routing sends anyone not yet onboarded there. */
+function GoogleSection({ clientId, context }: { clientId?: string | null; context: 'signin' | 'signup' }) {
+  const { googleSignIn } = useAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  if (!clientId) return null;
+  return (
+    <div className="mb-2">
+      <GoogleButton
+        clientId={clientId}
+        context={context}
+        onCredential={async (credential) => {
+          setError(null);
+          try {
+            await googleSignIn(credential);
+            navigate('/');
+          } catch (err) {
+            setError(messageOf(err));
+          }
+        }}
+      />
+      <InlineError message={error} />
+    </div>
+  );
+}
+
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -32,17 +79,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [canReset, setCanReset] = useState(false);
-  useEffect(() => {
-    let current = true;
-    api.authFeatures().then(
-      (f) => current && setCanReset(f.password_reset),
-      () => undefined, // an old or sleeping server: just don't offer it
-    );
-    return () => {
-      current = false;
-    };
-  }, []);
+  const features = useAuthFeatures();
+  const canReset = features?.password_reset ?? false;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -69,6 +107,7 @@ export function LoginPage() {
         </>
       }
     >
+      <GoogleSection clientId={features?.google_client_id} context="signin" />
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email" htmlFor="email">
           <Input
@@ -109,6 +148,7 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const features = useAuthFeatures();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -144,6 +184,7 @@ export function RegisterPage() {
         </>
       }
     >
+      <GoogleSection clientId={features?.google_client_id} context="signup" />
       <form onSubmit={submit} className="space-y-4">
         <Field label="Your name" htmlFor="name">
           <Input

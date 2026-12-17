@@ -16,6 +16,8 @@ export interface User {
   email: string;
   name: string;
   is_demo: boolean;
+  /** False for an account that signs in only with Google. */
+  has_password?: boolean;
   onboarded: boolean;
   sex: Sex | null;
   birth_year: number | null;

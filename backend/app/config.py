@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = f"sqlite:///{BACKEND_DIR / 'smarty.db'}"
     jwt_secret: str = DEV_SECRET
+    # OAuth client id for "Sign in with Google" (public, not a secret). Empty hides the button.
+    google_client_id: str = ""
     access_token_minutes: int = 60 * 24 * 7
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     foods_path: Path = BACKEND_DIR / "nutrition_data" / "generated" / "foods.json"

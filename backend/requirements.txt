@@ -10,3 +10,5 @@ bcrypt>=4.2
 rapidfuzz>=3.10
 numpy>=2.0
 psycopg[binary]>=3.2
+google-auth>=2.35
+requests>=2.32

@@ -8,11 +8,20 @@ const mocks = vi.hoisted(() => ({
   forgotPassword: vi.fn(),
   resetPassword: vi.fn(),
   login: vi.fn(),
+  googleSignIn: vi.fn(),
   navigate: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ login: mocks.login, resetPassword: mocks.resetPassword }),
+  useAuth: () => ({ login: mocks.login, resetPassword: mocks.resetPassword, googleSignIn: mocks.googleSignIn }),
+}));
+// Google's script never loads in tests: a stand-in button hands back a fixed credential.
+vi.mock('@/components/GoogleButton', () => ({
+  GoogleButton: ({ onCredential }: { onCredential: (c: string) => void }) => (
+    <button type="button" onClick={() => onCredential('google-id-token')}>
+      Sign in with Google
+    </button>
+  ),
 }));
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
@@ -86,5 +95,36 @@ describe('password reset pages', () => {
     first.unmount();
     inRouter(<ResetPasswordPage />);
     expect(screen.getByText('Link missing')).toBeInTheDocument();
+  });
+});
+
+describe('Google sign-in', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('is hidden when the server has no Google client id', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, google_client_id: null });
+    inRouter(<LoginPage />);
+    await waitFor(() => expect(mocks.authFeatures).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Sign in with Google' })).not.toBeInTheDocument();
+  });
+
+  it('signs in with the Google credential and goes home', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, google_client_id: 'abc.apps.googleusercontent.com' });
+    mocks.googleSignIn.mockResolvedValue(undefined);
+    inRouter(<LoginPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'));
+    expect(mocks.googleSignIn).toHaveBeenCalledWith('google-id-token');
+  });
+
+  it('shows the server\'s reason when Google sign-in is refused', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, google_client_id: 'abc.apps.googleusercontent.com' });
+    mocks.googleSignIn.mockRejectedValue(new ApiError(409, 'This email is linked to another Google account'));
+    inRouter(<LoginPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+    expect(await screen.findByText('This email is linked to another Google account')).toBeInTheDocument();
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 });

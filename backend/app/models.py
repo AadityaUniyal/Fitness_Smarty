@@ -21,7 +21,12 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # Null for accounts that only sign in with Google.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    # Google's stable account id ("sub" claim), set once the account is linked to Google sign-in.
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # When the email was proven to belong to the account holder (Google sign-in or a password-reset link).
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     name: Mapped[str] = mapped_column(String(100))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -41,6 +46,10 @@ class User(Base):
     # Opt-in coarse weekly flag for water retention; never stores period dates.
     share_luteal_flag: Mapped[bool] = mapped_column(Boolean, default=False)
     late_luteal_week: Mapped[date | None] = mapped_column(Date)
+
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
 
     batches: Mapped[list["LogBatch"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     entries: Mapped[list["LogEntry"]] = relationship(back_populates="user", cascade="all, delete-orphan")

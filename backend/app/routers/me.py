@@ -164,7 +164,7 @@ def change_password(body: PasswordChangeIn, user: User = Depends(get_current_use
     """
     if user.is_demo:
         raise HTTPException(403, "Demo accounts have no password. Create an account to set one.")
-    if not verify_password(body.current_password, user.password_hash):
+    if user.has_password and not verify_password(body.current_password, user.password_hash):
         raise HTTPException(403, "Your current password is wrong")
     if body.new_password == body.current_password:
         raise HTTPException(422, "Choose a new password that differs from the current one")

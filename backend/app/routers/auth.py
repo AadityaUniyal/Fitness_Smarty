@@ -2,7 +2,7 @@ import hashlib
 import secrets
 from datetime import UTC, date, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
@@ -11,11 +11,20 @@ from app.ai.region import gemini_allowed
 from app.auth import create_access_token, hash_password, revoke_sessions, verify_password
 from app.config import get_settings
 from app.db import get_db
+from app.google_auth import InvalidGoogleToken, verify_google_token
 from app.mailer import send_email
 from app.models import PasswordReset, User
 from app.ratelimit import rate_limit
 from app.routers.dates import client_today
-from app.schemas import AuthFeaturesOut, ForgotPasswordIn, LoginIn, RegisterIn, ResetPasswordIn, TokenOut
+from app.schemas import (
+    AuthFeaturesOut,
+    ForgotPasswordIn,
+    GoogleSignInIn,
+    LoginIn,
+    RegisterIn,
+    ResetPasswordIn,
+    TokenOut,
+)
 from app.services.demo_service import create_demo_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -23,6 +32,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 # Per client IP. Demo accounts are the most expensive (8 weeks of generated history), so the tightest.
 register_limit = rate_limit("register", capacity=5, per_seconds=60)
 login_limit = rate_limit("login", capacity=10, per_seconds=60)
+google_limit = rate_limit("google", capacity=10, per_seconds=60)
 demo_limit = rate_limit("demo", capacity=3, per_seconds=60)
 forgot_limit = rate_limit("forgot", capacity=3, per_seconds=300)
 reset_limit = rate_limit("reset", capacity=10, per_seconds=300)
@@ -52,6 +62,53 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     return TokenOut(access_token=create_access_token(user.id))
 
 
+@router.post("/google", response_model=TokenOut, dependencies=[Depends(google_limit)])
+def google_sign_in(body: GoogleSignInIn, response: Response, db: Session = Depends(get_db)):
+    """Sign in, or sign up, with a Google ID token.
+
+    Linking by email is where account takeover hides. Smarty never checked the email on a password sign-up, so
+    anyone could have registered someone else's address first. When Google proves the address and the account was
+    never verified, the password is removed and every session signed out, so a squatter loses access; the real
+    owner keeps everything else and can set a password again from Me. Demo accounts never link.
+    """
+    client_id = get_settings().google_client_id
+    if not client_id:
+        raise HTTPException(404, "Google sign-in isn't set up")
+    try:
+        who = verify_google_token(body.credential, client_id)
+    except InvalidGoogleToken:
+        raise HTTPException(401, "Google sign-in failed. Please try again.") from None
+    if not who.email_verified:
+        raise HTTPException(401, "Your Google account's email isn't verified")
+    now = datetime.now(UTC)
+    email = who.email.lower()
+
+    user = db.scalar(select(User).where(User.google_sub == who.sub))
+    if user is not None:
+        return TokenOut(access_token=create_access_token(user.id))
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(email=email, password_hash=None, name=who.name or "Friend", google_sub=who.sub)
+        user.email_verified_at = now
+        db.add(user)
+        db.commit()
+        response.status_code = status.HTTP_201_CREATED
+        return TokenOut(access_token=create_access_token(user.id))
+    if user.is_demo:
+        raise HTTPException(409, "This email belongs to a demo account")
+    if user.google_sub is not None:  # linked to a different Google account
+        raise HTTPException(409, "This email is linked to another Google account")
+    user.google_sub = who.sub
+    token = create_access_token(user.id)
+    if user.email_verified_at is None:
+        user.password_hash = None
+        user.email_verified_at = now
+        token = revoke_sessions(user)
+    db.commit()
+    return TokenOut(access_token=token)
+
+
 @router.post("/demo", response_model=TokenOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(demo_limit)])
 def demo(today: date = Depends(client_today), db: Session = Depends(get_db)):
     """A throwaway account pre-filled with 8 weeks of simulated logs, so visitors can see the coach work."""
@@ -74,6 +131,7 @@ def features(request: Request):
     return AuthFeaturesOut(
         password_reset=get_settings().password_reset_enabled,
         meal_photo=meal_reader.photo_configured(gemini_allowed(request)),
+        google_client_id=get_settings().google_client_id or None,
     )
 
 
@@ -128,6 +186,7 @@ def reset_password(body: ResetPasswordIn, db: Session = Depends(get_db)):
     if user is None:
         raise HTTPException(400, "This reset link is invalid or has expired. Ask for a new one.")
     row.used_at = now
+    user.email_verified_at = user.email_verified_at or now  # the link proved the address
     user.password_hash = hash_password(body.new_password)
     token = revoke_sessions(user)
     db.commit()

@@ -27,6 +27,8 @@ All three are on free plans. Render's free server sleeps after about 15 minutes 
 | `GEMINI_MODEL` | Gemini model id, default `gemini-3.1-flash-lite` | no; change it if Google retires that model |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | email for password reset | no; "Forgot your password?" hides without them |
 | `APP_URL` | the site, for links in emails | no; defaults to the first non-local `CORS_ORIGINS` entry |
+| `GOOGLE_CLIENT_ID` | OAuth client id for "Sign in with Google" (public, not a secret) | no; the Google button hides without it |
+| `JOB_TOKEN` | random string, 32+ characters; the same value as the GitHub secret `JOB_TOKEN` | no; `/api/jobs/*` answers 404 without it, and targets are still worked out on each user's first visit of the week |
 
 ## Rotate a secret
 
@@ -58,6 +60,42 @@ then on whenever someone who had it shouldn't any more.
    example `Smarty <you@example.com>`). Save; Render redeploys.
 4. Open https://smartyfit.vercel.app/login. "Forgot your password?" now appears. Try it on your own account.
 5. If no email arrives, search Render's logs for `Sending email failed`.
+
+## Turn on Google sign-in
+
+Free; Google asks for no billing for this.
+
+1. Google Cloud Console > create a project (or use one) > APIs & Services > OAuth consent screen: choose
+   External, fill in the app name and your email, and add only the `email`, `profile` and `openid` scopes.
+2. Credentials > Create credentials > OAuth client ID > Web application. Authorized JavaScript origins:
+   `https://smartyfit.vercel.app` and `http://localhost:5173`. No redirect URI is needed (popup flow).
+3. Copy the client id (it ends in `.apps.googleusercontent.com`). It is public, but still type it into Render
+   yourself: Render > `smarty-api` > Environment > `GOOGLE_CLIENT_ID`. Save; Render redeploys. Vercel needs
+   nothing: the site reads the id from `/api/auth/features`.
+4. Open https://smartyfit.vercel.app/login. "Sign in with Google" appears above the email form.
+
+If an account already exists for that email and its address was never proven (no Google sign-in, no reset
+link used), the first Google sign-in removes its password and signs out every device. This stops someone who
+registered another person's address first. The owner can set a password again under Me.
+
+## Scheduled jobs
+
+`.github/workflows/jobs.yml` calls the API on a timer: `weekly-replan` at 00:30 IST every Monday, and
+`cleanup` (expired demo accounts, idle rate-limit rows) every night. Each run is recorded once per period in
+`job_runs`, so a retry or a second run does nothing.
+
+1. Generate a token on your own machine:
+
+   ```powershell
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+
+2. Put the same value in Render (`JOB_TOKEN`) and in GitHub > repository > Settings > Secrets and variables >
+   Actions > `JOB_TOKEN`.
+3. GitHub > Actions > Scheduled jobs > Run workflow, to try it now. Without the secret the workflow skips.
+
+GitHub turns off scheduled workflows after 60 days without commits. The app stays correct without them,
+since each user's target is worked out on their first visit of the week; only the Monday run goes missing.
 
 ## Read the logs
 

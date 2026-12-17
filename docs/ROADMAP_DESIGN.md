@@ -334,8 +334,8 @@ onboarding again. They are offered the look picker once.
 * Rate limited like login. Demo accounts cannot be linked.
 * Owner setup (free, no billing): create an OAuth client ID of type "Web application" in Google Cloud Console with
   authorized JavaScript origins `https://smartyfit.vercel.app` and `http://localhost:5173`. The client ID is
-  public and goes in `VITE_GOOGLE_CLIENT_ID` (Vercel) and `GOOGLE_CLIENT_ID` (Render). There is no client secret in
-  this flow.
+  public and goes in `GOOGLE_CLIENT_ID` (Render) only; the frontend reads it from `/api/auth/features`, so there is
+  one place to set it. There is no client secret in this flow.
 * The button hides when the client ID is not set, as the AI features do today.
 
 **Considered and deferred:** moving the token from localStorage to an httpOnly cookie. The frontend
@@ -451,6 +451,23 @@ Each step is its own commit, tested, pushed, and checked on the live site.
 3. Phase 2: generate VAPID keys and add them to Render.
 
 ---
+
+### 8.1 What was built differently from this plan (Phase 1)
+
+* **No `roadmaps` table.** The roadmap is recomputed from the goal and the body estimate when it is asked for
+  (about 11 ms), and each week's decision is stored in `plan_decisions`. A second copy of the plan would only go
+  stale.
+* **Existing users are not moved over automatically.** Someone without a goal keeps the earlier coach until they
+  pick a look (Home and Me ask them to). New users pick a look straight after onboarding.
+* **Protein** is at least 2.0 g/kg in every lean-out phase, whatever the look, besides the per-look values in 3.
+* **Google sign-in** reads the client id from the API rather than a Vercel variable, and a Google-only account
+  can set a password from Me without a reset email (the Google sign-in already proved the address).
+* **Results** are in `backend/eval/results/roadmap_eval_heldout.md`: v3 put 18.4% of 500 held-out simulated people in
+  their band at week 16, against 9.2% for the current coach (difference +9.2 points, 95% CI +6.6 to +11.8), with 79%
+  calibration and no unsafe weeks, so all three parts of the protocol's decision rule hold. The absolute share is low
+  because most simulated people start far from their band and 16 weeks is short. The weight-only re-planner (aims
+  at a target weight from the band, without the body-composition model) reached 15.4%, so most of the gain comes
+  from aiming at the band and re-planning; the extra 3 points from the body model were not tested for significance.
 
 ## 9. Risks
 

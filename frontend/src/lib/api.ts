@@ -263,7 +263,13 @@ export const api = {
     request<TokenOut>('POST', '/api/auth/register', body),
   login: (body: { email: string; password: string }) => request<TokenOut>('POST', '/api/auth/login', body),
   authFeatures: () =>
-    request<{ password_reset: boolean; meal_photo?: boolean }>('GET', '/api/auth/features', undefined, { zone: true }),
+    request<{ password_reset: boolean; meal_photo?: boolean; google_client_id?: string | null }>(
+      'GET',
+      '/api/auth/features',
+      undefined,
+      { zone: true },
+    ),
+  google: (credential: string) => request<TokenOut>('POST', '/api/auth/google', { credential }),
   forgotPassword: (email: string) => request<{ detail: string }>('POST', '/api/auth/forgot', { email }),
   resetPassword: (token: string, newPassword: string) =>
     request<TokenOut>('POST', '/api/auth/reset', { token, new_password: newPassword }),
