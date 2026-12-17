@@ -513,6 +513,8 @@ export interface PlanItem {
   fat_g: number;
   /** Logged by this person in the last 30 days. */
   familiar: boolean;
+  /** Mess mode: not served by the mess; something to keep in your room or buy. */
+  addon?: boolean;
 }
 
 export interface PlanMacros {
@@ -525,6 +527,8 @@ export interface PlanMacros {
 export interface MealPlan {
   day: string;
   veg: boolean;
+  /** Mess mode: the dishes the mess served at each meal; null for an everyday plan. */
+  menu?: Partial<Record<Meal, string[]>> | null;
   method: string;
   targets: PlanMacros;
   totals: PlanMacros;

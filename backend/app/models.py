@@ -286,6 +286,7 @@ class MealPlan(Base):
     method: Mapped[str] = mapped_column(String(20))
     targets: Mapped[dict] = mapped_column(JSON)  # kcal, protein, carbs, fat the plan aimed for
     items: Mapped[list] = mapped_column(JSON)  # one dict per food: meal, code, name, portion, level, grams, macros
+    menu: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # mess mode: meal -> dish codes served
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

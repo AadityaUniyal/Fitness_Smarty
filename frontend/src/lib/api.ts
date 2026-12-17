@@ -298,8 +298,8 @@ export const api = {
     request<void>('DELETE', `/api/activity/cardio/${id}`),
 
   mealPlan: (day: string) => request<MealPlan>('GET', `/api/plan?day=${day}`),
-  makeMealPlan: (day: string, veg: boolean) =>
-    request<MealPlan>('POST', `/api/plan?day=${day}&today=${localToday()}`, { veg }),
+  makeMealPlan: (day: string, veg: boolean, menu?: Partial<Record<Meal, string[]>>) =>
+    request<MealPlan>('POST', `/api/plan?day=${day}&today=${localToday()}`, menu ? { veg, menu } : { veg }),
   planAdherence: () => request<PlanAdherence>('GET', `/api/plan/adherence?today=${localToday()}`),
   swapPlanDish: (day: string, meal: Meal, code: string) =>
     request<MealPlan>('POST', `/api/plan/swap?day=${day}`, { meal, code }),

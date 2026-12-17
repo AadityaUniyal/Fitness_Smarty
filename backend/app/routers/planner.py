@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import MealPlan, User
+from app.nutrition.catalog import get_catalog
 from app.planner.optimise import Targets, meets_target
-from app.planner.service import adherence, make_plan, swap_in_plan
+from app.planner.service import MenuError, adherence, make_plan, swap_in_plan
 from app.routers.dates import client_today
 from app.schemas import AdherenceOut, MealPlanIn, MealPlanOut, PlanSwapIn
 
@@ -38,21 +39,39 @@ def plan_out(row: MealPlan) -> dict:
     ok = meets_target(Targets(t["kcal"], t["protein"], t["carbs"], t["fat"]), totals)
     notes = []
     if totals["protein"] < 0.9 * t["protein"]:
-        # A vegetarian plan never suggests meat, fish or eggs.
-        sources = "Paneer, soya, curd, dal or chana" if row.veg else "Paneer, soya, curd, eggs, chicken or fish"
-        notes.append(
-            f"Protein comes to {totals['protein']:.0f} g of your {t['protein']:.0f} g target: these foods can't reach "
-            f"it within your calories. {sources} dishes you eat often would help."
-        )
+        if row.menu:
+            extra = "curd, milk, sprouts or hung curd" if row.veg else "eggs, curd, milk or sprouts"
+            notes.append(
+                f"Protein comes to {totals['protein']:.0f} g of your {t['protein']:.0f} g target: today's mess food "
+                f"can't reach it within your calories. An extra katori of dal, or {extra}, would help."
+            )
+        else:
+            # A vegetarian plan never suggests meat, fish or eggs.
+            sources = "Paneer, soya, curd, dal or chana" if row.veg else "Paneer, soya, curd, eggs, chicken or fish"
+            notes.append(
+                f"Protein comes to {totals['protein']:.0f} g of your {t['protein']:.0f} g target: these foods can't "
+                f"reach it within your calories. {sources} dishes you eat often would help."
+            )
     if abs(totals["kcal"] - t["kcal"]) > 0.05 * t["kcal"]:
         notes.append(f"This plan is {totals['kcal']:.0f} kcal, more than 5% from your {t['kcal']:.0f} kcal target.")
     if totals["fat"] > 1.15 * t["fat"]:
         notes.append(f"Fat comes to {totals['fat']:.0f} g, above your {t['fat']:.0f} g target.")
-    known = sum(1 for i in row.items if i["familiar"])
-    notes.append(f"{known} of {len(row.items)} foods are ones you've logged in the last 30 days.")
+    if row.menu:
+        addons = list(dict.fromkeys(i["name"] for i in row.items if i.get("addon")))
+        if addons:
+            notes.append("Beyond the mess, keep or buy: " + ", ".join(addons) + ".")
+        catalog = get_catalog()
+        served = [catalog.get(c) for codes in row.menu.values() for c in codes]
+        flagged = [f.name for f in served if f is not None and f.quality_flags]
+        if flagged:
+            notes.append("Left out because their nutrient data looks wrong: " + ", ".join(dict.fromkeys(flagged)) + ".")
+    else:
+        known = sum(1 for i in row.items if i["familiar"])
+        notes.append(f"{known} of {len(row.items)} foods are ones you've logged in the last 30 days.")
     return {
         "day": row.day,
         "veg": row.veg,
+        "menu": row.menu,
         "method": row.method,
         "targets": t,
         "totals": totals,
@@ -73,7 +92,15 @@ def create_plan(
     """Make (or remake) the plan for a day. Remaking replaces the earlier plan for that day."""
     _require_onboarded(user)
     _check_day(day, today)
-    row = make_plan(db, user, day, body.veg)
+    if body.menu:
+        catalog = get_catalog()
+        unknown = [c for codes in body.menu.values() for c in codes if catalog.get(c) is None]
+        if unknown:
+            raise HTTPException(422, f"Unknown food code: {unknown[0]}")
+    try:
+        row = make_plan(db, user, day, body.veg, body.menu)
+    except MenuError as e:
+        raise HTTPException(422, str(e)) from e
     if row is None:
         raise HTTPException(422, "No plan fits these foods")
     return plan_out(row)

@@ -82,6 +82,7 @@ class Candidate:
     max_level: float = 2.0
     familiar: bool = False
     repeat: bool = False  # also in yesterday's plan
+    addon: bool = False  # mess mode: not served by the mess, kept or bought by the student
 
     @property
     def penalty(self) -> float:

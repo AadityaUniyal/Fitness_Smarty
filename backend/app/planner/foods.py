@@ -108,6 +108,18 @@ PLANNABLE: tuple[Plannable, ...] = (
     Plannable("BFP439", "2 pieces", 80.0, "snack", (SNACK,)),  # dhokla
 )
 
+# Mess mode (eval/MESS_PROTOCOL.md): things a hostel student can keep in their room or buy nearby, offered next to
+# what the mess served. The snack in mess mode is planned from these only.
+ADDONS: tuple[Plannable, ...] = (
+    Plannable("USDA171284", "1 katori", KATORI, "side", (BREAKFAST, LUNCH, SNACK, DINNER)),  # curd
+    Plannable("USDA171265", "1 glass", 250.0, "drink", (BREAKFAST, SNACK, DINNER)),  # milk
+    Plannable("USDA173944", "1 banana", 118.0, "fruit", (BREAKFAST, SNACK)),
+    Plannable("USDA173806", "1 handful", 30.0, "snack", (BREAKFAST, SNACK), max_level=1.0),  # peanuts
+    Plannable("USDA169957", "1 bowl", 100.0, "snack", (SNACK,)),  # moong sprouts
+    Plannable("USDA170894", "1 katori", KATORI, "side", (BREAKFAST, SNACK)),  # hung curd, nonfat
+    Plannable("USDA173424", "2 boiled eggs", 100.0, "main", MEALS, max_level=1.5, veg=False),
+)
+
 # Roles for foods a person logged that are not in PLANNABLE, guessed from the catalog name. Anything else is
 # treated as a ``main`` and offered only at the meals where the person ate it.
 ROLE_WORDS: tuple[tuple[str, tuple[str, ...]], ...] = (

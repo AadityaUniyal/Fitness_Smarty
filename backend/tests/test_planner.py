@@ -256,7 +256,9 @@ def test_protein_note_never_suggests_meat_to_a_vegetarian():
     item = {"kcal": 2000, "protein_g": 60, "carbs_g": 300, "fat_g": 50, "familiar": True}
     targets = {"kcal": 2000, "protein": 150, "carbs": 250, "fat": 60}
     for veg in (True, False):
-        row = SimpleNamespace(day=date(2026, 12, 17), veg=veg, method="planner", targets=targets, items=[item])
+        row = SimpleNamespace(
+            day=date(2026, 12, 17), veg=veg, menu=None, method="planner", targets=targets, items=[item]
+        )
         note = plan_out(row)["notes"][0]
         assert note.startswith("Protein comes to 60 g of your 150 g target")
         assert ("chicken" in note) is not veg and ("eggs" in note) is not veg
@@ -304,3 +306,77 @@ def test_protein_uses_the_bmi_25_weight_for_heavier_people():
     assert reference_weight(100, None) == 100
     assert _macros(2400, 100, 170)[0] == round(1.6 * 72.25)
     assert _macros(2400, 100)[0] == 160
+
+
+# Tests run on the USDA staples only (no INDB), so the "mess" serves bread, tofu and potato.
+MESS_MENU = {
+    "breakfast": ["USDA172688", "USDA173904"],  # brown bread, oats
+    "lunch": ["USDA174924", "USDA172475", "USDA170438"],  # white bread, tofu, boiled potato
+    "dinner": ["USDA174924", "USDA172475", "USDA168409"],  # white bread, tofu, cucumber
+}
+
+
+def test_mess_problem_uses_served_dishes_and_addons_only():
+    from app.nutrition.catalog import get_catalog
+    from app.planner.service import MenuError, build_mess_problem
+
+    t = Targets(2200, 90, 280, 60)
+    from dataclasses import replace
+
+    foods = dict(get_catalog().foods)
+    foods["BAD1"] = replace(foods["USDA170438"], code="BAD1", name="Bad dish", quality_flags=("energy",))
+    menu = {**MESS_MENU, "lunch": [*MESS_MENU["lunch"], "BAD1"]}
+    problem, skipped = build_mess_problem(t, menu, True, foods, [])
+    assert skipped == ["Bad dish"]
+    for meal, codes in MESS_MENU.items():
+        served = [c for c in problem.candidates[meal] if not c.addon]
+        assert {c.key for c in served} == set(codes)
+        assert all(c.familiar for c in served)
+    assert problem.candidates["snack"] and all(c.addon for c in problem.candidates["snack"])
+    assert "USDA173424" not in {c.key for m in problem.candidates.values() for c in m}  # no eggs for vegetarians
+    non_veg, _ = build_mess_problem(t, MESS_MENU, False, foods, [])
+    assert "USDA173424" in {c.key for c in non_veg.candidates["lunch"]}
+    snack_only, _ = build_mess_problem(t, MESS_MENU, True, foods, [], addons_at_meals=False)
+    assert not any(c.addon for c in snack_only.candidates["lunch"])
+    with pytest.raises(MenuError):
+        build_mess_problem(t, {"lunch": ["USDA172475"]}, True, foods, [])  # tofu only: no staple
+    plan = solve_planner(problem)
+    assert plan is not None
+
+
+def test_mess_mode_api(client, onboarded):
+    from datetime import date
+
+    today = date.today()
+    url = f"/api/plan?day={today}&today={today}"
+    r = client.post(url, headers=onboarded, json={"veg": True, "menu": MESS_MENU})
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["menu"] == MESS_MENU
+    for i in plan["items"]:
+        if i["meal"] == "snack":
+            assert i["addon"]
+        else:
+            assert i["addon"] or i["code"] in MESS_MENU[i["meal"]]
+    lunch = [i for i in plan["items"] if i["meal"] == "lunch" and not i["addon"]]
+    target = next((i for i in lunch if i["code"] != "USDA174924"), lunch[0])
+    swapped = client.post(
+        f"/api/plan/swap?day={today}", headers=onboarded, json={"meal": "lunch", "code": target["code"]}
+    )
+    if swapped.status_code == 200:  # the swap stays within the mess menu and add-ons
+        for i in swapped.json()["items"]:
+            if i["meal"] == "lunch":
+                assert i["addon"] or i["code"] in MESS_MENU["lunch"]
+                assert i["code"] != target["code"]
+    else:
+        assert swapped.status_code == 422
+    no_base = client.post(url, headers=onboarded, json={"veg": True, "menu": {"lunch": ["USDA172475"]}})
+    assert no_base.status_code == 422 and "lunch" in no_base.json()["detail"]
+    snack = client.post(url, headers=onboarded, json={"menu": {"snack": ["USDA173944"]}})
+    assert snack.status_code == 422
+    unknown = client.post(url, headers=onboarded, json={"menu": {"lunch": ["NOPE1"]}})
+    assert unknown.status_code == 422
+    _history(client, onboarded, today)  # the test food table has no lunch staple without logged foods
+    everyday = client.post(url, headers=onboarded, json={"veg": True})
+    assert everyday.status_code == 200, everyday.text
+    assert everyday.json()["menu"] is None

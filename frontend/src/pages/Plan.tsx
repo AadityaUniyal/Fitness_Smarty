@@ -1,5 +1,6 @@
 import { CalendarCheck, Check, RefreshCw, Repeat2, UtensilsCrossed } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { MessMenuCard, menuCodes, readMenu, saveMenu, type MessMenu } from '@/components/MessMenu';
 import {
   Badge,
   Button,
@@ -22,6 +23,16 @@ import type { LogEntry, Meal, MealPlan, PlanAdherence, PlanItem } from '@/lib/ty
 import { useAsync } from '@/lib/useAsync';
 
 const VEG_KEY = 'smarty.plan.veg';
+const MODE_KEY = 'smarty.plan.mode';
+type Mode = 'mess' | 'anywhere';
+
+function readMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'mess' ? 'mess' : 'anywhere';
+  } catch {
+    return 'anywhere';
+  }
+}
 function notFoundAsNull(e: unknown): null {
   if (e instanceof ApiError && e.status === 404) return null;
   throw e;
@@ -44,6 +55,28 @@ export function PlanPage() {
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState<string | null>(null);
   const date = which === 'today' ? today : addDays(today, 1);
+  const [mode, setModeState] = useState<Mode>(readMode);
+  const [menu, setMenuState] = useState<MessMenu>(() => readMenu(date));
+  useEffect(() => setMenuState(readMenu(date)), [date]);
+  const weekday = new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', {
+    weekday: 'long',
+  });
+  const codes = menuCodes(menu);
+  const mess = mode === 'mess' && Object.keys(codes).length > 0;
+
+  function setMode(value: Mode) {
+    setModeState(value);
+    try {
+      localStorage.setItem(MODE_KEY, value);
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
+  }
+
+  function setMenu(value: MessMenu) {
+    setMenuState(value);
+    saveMenu(date, value);
+  }
 
   const data = useAsync(async () => {
     const [plan, day, adherence] = await Promise.all([
@@ -68,7 +101,7 @@ export function PlanPage() {
     setMaking(true);
     setMakeError(null);
     try {
-      await api.makeMealPlan(date, veg);
+      await api.makeMealPlan(date, veg, mess ? codes : undefined);
       data.reload();
     } catch (err) {
       setMakeError(messageOf(err));
@@ -97,6 +130,15 @@ export function PlanPage() {
           { value: 'any', label: 'Eggs, fish & meat too' },
         ]}
       />
+      <Segmented<Mode>
+        label="Where you eat"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'mess', label: 'Hostel mess' },
+          { value: 'anywhere', label: 'Anywhere' },
+        ]}
+      />
     </div>
   );
 
@@ -107,6 +149,7 @@ export function PlanPage() {
         subtitle="A day of meals that hits your calorie and protein target, built mostly from foods you already eat."
       />
       {controls}
+      {mode === 'mess' && <MessMenuCard menu={menu} onChange={setMenu} veg={veg} weekday={weekday} />}
       {data.loading && !data.data ? (
         <Spinner label="Loading your plan" />
       ) : data.error && !data.data ? (
@@ -120,6 +163,7 @@ export function PlanPage() {
           remaking={making}
           remakeError={makeError}
           vegChoice={veg}
+          messChoice={mess}
           onChanged={data.reload}
         />
       ) : (
@@ -151,6 +195,7 @@ function PlanView({
   remaking,
   remakeError,
   vegChoice,
+  messChoice,
   onChanged,
 }: {
   plan: MealPlan;
@@ -160,6 +205,7 @@ function PlanView({
   remaking: boolean;
   remakeError: string | null;
   vegChoice: boolean;
+  messChoice: boolean;
   onChanged: () => void;
 }) {
   const pending = usePendingMeals().filter((p) => p.body.eaten_on === plan.day);
@@ -200,7 +246,9 @@ function PlanView({
           </Button>
           <span className="text-xs text-muted">
             {plan.veg ? 'Vegetarian' : 'Includes eggs, fish and meat'}
-            {plan.veg !== vegChoice && ' · a new plan will use your current choice'}
+            {plan.menu ? ' · from the mess menu' : ''}
+            {(plan.veg !== vegChoice || Boolean(plan.menu) !== messChoice) &&
+              ' · a new plan will use your current choices'}
           </span>
         </div>
         <InlineError message={remakeError} />
@@ -215,6 +263,7 @@ function PlanView({
             items={plan.items.filter((i) => i.meal === meal)}
             logged={mealLogged(meal, plan.items, entries, pending)}
             canLog={isToday}
+            fromMess={Boolean(plan.menu?.[meal]?.length)}
             onSwapped={onChanged}
           />
         ))}
@@ -259,6 +308,7 @@ function MealCard({
   items,
   logged,
   canLog,
+  fromMess,
   onSwapped,
 }: {
   meal: Meal;
@@ -266,6 +316,8 @@ function MealCard({
   items: PlanItem[];
   logged: boolean;
   canLog: boolean;
+  /** This meal was planned from the mess menu. */
+  fromMess: boolean;
   onSwapped: () => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -304,7 +356,11 @@ function MealCard({
         {
           eaten_on: day,
           meal,
-          items: items.map((i) => ({ food_code: i.code, grams: i.grams, portion_text: portionText(i) })),
+          items: items.map((i) => ({
+            food_code: i.code,
+            grams: i.grams,
+            portion_text: portionText(i),
+          })),
         },
         MEAL_LABELS[meal],
         totals,
@@ -336,11 +392,23 @@ function MealCard({
               <p className="font-bold">{i.name}</p>
               <p className="text-sm text-muted">
                 {portionText(i)} · {num(i.grams)} g
-                {i.familiar && (
+                {i.addon ? (
                   <>
                     {' '}
-                    <Badge tone="blue">You eat this</Badge>
+                    <Badge tone="sun">Add-on: keep or buy</Badge>
                   </>
+                ) : fromMess ? (
+                  <>
+                    {' '}
+                    <Badge tone="lime">From the mess</Badge>
+                  </>
+                ) : (
+                  i.familiar && (
+                    <>
+                      {' '}
+                      <Badge tone="blue">You eat this</Badge>
+                    </>
+                  )
                 )}
               </p>
             </div>
@@ -383,8 +451,8 @@ function AdherenceCard({ adherence }: { adherence: PlanAdherence }) {
     return (
       <Card title="How closely you follow your plans" tone="cream">
         <p className="text-[15px]">
-          From tomorrow, this shows how much of each planned day you actually ate, food by food, measured from what
-          you log.
+          From tomorrow, this shows how much of each planned day you actually ate, food by food, measured from what you
+          log.
         </p>
       </Card>
     );
@@ -420,20 +488,20 @@ function HowItWorks() {
         </li>
         <li>
           Foods come from about 50 everyday Indian dishes plus what you&apos;ve logged in the last 30 days, at your
-          usual portion. Foods you already eat are preferred, and yesterday&apos;s plan isn&apos;t repeated if
-          something else fits as well.
+          usual portion. Foods you already eat are preferred, and yesterday&apos;s plan isn&apos;t repeated if something
+          else fits as well.
         </li>
         <li>
           Smarty searches every combination of up to three foods per meal and picks the day closest to your target.
           Nutrients come from the Indian Nutrient Databank and USDA, never made up.
         </li>
         <li>
-          Vegetarian plans can use tofu, soya chunks, hung curd and low-fat milk for protein. Tofu and soya values
-          are raw, so add the oil you cook them in. Don&apos;t like a dish? Tap Swap: only that meal changes.
+          Vegetarian plans can use tofu, soya chunks, hung curd and low-fat milk for protein. Tofu and soya values are
+          raw, so add the oil you cook them in. Don&apos;t like a dish? Tap Swap: only that meal changes.
         </li>
         <li>
-          Tested on 1,000 new simulated people: 100% of plans landed within 5% of calories with enough protein and
-          not too much fat, vegetarian ones included (52% before the new foods). This is a simulation; how often you
+          Tested on 1,000 new simulated people: 100% of plans landed within 5% of calories with enough protein and not
+          too much fat, vegetarian ones included (52% before the new foods). This is a simulation; how often you
           actually eat the plan is shown above as measured.
         </li>
       </ul>

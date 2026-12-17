@@ -3,7 +3,7 @@
 import base64
 import binascii
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
 
@@ -586,6 +586,20 @@ class PhaseFlagIn(BaseModel):
 # ── Meal planner ───────────────────────────────────────────────────────────
 class MealPlanIn(BaseModel):
     veg: bool = False
+    # Mess mode: the dishes served at each meal (food codes). A meal left out uses the everyday food list.
+    menu: dict[Meal, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
+
+    @field_validator("menu")
+    @classmethod
+    def _menu_size(cls, v):
+        if v is None:
+            return v
+        if any(len(codes) > 12 for codes in v.values()):
+            raise ValueError("At most 12 dishes per meal")
+        if "snack" in v:
+            raise ValueError("Mess mode plans the snack from add-ons; list breakfast, lunch or dinner")
+        v = {m: list(dict.fromkeys(codes)) for m, codes in v.items() if codes}
+        return v or None
 
 
 class PlanSwapIn(BaseModel):
@@ -605,6 +619,7 @@ class PlanItemOut(BaseModel):
     carbs_g: float
     fat_g: float
     familiar: bool
+    addon: bool = False
 
 
 class PlanTargetsOut(BaseModel):
@@ -617,6 +632,7 @@ class PlanTargetsOut(BaseModel):
 class MealPlanOut(BaseModel):
     day: date
     veg: bool
+    menu: dict[Meal, list[str]] | None = None
     method: str
     targets: PlanTargetsOut
     totals: PlanTargetsOut

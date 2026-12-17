@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.models import LogEntry, MealPlan, User
 from app.nutrition.catalog import FoodRecord, get_catalog
-from app.planner.foods import MEALS, PLANNABLE, guess_role
-from app.planner.optimise import MEAL_ROLES, Candidate, Problem, Targets, solve_planner, swap_dish
+from app.planner.foods import ADDONS, KATORI, MEALS, PLANNABLE, SNACK, guess_role
+from app.planner.optimise import BASE_ROLES, MEAL_ROLES, Candidate, Problem, Targets, solve_planner, swap_dish
 from app.services.coach_service import target_for_week, week_start
 
 HISTORY_DAYS = 30
@@ -130,6 +130,81 @@ def build_problem(
     return Problem(targets, {m: tuple(out[m].values()) for m in MEALS})
 
 
+class MenuError(ValueError):
+    """A mess menu the planner can't use, with a message for the student."""
+
+
+MESS_MEALS = ("breakfast", "lunch", "dinner")
+
+
+def _menu_portion(food: FoodRecord, role: str) -> tuple[str, float]:
+    """A household portion for a served dish that isn't on the everyday list (eval/MESS_PROTOCOL.md)."""
+    if role in ("main", "side"):
+        return "1 katori", KATORI
+    if role == "onepot":
+        return "1 plate", 200.0
+    grams = round(food.serving_g or 100.0)
+    return f"1 serving ({grams:g} g)", float(grams)
+
+
+def build_mess_problem(
+    targets: Targets,
+    menu: dict[str, list[str]],
+    veg: bool,
+    foods: dict[str, FoodRecord],
+    history: list[Logged],
+    addons_at_meals: bool = True,
+) -> tuple[Problem, list[str]]:
+    """Mess mode: breakfast, lunch and dinner from the dishes the mess served (``menu``: meal -> codes), plus
+    add-ons the student keeps or buys; the snack from add-ons only. A meal missing from ``menu`` uses the everyday
+    list, as in ``build_problem``. Returns the problem and the names of served dishes left out because their
+    nutrient data is flagged. Raises MenuError when a served meal has no staple or one-pot dish."""
+    everyday = build_problem(targets, history, veg, set(), foods)
+    familiar = {h.code for h in history}
+    by_code = {p.code: p for p in PLANNABLE}
+    out: dict[str, dict[str, Candidate]] = {m: {} for m in MEALS}
+    skipped: list[str] = []
+    for meal in MESS_MEALS:
+        if not menu.get(meal):
+            out[meal] = {c.key: c for c in everyday.candidates[meal]}
+            continue
+        for code in menu[meal]:
+            food = foods.get(code)
+            if food is None:
+                continue
+            if food.quality_flags:
+                skipped.append(food.name)
+                continue
+            if veg and not is_veg_name(food.name):
+                continue
+            p = by_code.get(code)
+            if p is not None and meal in p.meals:
+                portion, grams, role, max_level = p.portion, p.grams, p.role, p.max_level
+            else:
+                role = guess_role(food.name)
+                portion, grams = _menu_portion(food, role)
+                max_level = 2.0
+            if role not in MEAL_ROLES[meal]:
+                continue
+            out[meal][code] = _candidate(food, portion, grams, role, max_level, familiar=True)
+        if not any(c.role in BASE_ROLES for c in out[meal].values()):
+            raise MenuError(f"Add a roti, rice, paratha or other main item to {meal}, so there's a meal to plan.")
+    for a in ADDONS:
+        food = foods.get(a.code)
+        if food is None or food.quality_flags or (veg and not a.veg):
+            continue
+        for meal in a.meals:
+            served = meal in MESS_MEALS and bool(menu.get(meal))
+            if meal != SNACK and (not served or not addons_at_meals):
+                continue  # everyday meals already have their list; add-ons go only next to mess food
+            if a.code in out[meal]:
+                continue  # the mess serves it already
+            out[meal][a.code] = _candidate(
+                food, a.portion, a.grams, a.role, a.max_level, familiar=a.code in familiar, addon=True
+            )
+    return Problem(targets, {m: tuple(out[m].values()) for m in MEALS}), skipped
+
+
 # ---------------------------------------------------------------------------------------------------------
 # Database side
 
@@ -163,6 +238,7 @@ def _item(meal: str, c: Candidate, level: float) -> dict:
         "carbs_g": round(c.carbs * level, 1),
         "fat_g": round(c.fat * level, 1),
         "familiar": c.familiar,
+        "addon": c.addon,
     }
 
 
@@ -170,16 +246,26 @@ def _plan_items(plan) -> list[dict]:
     return [_item(meal, c, level) for meal in MEALS for c, level in plan.meals.get(meal, ())]
 
 
-def make_plan(db: Session, user: User, day: date, veg: bool) -> MealPlan | None:
-    """Plan ``day`` for ``user`` against that week's coach target, store it (replacing any earlier plan for
-    the day) and return the stored row. Returns None if no valid plan exists for these foods."""
-    weekly = target_for_week(db, user, week_start(day))
-    targets = Targets(weekly.calories, weekly.protein_g, weekly.carbs_g, weekly.fat_g)
+def _problem(db: Session, user: User, day: date, veg: bool, targets: Targets, menu: dict | None) -> Problem:
+    history = _history(db, user, day)
+    if menu:
+        return build_mess_problem(targets, menu, veg, get_catalog().foods, history)[0]
     yesterday_row = db.scalar(
         select(MealPlan).where(MealPlan.user_id == user.id, MealPlan.day == day - timedelta(days=1))
     )
     yesterday = {i["code"] for i in yesterday_row.items} if yesterday_row else set()
-    problem = build_problem(targets, _history(db, user, day), veg, yesterday, get_catalog().foods)
+    return build_problem(targets, history, veg, yesterday, get_catalog().foods)
+
+
+def make_plan(
+    db: Session, user: User, day: date, veg: bool, menu: dict[str, list[str]] | None = None
+) -> MealPlan | None:
+    """Plan ``day`` for ``user`` against that week's coach target, store it (replacing any earlier plan for
+    the day) and return the stored row. With ``menu`` (meal -> dish codes the mess served) it plans in mess mode.
+    Returns None if no valid plan exists for these foods; raises MenuError for an unusable menu."""
+    weekly = target_for_week(db, user, week_start(day))
+    targets = Targets(weekly.calories, weekly.protein_g, weekly.carbs_g, weekly.fat_g)
+    problem = _problem(db, user, day, veg, targets, menu)
     plan = solve_planner(problem)
     if plan is None:
         return None
@@ -189,6 +275,7 @@ def make_plan(db: Session, user: User, day: date, veg: bool) -> MealPlan | None:
         db.add(row)
     row.veg = veg
     row.method = METHOD
+    row.menu = menu or None
     row.targets = {"kcal": targets.kcal, "protein": targets.protein, "carbs": targets.carbs, "fat": targets.fat}
     row.items = _plan_items(plan)
     db.commit()
@@ -201,11 +288,7 @@ def swap_in_plan(db: Session, user: User, row: MealPlan, meal: str, code: str) -
     dish (keeping its other foods when possible). None if no valid meal is left without it."""
     t = row.targets
     targets = Targets(t["kcal"], t["protein"], t["carbs"], t["fat"])
-    yesterday_row = db.scalar(
-        select(MealPlan).where(MealPlan.user_id == user.id, MealPlan.day == row.day - timedelta(days=1))
-    )
-    yesterday = {i["code"] for i in yesterday_row.items} if yesterday_row else set()
-    problem = build_problem(targets, _history(db, user, row.day), row.veg, yesterday, get_catalog().foods)
+    problem = _problem(db, user, row.day, row.veg, targets, row.menu)
     others = [i for i in row.items if i["meal"] != meal]
     keep = {i["code"] for i in row.items if i["meal"] == meal and i["code"] != code}
     fixed = {
