@@ -6,7 +6,7 @@ import { Button, Spinner } from './components/ui';
 import { useAuth } from './lib/auth';
 import { Landing } from './pages/Landing';
 import { LogPage } from './pages/Log';
-import { LoginPage, RegisterPage } from './pages/Auth';
+import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/Auth';
 import { MePage } from './pages/Me';
 import { Onboarding } from './pages/Onboarding';
 import { PrivacyPage, PublicPrivacyPage } from './pages/Privacy';
@@ -49,6 +49,8 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/privacy" element={<PublicPrivacyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -15,6 +15,26 @@ PASSWORD_MAX_BYTES = 72
 
 
 # ── Auth ───────────────────────────────────────────────────────────────────
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _fits_bcrypt(cls, password: str) -> str:
+        if len(password.encode()) > PASSWORD_MAX_BYTES:
+            raise ValueError(f"Password must be at most {PASSWORD_MAX_BYTES} bytes")
+        return password
+
+
+class AuthFeaturesOut(BaseModel):
+    password_reset: bool
+
+
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)

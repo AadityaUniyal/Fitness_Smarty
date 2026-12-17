@@ -34,6 +34,15 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-20b"
     ai_reads_per_user_per_day: int = 15
     ai_reads_per_day: int = 90
+    # Password-reset emails over SMTP (any provider: a free transactional-email tier, or Gmail with an app
+    # password). Without SMTP_HOST, deployed servers turn password reset off and local runs print the link.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = ""
+    # The frontend's address, for links in emails.
+    app_url: str = "http://localhost:5173"
 
     @field_validator("database_url")
     @classmethod
@@ -60,6 +69,10 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def password_reset_enabled(self) -> bool:
+        return bool(self.smtp_host and self.mail_from) or not self.is_deployed
 
     @property
     def is_deployed(self) -> bool:

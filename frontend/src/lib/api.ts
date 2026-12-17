@@ -202,6 +202,10 @@ export const api = {
   register: (body: { email: string; password: string; name: string }) =>
     request<TokenOut>('POST', '/api/auth/register', body),
   login: (body: { email: string; password: string }) => request<TokenOut>('POST', '/api/auth/login', body),
+  authFeatures: () => request<{ password_reset: boolean }>('GET', '/api/auth/features'),
+  forgotPassword: (email: string) => request<{ detail: string }>('POST', '/api/auth/forgot', { email }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<TokenOut>('POST', '/api/auth/reset', { token, new_password: newPassword }),
   demo: () => request<TokenOut>('POST', '/api/auth/demo'),
 
   me: () => request<User>('GET', '/api/me'),
@@ -288,14 +292,10 @@ export const api = {
       rating,
     }),
 
-  activity: (days = 14) =>
-    request<ActivitySummary>('GET', `/api/activity?days=${days}&today=${localToday()}`),
-  saveActivityDay: (body: DailyMetricIn) =>
-    request<DailyMetric>('PUT', '/api/activity/day', body),
-  addCardio: (body: CardioSessionIn) =>
-    request<CardioSession>('POST', '/api/activity/cardio', body),
-  deleteCardio: (id: number) =>
-    request<void>('DELETE', `/api/activity/cardio/${id}`),
+  activity: (days = 14) => request<ActivitySummary>('GET', `/api/activity?days=${days}&today=${localToday()}`),
+  saveActivityDay: (body: DailyMetricIn) => request<DailyMetric>('PUT', '/api/activity/day', body),
+  addCardio: (body: CardioSessionIn) => request<CardioSession>('POST', '/api/activity/cardio', body),
+  deleteCardio: (id: number) => request<void>('DELETE', `/api/activity/cardio/${id}`),
 
   mealPlan: (day: string) => request<MealPlan>('GET', `/api/plan?day=${day}`),
   makeMealPlan: (day: string, veg: boolean, menu?: Partial<Record<Meal, string[]>>) =>

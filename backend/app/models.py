@@ -55,6 +55,7 @@ class User(Base):
     daily_metrics: Mapped[list["DailyMetric"]] = relationship(cascade="all, delete-orphan")
     cardio_sessions: Mapped[list["CardioSession"]] = relationship(cascade="all, delete-orphan")
     meal_plans: Mapped[list["MealPlan"]] = relationship(cascade="all, delete-orphan")
+    password_resets: Mapped[list["PasswordReset"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -287,6 +288,20 @@ class MealPlan(Base):
     targets: Mapped[dict] = mapped_column(JSON)  # kcal, protein, carbs, fat the plan aimed for
     items: Mapped[list] = mapped_column(JSON)  # one dict per food: meal, code, name, portion, level, grams, macros
     menu: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # mess mode: meal -> dish codes served
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PasswordReset(Base):
+    """A one-time password-reset link. Only the SHA-256 of the token is stored, so a database leak can't be used
+    to reset anyone's password; the token itself exists only in the email."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

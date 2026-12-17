@@ -1,19 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/Layout';
 import { Button, Field, InlineError, Input } from '@/components/ui';
-import { messageOf } from '@/lib/api';
+import { api, messageOf } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
-export function AuthShell({
-  title,
-  children,
-  footer,
-}: {
-  title: string;
-  children: ReactNode;
-  footer: ReactNode;
-}) {
+export function AuthShell({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="auth-glow min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-12">
@@ -30,7 +22,8 @@ export function AuthShell({
   );
 }
 
-const linkClass = 'font-bold text-lime underline decoration-lime/40 decoration-2 underline-offset-4 hover:decoration-lime';
+const linkClass =
+  'font-bold text-lime underline decoration-lime/40 decoration-2 underline-offset-4 hover:decoration-lime';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -39,6 +32,17 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [canReset, setCanReset] = useState(false);
+  useEffect(() => {
+    let current = true;
+    api.authFeatures().then(
+      (f) => current && setCanReset(f.password_reset),
+      () => undefined, // an old or sleeping server: just don't offer it
+    );
+    return () => {
+      current = false;
+    };
+  }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -67,7 +71,14 @@ export function LoginPage() {
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email" htmlFor="email">
-          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </Field>
         <Field label="Password" htmlFor="password">
           <Input
@@ -83,6 +94,13 @@ export function LoginPage() {
         <Button type="submit" loading={busy} size="lg" className="w-full">
           Sign in
         </Button>
+        {canReset && (
+          <p className="text-center text-sm">
+            <Link to="/forgot-password" viewTransition className={linkClass}>
+              Forgot your password?
+            </Link>
+          </p>
+        )}
       </form>
     </AuthShell>
   );
@@ -128,10 +146,24 @@ export function RegisterPage() {
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Your name" htmlFor="name">
-          <Input id="name" autoComplete="given-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="name"
+            autoComplete="given-name"
+            required
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <Field label="Email" htmlFor="email">
-          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </Field>
         <Field label="Password" htmlFor="password" hint="At least 8 characters.">
           <Input
@@ -156,6 +188,151 @@ export function RegisterPage() {
           </Link>{' '}
           and how to delete it.
         </p>
+      </form>
+    </AuthShell>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setSent((await api.forgotPassword(email.trim())).detail);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthShell
+      title="Forgot it?"
+      footer={
+        <>
+          Remembered it?{' '}
+          <Link to="/login" viewTransition className={linkClass}>
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      {sent ? (
+        <p role="status" className="text-[15px]">
+          {sent} Check your spam folder too.
+        </p>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <p className="text-[15px] text-muted">
+            Enter your account's email and we'll send a link to set a new password.
+          </p>
+          <Field label="Email" htmlFor="email">
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <InlineError message={error} />
+          <Button type="submit" loading={busy} size="lg" className="w-full">
+            Send reset link
+          </Button>
+        </form>
+      )}
+    </AuthShell>
+  );
+}
+
+/** The emailed link carries the token in the URL fragment (#token=...), which is never sent to a server. */
+function readResetToken(): string {
+  return new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+}
+
+export function ResetPasswordPage() {
+  const { resetPassword } = useAuth();
+  const navigate = useNavigate();
+  const [token] = useState(readResetToken);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // Keep the token out of the address bar and browser history once it has been read.
+    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (password.length < 8) return setError('Use at least 8 characters for your password.');
+    if (password !== confirm) return setError("The two passwords don't match.");
+    setBusy(true);
+    setError(null);
+    try {
+      await resetPassword(token, password);
+      navigate('/');
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  }
+
+  const footer = (
+    <>
+      Need a new link?{' '}
+      <Link to="/forgot-password" viewTransition className={linkClass}>
+        Ask again
+      </Link>
+    </>
+  );
+  if (!token) {
+    return (
+      <AuthShell title="Link missing" footer={footer}>
+        <p className="text-[15px]">
+          This page needs the link from your reset email. Open the email and tap the link again.
+        </p>
+      </AuthShell>
+    );
+  }
+  return (
+    <AuthShell title="New password" footer={footer}>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="New password" htmlFor="new-password" hint="At least 8 characters. Signs out your other devices.">
+          <Input
+            id="new-password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={128}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+        <Field label="Type it again" htmlFor="confirm-password">
+          <Input
+            id="confirm-password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </Field>
+        <InlineError message={error} />
+        <Button type="submit" loading={busy} size="lg" className="w-full">
+          Save and sign in
+        </Button>
       </form>
     </AuthShell>
   );

@@ -12,6 +12,8 @@ interface AuthValue {
   error: string | null;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  /** Set a new password from an emailed reset link, then sign in. */
+  resetPassword: (token: string, newPassword: string) => Promise<void>;
   startDemo: () => Promise<void>;
   signOut: () => void;
   setUser: (user: User) => void;
@@ -77,6 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password) => startSession((await api.login({ email, password })).access_token),
       register: async (name, email, password) =>
         startSession((await api.register({ name, email, password })).access_token),
+      resetPassword: async (token, newPassword) =>
+        startSession((await api.resetPassword(token, newPassword)).access_token),
       startDemo: async () => startSession((await api.demo()).access_token),
       signOut,
       setUser,
