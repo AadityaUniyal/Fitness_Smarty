@@ -164,3 +164,18 @@ def test_no_gemini_fallback_for_typed_meals_in_europe(client, auth, gemini, monk
     monkeypatch.setattr(meal_reader, "_post", groq_down)
     assert client.post("/api/foods/parse/ai", json={"text": "doodh"}, headers=europe).status_code == 502
     assert gemini.requests == []
+
+
+def test_provider_error_message_is_logged(client, auth, gemini, caplog):
+    import io
+    import logging
+
+    body = io.BytesIO(json.dumps({"error": {"code": 400, "message": "model not found"}}).encode())
+    gemini.answer_with(urllib.error.HTTPError("u", 400, "bad", {}, body))
+    logger = logging.getLogger("smarty")
+    logger.addHandler(caplog.handler)
+    try:
+        client.post("/api/foods/parse/photo", json=photo(), headers=auth)
+    finally:
+        logger.removeHandler(caplog.handler)
+    assert "HTTP 400: model not found" in caplog.text

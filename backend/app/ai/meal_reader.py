@@ -171,13 +171,25 @@ def _clean(raw: object) -> list[RewrittenItem]:
     return items
 
 
+def _error_reason(err: urllib.error.HTTPError) -> str:
+    """The provider's short error message (Groq and Gemini both answer {"error": {"message": ...}}), so a fault
+    such as a retired model shows in the log. Neither echoes the API key."""
+    try:
+        body = json.loads(err.read(4000) or b"{}")
+        error = body.get("error", {}) if isinstance(body, dict) else {}
+        reason = error.get("message", "") if isinstance(error, dict) else str(error)
+    except (OSError, ValueError, AttributeError):
+        return "no details"
+    return " ".join(str(reason).split())[:300] or "no details"
+
+
 def _call(name: str, send) -> list:
     """Run one AI request; turn every kind of failure into AIUnavailable with a message users can read."""
     t0 = time.perf_counter()
     try:
         return send()
     except urllib.error.HTTPError as err:
-        logger.warning("%s returned HTTP %s", name, err.code)
+        logger.warning("%s returned HTTP %s: %s", name, err.code, _error_reason(err))
         if err.code == 429:
             raise AIUnavailable("The AI service is busy right now. Please try again later.") from None
         raise AIUnavailable("The AI service couldn't read that meal. Please try again later.") from None
