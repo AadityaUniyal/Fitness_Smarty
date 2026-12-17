@@ -1,5 +1,6 @@
 -r requirements.txt
 pytest>=8.3
+hypothesis>=6.100
 httpx>=0.28
 ruff>=0.8
 # the exact food-suggestion solver (app/her/optimise.py, eval/run_suggestion_eval.py)
