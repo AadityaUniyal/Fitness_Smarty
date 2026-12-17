@@ -6,12 +6,14 @@ import math
 from collections import defaultdict
 from datetime import date, timedelta
 
+import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.her import life_stage as stages
 from app.models import CardioSession, TrainingProfile, User, WorkoutSet
 
+from . import performance
 from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
 from .program import LEVEL, SCHEMES, build_program
 from .strength import SetLog, autoregulate, track
@@ -122,6 +124,31 @@ def strength_trend(rows: list[WorkoutSet]) -> list[dict]:
     ]
 
 
+# The evaluation (eval/PERFORMANCE_PROTOCOL.md) scored forecasts from a person's sixth session on, for lifts
+# logged at least once before; forecasts are shown under the same condition.
+FORECAST_MIN_SESSIONS = 5
+
+
+def performance_forecasts(sets: dict[str, list[WorkoutSet]], high_rep: dict[str, bool], today: date) -> dict[str, dict]:
+    """Today's forecast of each known lift's one-rep max (median and 80% range, kg) from sessions before today."""
+    lifts = [
+        performance.Lift(r.performed_on, r.exercise_key, r.weight_kg, r.reps, r.rir)
+        for rows in sets.values()
+        for r in rows
+        if r.performed_on < today
+    ]
+    model = performance.fit(lifts, high_rep)
+    if model.sessions < FORECAST_MIN_SESSIONS:
+        return {}
+    out = {}
+    for key in high_rep:
+        if not model.knows(key):
+            continue
+        low, mid, high = (math.exp(v) for v in model.forecast(key, today).quantiles(np.array([0.1, 0.5, 0.9])))
+        out[key] = {"date": today, "e1rm": round(mid, 1), "low": round(low, 1), "high": round(high, 1)}
+    return out
+
+
 def diet_link(user: User, profile: TrainingProfile, today: date) -> dict:
     kind, rate = DIET_FOR_GOAL[profile.goal]
     stage = stages.current(user, today)
@@ -160,6 +187,14 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
     logged_days = sorted({r.performed_on for rows in sets.values() for r in rows})
     done_before_today = len([d for d in logged_days if d < today])
     kit = EQUIPMENT_INCLUDES[profile.equipment]
+    reps = TARGET_REPS[profile.goal]
+    high_rep = {
+        p.exercise.key: reps + p.rir > performance.HIGH_REPS
+        for s in program.sessions
+        for p in s.exercises
+        if p.exercise.loaded
+    }
+    forecasts = performance_forecasts(sets, high_rep, today)
     sessions = []
     for s in program.sessions:
         items = []
@@ -187,6 +222,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                     "last": history[-1] if history else None,
                     "logged_today": next((h for h in history if h["date"] == today), None),
                     "e1rm": trend[-1] if trend else None,
+                    "forecast": forecasts.get(ex.key),
                     "alternatives": [
                         {"key": e.key, "name": e.name}
                         for e in EXERCISES

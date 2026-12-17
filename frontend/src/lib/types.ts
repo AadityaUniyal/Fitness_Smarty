@@ -410,6 +410,8 @@ export interface PlannedExercise {
   last: LoggedSession | null;
   logged_today: LoggedSession | null;
   e1rm: StrengthPoint | null;
+  /** Performance model: today's one-rep max, median and 80% range (null before 5 sessions). */
+  forecast?: StrengthPoint | null;
   alternatives: { key: string; name: string }[];
 }
 

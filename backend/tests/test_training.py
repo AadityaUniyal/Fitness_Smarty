@@ -206,3 +206,25 @@ def test_rir_calibration():
     assert estimate_rir_bias(logs) == -1.0
     states = track_calibrated(logs)
     assert len(states) == 1
+
+
+def test_performance_forecast_appears_after_five_sessions(client, onboarded):
+    _setup(client, onboarded)
+    program = client.get("/api/training/program", headers=onboarded).json()
+    first = next(x for x in program["sessions"][0]["exercises"] if x["loaded"])
+    assert first["forecast"] is None
+    for i in range(5):
+        day = (date.today() - timedelta(days=12 - 2 * i)).isoformat()
+        sets = [{"weight_kg": 60 + 2.5 * i, "reps": 10, "rir": 2}, {"weight_kg": 60 + 2.5 * i, "reps": 9, "rir": 1}]
+        r = client.put(
+            "/api/training/sets",
+            headers=onboarded,
+            json={"performed_on": day, "exercise_key": first["key"], "sets": sets},
+        )
+        assert r.status_code == 200
+        program = client.get("/api/training/program", headers=onboarded).json()
+        x = next(e for e in program["sessions"][0]["exercises"] if e["key"] == first["key"])
+        assert (x["forecast"] is None) == (i < 4)
+    f = x["forecast"]
+    assert f["low"] < f["e1rm"] < f["high"]
+    assert f["e1rm"] == pytest.approx(epley(70, 12), rel=0.1)

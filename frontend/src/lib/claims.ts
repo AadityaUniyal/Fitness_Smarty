@@ -61,6 +61,10 @@ export const ENGINEERING: { title: string; body: string }[] = [
     body: 'Where your weight should be each week for 8 weeks, with a band 8 in 10 weigh-ins should land in. On 500 fresh simulated users the band held 83% of later weigh-ins and beat simply extending the weigh-in trend.',
   },
   {
+    title: 'A strength model that knows its error',
+    body: 'A fitness-fatigue state-space model over all your lifts: per-person coefficients from a population prior, Student-t forecasts and averaging over fatigue time constants. On 1,000 fresh simulated lifters per scenario it cut forecast error by about 20% and its 80% range held 77%. Its fatigue readout failed its test, so it stays off.',
+  },
+  {
     title: 'Offline-first logging',
     body: 'Meals are written to an IndexedDB outbox first and sent with a client-generated id. The server stores each id once per user, so retries after a dropped connection never double-log a meal.',
   },

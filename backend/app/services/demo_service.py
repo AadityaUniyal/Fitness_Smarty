@@ -3,12 +3,15 @@
 A portfolio visitor can't log 4 weeks of food before the adaptive coach has anything to say, so
 the demo account gets 8 weeks from the coach simulator (app.coach.simulate.demo_history). The
 simulator only produces daily calorie totals; here each day's total is spread across a typical
-Indian day of meals from the real food catalog, scaled to match. Everything shown in the demo is
-labelled as simulated in the UI.
+Indian day of meals from the real food catalog, scaled to match. It also gets a gym plan with 8 weeks
+of simulated sets, so the trainer's charts and performance forecasts have something to show. Everything
+shown in the demo is labelled as simulated in the UI.
 """
 
 from __future__ import annotations
 
+import math
+import random
 import secrets
 from datetime import UTC, date, datetime, timedelta
 
@@ -16,9 +19,12 @@ from sqlalchemy.orm import Session
 
 from app.auth import hash_password
 from app.coach import demo_history
-from app.models import LogEntry, User, WeightEntry
+from app.models import LogEntry, TrainingProfile, User, WeightEntry, WorkoutSet
 from app.nutrition.catalog import FoodRecord, get_catalog
 from app.services.coach_service import target_for_week, week_start
+from app.training.program import build_program
+from app.training.service import TARGET_REPS
+from app.training.strength import autoregulate, load_for, round_to
 
 DEMO_WEEKS = 8
 DEMO_TTL = timedelta(hours=24)
@@ -102,6 +108,81 @@ def _day_entries(
     return entries
 
 
+# Training goal that matches the simulated eating goal, so the trainer's diet link agrees.
+TRAINING_FOR_DIET = {"lose": "fat_loss", "maintain": "fitness", "gain": "muscle"}
+TRAINING_DAYS = (0, 2, 4)  # Monday, Wednesday, Friday
+
+
+def _demo_training(db: Session, user: User, today: date, seed: int = 11) -> None:
+    """A gym plan and 8 weeks of simulated sets: loads from the app's RIR rule, gradual gains, readiness swings,
+    some short-lived fatigue after big sessions and reps-in-reserve reports that are off by about a rep."""
+    goal = TRAINING_FOR_DIET.get(user.goal_kind or "", "fitness")
+    db.add(
+        TrainingProfile(
+            user_id=user.id,
+            goal=goal,
+            experience="intermediate",
+            days_per_week=3,
+            session_minutes=60,
+            equipment="gym",
+            avoid=[],
+            swaps={},
+        )
+    )
+    program = build_program(goal, "intermediate", 3, 60, "gym")
+    rng = random.Random(seed)
+    reps = TARGET_REPS[goal]
+    strength: dict[str, float] = {}
+    last_first: dict[str, tuple[float, int]] = {}
+    recent: list[tuple[date, int]] = []  # (day, sets done) for the fatigue swing
+    day = today - timedelta(days=DEMO_WEEKS * 7)
+    n = 0
+    while day < today:
+        if day.weekday() in TRAINING_DAYS:
+            session = program.sessions[n % len(program.sessions)]
+            readiness = rng.gauss(0, 0.025)
+            fatigue = sum(0.004 * sets * math.exp(-(day - d).days / 3) for d, sets in recent)
+            done = 0
+            for p in session.exercises:
+                ex = p.exercise
+                key = ex.key
+                if key not in strength:
+                    strength[key] = math.log(rng.uniform(35, 90)) if ex.loaded else rng.uniform(12, 20)
+                if ex.loaded:
+                    strength[key] += 0.006 * math.exp(-n / 40)
+                    cap = strength[key] + readiness - fatigue
+                    if key in last_first:
+                        weight = autoregulate(*last_first[key], p.rir, ex.increment_kg)
+                    else:
+                        weight = round_to(load_for(math.exp(strength[key]), reps, p.rir), ex.increment_kg)
+                for j in range(p.sets):
+                    if ex.loaded:
+                        to_failure = math.floor(30 * (math.exp(cap - 0.03 * j) / weight - 1))
+                    else:
+                        to_failure = round(strength[key] * (1 + readiness - fatigue) * (1 - 0.08 * j))
+                    r = min(reps, max(1, to_failure))
+                    rir = max(0, min(10, round(to_failure - r + rng.gauss(0, 1))))
+                    if j == 0 and ex.loaded:
+                        last_first[key] = (weight, rir)
+                    db.add(
+                        WorkoutSet(
+                            user_id=user.id,
+                            performed_on=day,
+                            exercise_key=key,
+                            set_index=j,
+                            weight_kg=weight if ex.loaded else None,
+                            reps=r,
+                            rir=rir,
+                        )
+                    )
+                    done += 1
+                if not ex.loaded:
+                    strength[key] += 0.1
+            recent.append((day, done))
+            n += 1
+        day += timedelta(days=1)
+
+
 def create_demo_user(db: Session, today: date) -> User:
     remove_expired_demo_users(db)
     history = demo_history(seed=7, weeks=DEMO_WEEKS, start=today - timedelta(days=DEMO_WEEKS * 7))
@@ -128,6 +209,7 @@ def create_demo_user(db: Session, today: date) -> User:
         db.add_all(_day_entries(user.id, day, kcal, DAY_TEMPLATES[i % len(DAY_TEMPLATES)], foods))
     # Today's breakfast, so the Today screen isn't empty; the rest of the day is left for the visitor.
     db.add_all(_day_entries(user.id, today, None, DAY_TEMPLATES[0][:1], foods))
+    _demo_training(db, user, today)
     db.commit()
 
     # Replay the weekly check-ins so the history chart shows how the coach adapted.

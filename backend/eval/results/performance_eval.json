@@ -1,0 +1,350 @@
+{
+  "split": "fresh",
+  "first_seed": 50000,
+  "results": [
+    {
+      "scenario": "main",
+      "forecasts_per_lifter": 68.2,
+      "readout": {
+        "mean_x100": 2.1,
+        "spearman": 0.558
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.03029,
+          "cover80": 0.77296,
+          "median_err": 0.03926
+        },
+        "trend_t": {
+          "crps": 0.03047,
+          "cover80": 0.775,
+          "median_err": 0.03935
+        },
+        "kalman": {
+          "crps": 0.03802,
+          "cover80": 0.98556,
+          "median_err": 0.04331
+        },
+        "last": {
+          "crps": 0.03718,
+          "cover80": 0.7837,
+          "median_err": 0.04867
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.7966,
+        "low": 0.7904,
+        "high": 0.8032
+      },
+      "R_trend_t": {
+        "ratio": 0.8015,
+        "low": 0.7951,
+        "high": 0.8078
+      },
+      "ffss_over_trend_t": {
+        "ratio": 0.994,
+        "low": 0.9916,
+        "high": 0.9962
+      }
+    },
+    {
+      "scenario": "no_fatigue",
+      "forecasts_per_lifter": 68.3,
+      "readout": {
+        "mean_x100": 0.74
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.02974,
+          "cover80": 0.77699,
+          "median_err": 0.0384
+        },
+        "trend_t": {
+          "crps": 0.02947,
+          "cover80": 0.77851,
+          "median_err": 0.03798
+        },
+        "kalman": {
+          "crps": 0.03797,
+          "cover80": 0.98553,
+          "median_err": 0.04376
+        },
+        "last": {
+          "crps": 0.03678,
+          "cover80": 0.78512,
+          "median_err": 0.04831
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.7835,
+        "low": 0.7773,
+        "high": 0.79
+      },
+      "R_trend_t": {
+        "ratio": 0.7762,
+        "low": 0.7697,
+        "high": 0.7824
+      },
+      "ffss_over_trend_t": {
+        "ratio": 1.0094,
+        "low": 1.0082,
+        "high": 1.0106
+      }
+    },
+    {
+      "scenario": "banister",
+      "forecasts_per_lifter": 68.2,
+      "readout": {
+        "mean_x100": 2.928,
+        "spearman": 0.716
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.03029,
+          "cover80": 0.76884,
+          "median_err": 0.03894
+        },
+        "trend_t": {
+          "crps": 0.03132,
+          "cover80": 0.76788,
+          "median_err": 0.04032
+        },
+        "kalman": {
+          "crps": 0.03831,
+          "cover80": 0.98159,
+          "median_err": 0.0441
+        },
+        "last": {
+          "crps": 0.03819,
+          "cover80": 0.78397,
+          "median_err": 0.05005
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.7909,
+        "low": 0.7843,
+        "high": 0.797
+      },
+      "R_trend_t": {
+        "ratio": 0.8177,
+        "low": 0.8113,
+        "high": 0.8237
+      },
+      "ffss_over_trend_t": {
+        "ratio": 0.9672,
+        "low": 0.9638,
+        "high": 0.9708
+      }
+    },
+    {
+      "scenario": "noisy_rir",
+      "forecasts_per_lifter": 68.1,
+      "readout": {
+        "mean_x100": 1.806,
+        "spearman": 0.511
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.03546,
+          "cover80": 0.76123,
+          "median_err": 0.03788
+        },
+        "trend_t": {
+          "crps": 0.03562,
+          "cover80": 0.76103,
+          "median_err": 0.03814
+        },
+        "kalman": {
+          "crps": 0.04103,
+          "cover80": 0.96796,
+          "median_err": 0.04086
+        },
+        "last": {
+          "crps": 0.04483,
+          "cover80": 0.77853,
+          "median_err": 0.05249
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.8644,
+        "low": 0.8591,
+        "high": 0.8694
+      },
+      "R_trend_t": {
+        "ratio": 0.8682,
+        "low": 0.8632,
+        "high": 0.8734
+      },
+      "ffss_over_trend_t": {
+        "ratio": 0.9956,
+        "low": 0.9938,
+        "high": 0.9974
+      }
+    },
+    {
+      "scenario": "rir_bias",
+      "forecasts_per_lifter": 68.1,
+      "readout": {
+        "mean_x100": 2.241,
+        "spearman": 0.573
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.02775,
+          "cover80": 0.779,
+          "median_err": 0.04675
+        },
+        "trend_t": {
+          "crps": 0.02802,
+          "cover80": 0.78021,
+          "median_err": 0.04648
+        },
+        "kalman": {
+          "crps": 0.03648,
+          "cover80": 0.98911,
+          "median_err": 0.05286
+        },
+        "last": {
+          "crps": 0.03284,
+          "cover80": 0.7958,
+          "median_err": 0.05233
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.7606,
+        "low": 0.754,
+        "high": 0.7672
+      },
+      "R_trend_t": {
+        "ratio": 0.7681,
+        "low": 0.762,
+        "high": 0.7744
+      },
+      "ffss_over_trend_t": {
+        "ratio": 0.9902,
+        "low": 0.9877,
+        "high": 0.9927
+      }
+    },
+    {
+      "scenario": "breaks",
+      "forecasts_per_lifter": 68.2,
+      "readout": {
+        "mean_x100": 1.752,
+        "spearman": 0.72
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.03106,
+          "cover80": 0.77582,
+          "median_err": 0.03935
+        },
+        "trend_t": {
+          "crps": 0.03153,
+          "cover80": 0.7765,
+          "median_err": 0.03981
+        },
+        "kalman": {
+          "crps": 0.03847,
+          "cover80": 0.99035,
+          "median_err": 0.04082
+        },
+        "last": {
+          "crps": 0.03781,
+          "cover80": 0.78687,
+          "median_err": 0.04925
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.8074,
+        "low": 0.8005,
+        "high": 0.8142
+      },
+      "R_trend_t": {
+        "ratio": 0.8196,
+        "low": 0.813,
+        "high": 0.826
+      },
+      "ffss_over_trend_t": {
+        "ratio": 0.9851,
+        "low": 0.9825,
+        "high": 0.9876
+      }
+    },
+    {
+      "scenario": "constant_volume",
+      "forecasts_per_lifter": 74.9,
+      "readout": {
+        "mean_x100": 1.753,
+        "spearman": 0.568
+      },
+      "summary": {
+        "ffss": {
+          "crps": 0.0297,
+          "cover80": 0.77468,
+          "median_err": 0.03818
+        },
+        "trend_t": {
+          "crps": 0.02981,
+          "cover80": 0.7776,
+          "median_err": 0.0382
+        },
+        "kalman": {
+          "crps": 0.03737,
+          "cover80": 0.98621,
+          "median_err": 0.04228
+        },
+        "last": {
+          "crps": 0.03673,
+          "cover80": 0.78491,
+          "median_err": 0.04803
+        }
+      },
+      "R_ffss": {
+        "ratio": 0.7947,
+        "low": 0.7882,
+        "high": 0.801
+      },
+      "R_trend_t": {
+        "ratio": 0.7976,
+        "low": 0.7914,
+        "high": 0.8037
+      },
+      "ffss_over_trend_t": {
+        "ratio": 0.9964,
+        "low": 0.9945,
+        "high": 0.9984
+      }
+    }
+  ],
+  "model_sha256": "a0f7b07305495ad3cf5ef7020384a68bf7a30848e53ce8cde3d5d5cef186a067",
+  "script_sha256": "779f725e7e416cc4495bb03483ebc91ce852d893dac75fb484ccab2e384028b9",
+  "commit": "2b3ee2f",
+  "dirty": true,
+  "decision": {
+    "ffss_checks": {
+      "1 main: R(ffss) <= 0.97 and CI upper < 1": true,
+      "2 main: ffss 80% coverage in 75-85%": true,
+      "3 no_fatigue: CI upper of R(ffss) <= 1.01": true,
+      "3 noisy_rir: CI upper of R(ffss) <= 1.01": true,
+      "3 rir_bias: CI upper of R(ffss) <= 1.01": true,
+      "3 breaks: CI upper of R(ffss) <= 1.01": true,
+      "3 constant_volume: CI upper of R(ffss) <= 1.01": true,
+      "4 main: ffss beats trend_t (CI upper < 1)": true
+    },
+    "trend_t_checks": {
+      "1 main: R(trend_t) <= 0.97 and CI upper < 1": true,
+      "2 main: trend_t 80% coverage in 75-85%": true,
+      "3 no_fatigue: CI upper of R(trend_t) <= 1.01": true,
+      "3 noisy_rir: CI upper of R(trend_t) <= 1.01": true,
+      "3 rir_bias: CI upper of R(trend_t) <= 1.01": true,
+      "3 breaks: CI upper of R(trend_t) <= 1.01": true,
+      "3 constant_volume: CI upper of R(trend_t) <= 1.01": true
+    },
+    "readout_checks": {
+      "5 main: Spearman(readout, true fatigue) >= 0.3": true,
+      "5 no_fatigue: mean readout within +/-0.5% ": false
+    },
+    "ship": "ffss forecasts, no fatigue readout"
+  }
+}

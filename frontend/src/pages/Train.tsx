@@ -494,6 +494,12 @@ function ExerciseCard({
         </strong>
         {x.prescription.reason}
       </p>
+      {x.forecast && (
+        <p className="mt-2 text-sm text-muted">
+          <span className="font-semibold text-blue">Forecast today:</span> about {x.forecast.e1rm} kg 1RM, 8 in 10
+          sessions land between {x.forecast.low} and {x.forecast.high} kg. From your past sessions on every lift.
+        </p>
+      )}
       <p className="mt-2 text-sm text-muted">Form: {x.cue}</p>
 
       <table className="mt-3 text-[15px]">

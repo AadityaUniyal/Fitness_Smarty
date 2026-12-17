@@ -37,8 +37,9 @@ The previous version of this project (v1) is kept on the
 - **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
   later, along with experience, days a week, session length and kit, and Smarty builds a week of workouts
   from a 36-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Log each set's
-  weight, reps and reps in reserve; the next load follows from how hard the last session was, and a Kalman
-  filter charts estimated strength. Rate exercises after a session; marking `"pain"` immediately adds the
+  weight, reps and reps in reserve; the next load follows from how hard the last session was, a Kalman
+  filter charts estimated strength, and after five sessions a personal performance model forecasts today's
+  one-rep max on each lift with an 80% range. Rate exercises after a session; marking `"pain"` immediately adds the
   exercise to your `avoid` list. The aim can set the eating goal too (slow gain for muscle, about 0.5 kg a
   week loss for fat loss), except during pregnancy or breastfeeding.
 - **Activity, cardio, sleep & water:** quick daily check-ins (offline-queued via outbox + `Idempotency-Key`)
@@ -71,6 +72,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Meal planner | 69.8% of simulated plans meet the targets; vegetarian 50%, always short on protein | Good for non-vegetarians; vegetarian high-protein targets usually can't be met from the food table |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
+| Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
 | Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site | Solid for a student project |
 
 **Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
@@ -363,6 +365,59 @@ for 2–3 full-body days for beginners, and the Schoenfeld, Ogborn and Krieger m
 muscle (dose-response resolved up to about 10 sets). Rep ranges, rest times and reserve targets are common
 coaching defaults, not study findings.
 
+### Personal performance model (simulation, 1,000 fresh lifters per scenario)
+
+Forecasts the next session's estimated one-rep max on every lift, with a full predictive distribution. It is
+a **fitness–fatigue state-space model** over all of a person's lifts at once
+([backend/app/training/performance.py](backend/app/training/performance.py)):
+
+- a local linear trend per lift, plus Banister's two training terms: **fitness** (every hard set, decaying over
+  21 days) raises performance, and **fatigue** (that lift's own hard sets and all hard sets, decaying over a
+  few days) lowers it;
+- each person's fitness and fatigue coefficients live in the same Kalman state as the trends, with a
+  **population prior** (hierarchical: fitted across development lifters by empirical Bayes, with the prior
+  SDs chosen by type-II maximum likelihood), so the posterior is exact for a given time constant;
+- the noise scale is learned per person with a conjugate inverse-gamma prior, so forecasts are **Student-t**
+  and stay wide until there are a few sessions;
+- the fatigue time constant (2, 4, 7 or 12 days, or no fatigue) is **averaged by marginal likelihood**
+  (Bayesian model averaging), not picked by hand.
+
+The test plan, including the ship rule, was committed before any model code existed
+([backend/eval/PERFORMANCE_PROTOCOL.md](backend/eval/PERFORMANCE_PROTOCOL.md)). Simulated lifters do 30
+full-body sessions; the main simulator's fatigue is delayed and saturating, deliberately **not** the model's
+form. Score: CRPS, which rewards sharp forecasts only when they are calibrated (log units × 100, lower is
+better), compared with the tracker the app already had.
+
+| Scenario | This model | No fatigue term | Old tracker | Last value | Model / old tracker (95% CI) | 80% range held |
+|---|---|---|---|---|---|---|
+| Main | **3.03** | 3.05 | 3.80 | 3.72 | 0.797 (0.790–0.803) | 77% (old: 99%) |
+| No fatigue at all | 2.97 | **2.95** | 3.80 | 3.68 | 0.783 (0.777–0.790) | 78% |
+| Fatigue in the model's own form | **3.03** | 3.13 | 3.83 | 3.82 | 0.791 (0.784–0.797) | 77% |
+| Noisy reserve reports | **3.55** | 3.56 | 4.10 | 4.48 | 0.864 (0.859–0.869) | 76% |
+| Reserve under-reported by 1 | **2.77** | 2.80 | 3.65 | 3.28 | 0.761 (0.754–0.767) | 78% |
+| Frequent breaks | **3.11** | 3.15 | 3.85 | 3.78 | 0.807 (0.800–0.814) | 78% |
+| Same volume every session | **2.97** | 2.98 | 3.74 | 3.67 | 0.795 (0.788–0.801) | 77% |
+
+What this does and doesn't show:
+
+- **About 20% lower forecast error than the old tracker in every scenario, and honest ranges:** the old
+  tracker's 80% range held 97–99% of sessions because it assumed too much noise; this model's holds 76–78%.
+  Most of the gain comes from learning each person's noise level, which the ablation without the fatigue
+  term shares.
+- **The fatigue term adds a small, real gain** (0.6% on main, 3.3% when fatigue follows the model's own form)
+  and costs 0.9% when there is no fatigue at all.
+- **The fatigue readout does not ship.** Its estimate tracks the simulator's true fatigue (rank correlation
+  0.56 on main), but for lifters with no fatigue it still reports about 0.7%, because the population prior
+  pulls everyone toward the average. That failed the pre-registered ±0.5% bound, so the app shows forecasts
+  only and never says "fatigue is costing you X%".
+- Three changes were made on development data before the fresh run and are logged in the protocol. The
+  first version's "fatigue" channel helped most when there was no fatigue: it was absorbing the benefit of
+  training. Adding the fitness term fixed that, and the readout check was added then.
+- Everything is simulated by the same person who wrote the model, and the population prior comes from
+  simulated lifters. With real logs the prior should be refitted, and the numbers could differ.
+
+Full report: [backend/eval/results/performance_eval.md](backend/eval/results/performance_eval.md).
+
 ### API latency
 
 - **In-process API benchmark** ([backend/eval/bench_api.py](backend/eval/bench_api.py), 100 requests each):
@@ -509,6 +564,7 @@ python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer prog
 python -m eval.run_planner_eval --set fresh    # daily meal planner vs exact vs logged days (needs scipy)
 python -m eval.retime_planner --checkpoint eval/data/planner_fresh_<commit>.jsonl  # planner time, quiet machine
 python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
+python -m eval.run_performance_eval --set fresh   # performance model (--set dev; --fit-prior for the prior)
 python -m eval.run_activity_coach_eval --set fresh # activity-aware TDEE covariate
 python -m eval.bench_api                       # API p50/p95 latency benchmark
 
@@ -533,7 +589,7 @@ backend/
     her/            Sakhi: 18+ check, ICMR-NIN requirements, nutrient summary, food suggestions (solvers);
                     routers/her.py stores the encrypted cycle vault (compare-and-swap, ciphertext only)
     training/       exercise library, program builder, Kalman strength tracker (+ RIR bias calibration),
-                    RIR rule, program view
+                    RIR rule, fitness-fatigue performance model, program view
     telemetry.py    request & ML-inference latency/version tracking (/metrics)
     idempotency.py  shared client_id / Idempotency-Key deduplication
     planner/        daily meal planner: plannable foods, NumPy search, plans and adherence
