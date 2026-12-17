@@ -123,4 +123,21 @@ with the shipped RIR rule. This evaluation says nothing about prescriptions.
 
 ## Deviations
 
-None yet.
+All three were made on the development split, before the fresh split was run. None loosens the ship rule.
+
+1. **Fitness term and a readout check (17 December 2026).** On development data the "fatigue" channel helped
+   *more* in the no_fatigue scenario than in main, and its readout was negative for 90% of no-fatigue lifters.
+   It was measuring the net effect of recent training. The simulator's gains come per session, which a
+   calendar trend can't follow. So every variant gets Banister's positive fitness term: all hard sets, decayed
+   over 21 days, with a coefficient learned like the fatigue ones. `trend_t` keeps the fitness term and drops
+   only the fatigue channel, so rule 4 now tests fatigue beyond fitness. A new rule gates the readout only:
+   5. main: the rank correlation between ffss's fatigue readout and the simulator's true fatigue cost, over
+      all scored forecasts, is at least 0.3; and no_fatigue: the mean readout is within ±0.5%.
+   If 1–4 pass and 5 fails, ffss forecasts ship without the readout.
+2. **Prior SDs by type-II maximum likelihood.** The moment estimate of the between-lifter SD of the k's came
+   out below zero (30 sessions can't show how lifters differ) and stopped at an arbitrary floor. The SDs are
+   instead chosen from 0.0025–0.08 to maximise the summed marginal likelihood of the development lifters. The
+   means are still the average per-lifter posterior under a vague prior.
+3. **Observation unchanged.** I checked whether the best-of-session observation inflates on high-volume days
+   (it would mimic fatigue). It does not in this simulator: later sets are weaker, which cancels the extra
+   chances. The observation stays the best set, as written.
