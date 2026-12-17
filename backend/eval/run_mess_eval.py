@@ -1,7 +1,7 @@
 """Evaluate mess mode as fixed in eval/MESS_PROTOCOL.md.
 
     python -m eval.run_mess_eval --set dev     # development: seeds 0-199, prints, writes nothing
-    python -m eval.run_mess_eval --set fresh   # held-out: seeds 30,000-30,999, writes results/mess_eval.*
+    python -m eval.run_mess_eval --set fresh   # held-out: seeds 31,000-31,999, writes results/mess_eval.*
 
 Methods: the scaled thali (every served dish at one portion, scaled to the calorie target), the planner on the menu
 with add-ons at the snack only, and the planner on the menu with add-ons at every meal (what ships). Menus are drawn
@@ -25,7 +25,7 @@ from app.planner.service import MESS_MEALS, build_mess_problem
 from eval import run_planner_eval as v1
 from eval.run_planner_v2_eval import height_cm
 
-SEED_SETS = {"dev": range(0, 200), "fresh": range(30_000, 31_000)}
+SEED_SETS = {"dev": range(0, 200), "fresh": range(31_000, 32_000)}  # deviation 1: run 2
 RESULTS = Path(__file__).resolve().parent / "results"
 
 BREAKFAST_BASES = ["BFP045", "BFP043", "ASC097", "ASC098", "USDA172688", "ASC144"]  # poha .. idli
@@ -177,9 +177,9 @@ def write_markdown(s: dict, path: Path) -> None:
     lines = [
         "# Mess mode: fresh simulation results",
         "",
-        f"{s['n']} simulated students ({s['n_veg']} vegetarian; seeds 30,000-30,999), evaluated at commit "
-        f"`{s['commit']}`. Protocol: [MESS_PROTOCOL.md](../MESS_PROTOCOL.md). Success = kcal within 5%, protein at "
-        "least 90% and fat at most 115% of target. Menus are simulated, not surveyed.",
+        f"{s['n']} simulated students ({s['n_veg']} vegetarian; seeds 31,000-31,999, run 2 after deviation 1), "
+        f"evaluated at commit `{s['commit']}`. Protocol: [MESS_PROTOCOL.md](../MESS_PROTOCOL.md). Success = kcal "
+        "within 5%, protein at least 90% and fat at most 115% of target. Menus are simulated, not surveyed.",
         "",
         "| Method | All | Vegetarian | Non-vegetarian |",
         "|---|---|---|---|",

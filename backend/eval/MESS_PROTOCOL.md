@@ -57,3 +57,20 @@ Reported: success overall and by diet; protein as a share of target; add-ons per
 3. The planner's p95 time for menu + add-ons is at most 500 ms.
 
 Whatever the result, it is reported as measured, including if mess mode fails.
+
+## Deviation 1 (17 December 2026, after the first fresh run)
+
+**What happened.** The first fresh run (seeds 30,000–30,999, commit `5f3cad0`) passed every rule: menu + add-ons
+96.6%, scaled thali 1.5%, add-ons at the snack only 75.0%. Its report is kept as
+[results/mess_eval_run1.md](results/mess_eval_run1.md). But a plan made in the app for a 173 g protein target
+put curd at three meals (825 g) and hung curd at two (600 g), about 1.4 kg in a day. The success measure only
+checks calories, protein and fat, so it counted plans no student would eat. Add-ons could repeat across meals
+and go up to two portions each.
+
+**Change.** Each add-on is offered at one meal only, with a cap, so none can appear twice in a day: milk at
+breakfast (up to 1½ glasses), boiled eggs at breakfast (up to 3 eggs, non-vegetarians), curd at lunch (one
+katori), and banana (up to 2), peanuts, moong sprouts and hung curd (one katori each) at the snack. The snack
+still takes at most two foods. "Add-ons at the snack only" keeps only the snack ones.
+
+**Re-run.** Development seeds 0–199 again, then new fresh seeds 31,000–31,999, run once, with the same three
+ship rules. Both fresh results are reported. The first run's numbers are not the result for the shipped rule.

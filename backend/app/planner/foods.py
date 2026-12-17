@@ -111,13 +111,14 @@ PLANNABLE: tuple[Plannable, ...] = (
 # Mess mode (eval/MESS_PROTOCOL.md): things a hostel student can keep in their room or buy nearby, offered next to
 # what the mess served. The snack in mess mode is planned from these only.
 ADDONS: tuple[Plannable, ...] = (
-    Plannable("USDA171284", "1 katori", KATORI, "side", (BREAKFAST, LUNCH, SNACK, DINNER)),  # curd
-    Plannable("USDA171265", "1 glass", 250.0, "drink", (BREAKFAST, SNACK, DINNER)),  # milk
-    Plannable("USDA173944", "1 banana", 118.0, "fruit", (BREAKFAST, SNACK)),
-    Plannable("USDA173806", "1 handful", 30.0, "snack", (BREAKFAST, SNACK), max_level=1.0),  # peanuts
-    Plannable("USDA169957", "1 bowl", 100.0, "snack", (SNACK,)),  # moong sprouts
-    Plannable("USDA170894", "1 katori", KATORI, "side", (BREAKFAST, SNACK)),  # hung curd, nonfat
-    Plannable("USDA173424", "2 boiled eggs", 100.0, "main", MEALS, max_level=1.5, veg=False),
+    # One meal each, with a cap, so no add-on appears twice in a day (eval/MESS_PROTOCOL.md, deviation 1).
+    Plannable("USDA171265", "1 glass", 250.0, "drink", (BREAKFAST,), max_level=1.5),  # milk
+    Plannable("USDA173424", "2 boiled eggs", 100.0, "main", (BREAKFAST,), max_level=1.5, veg=False),
+    Plannable("USDA171284", "1 katori", KATORI, "side", (LUNCH,), max_level=1.0),  # curd
+    Plannable("USDA173944", "1 banana", 118.0, "fruit", (SNACK,)),
+    Plannable("USDA173806", "1 handful", 30.0, "snack", (SNACK,), max_level=1.0),  # peanuts
+    Plannable("USDA169957", "1 bowl", 100.0, "snack", (SNACK,), max_level=1.0),  # moong sprouts
+    Plannable("USDA170894", "1 katori", KATORI, "side", (SNACK,), max_level=1.0),  # hung curd, nonfat
 )
 
 # Roles for foods a person logged that are not in PLANNABLE, guessed from the catalog name. Anything else is

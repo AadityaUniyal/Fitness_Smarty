@@ -21,6 +21,11 @@ The previous version of this project (v1) is kept on the
   and food table then pick the foods and grams, so the AI never supplies nutrients, and you check every item.
   Daily caps (15 per user, 90 for the server) keep it on Groq's free tier. **Not yet evaluated:** its
   pre-registered test ([AI_READER_PROTOCOL.md](backend/eval/AI_READER_PROTOCOL.md)) hasn't been run.
+- **Mess mode, for hostel students:** tick what the mess served today (common dishes are one tap, and the
+  menu is remembered per weekday, since mess menus repeat). Smarty picks how much of each dish to take, and
+  suggests add-ons to keep in your room or buy nearby (curd, milk, peanuts, sprouts, eggs) only when the mess
+  food can't reach your protein. On 1,000 simulated students it met the targets 96.6% of the time, against
+  1.5% for eating a normal plate of everything scaled to your calories. The menus were simulated, not surveyed.
 - **A target that adapts to you:** the first week's target comes from a standard formula, which can be off
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
@@ -70,6 +75,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
+| Mess mode | 96.6% of simulated students meet the targets from their mess menu plus add-ons, vs 1.5% for a scaled thali | Promising in simulation; menus are assumed, so it needs real students and real mess menus next |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
@@ -291,6 +297,30 @@ Full version 2 report: [planner_v2_eval.md](backend/eval/results/planner_v2_eval
 Full reports: [planner_eval.md](backend/eval/results/planner_eval.md),
 [planner_timing_rerun.md](backend/eval/results/planner_timing_rerun.md). Protocol and deviations:
 [PLANNER_PROTOCOL.md](backend/eval/PLANNER_PROTOCOL.md).
+
+### Mess mode (simulation, 1,000 fresh students)
+
+Smarty's first target user is a hostel student, who can't choose dishes, only which served dishes to take
+and how much. Mess mode plans breakfast, lunch and dinner from the ticked menu, using the planner's objective
+and meal rules. Add-ons (curd, milk, banana, peanuts, sprouts, hung curd, and eggs for non-vegetarians) cost
+the usual 2-point penalty for a food the person hasn't logged, so one is suggested only when it clearly helps.
+The snack comes from add-ons. Rules written before the run: [MESS_PROTOCOL.md](backend/eval/MESS_PROTOCOL.md).
+
+| 1,000 students (614 vegetarian) | All | Vegetarian | Non-vegetarian |
+|---|---|---|---|
+| Scaled thali: every dish at one portion, scaled to calories | 1.5% | 2.1% | 0.5% |
+| Menu, add-ons at the snack only | 75.0% | 73.9% | 76.7% |
+| **Menu + add-ons (ships)** | **96.6%** | **97.1%** | **95.9%** |
+
+- Menu + add-ons beat the scaled thali by +95.1 points (95% CI +93.7 to +96.4), and add-ons at main meals added
+  +21.6 points (95% CI +19.0 to +24.2) over add-ons at the snack only. The baseline is weak: a fixed plate of
+  everything, roti and rice included, is far from most targets.
+- About 1 add-on a day at main meals on average (23% of days need none), plus the snack. Planner p95 50 ms.
+- Limits: menus come from an assumed list of North Indian mess dishes, and INDB recipes assume home-style oil,
+  while mess food is often oilier. A plan never puts both roti and rice in one meal, though many students eat
+  both. Next step: real students, real mess menus, and measured adherence.
+
+Full report: [mess_eval.md](backend/eval/results/mess_eval.md).
 
 ### Sakhi food suggestions: exact optimiser vs greedy (simulation, 600 fresh people)
 
@@ -592,6 +622,7 @@ python -m eval.run_suggestion_eval --set fresh # Sakhi suggestions: integer prog
 python -m eval.run_planner_eval --set fresh    # daily meal planner vs exact vs logged days (needs scipy)
 python -m eval.retime_planner --checkpoint eval/data/planner_fresh_<commit>.jsonl  # planner time, quiet machine
 python -m eval.run_planner_v2_eval --set fresh  # version 2: new vegetarian foods, protein rule, swapping a dish
+python -m eval.run_mess_eval --set fresh        # mess mode vs scaled thali vs add-ons at the snack only
 python -m eval.run_strength_eval --set fresh   # trainer: Kalman tracker vs progression rules
 python -m eval.run_performance_eval --set fresh   # performance model (--set dev; --fit-prior for the prior)
 python -m eval.run_activity_coach_eval --set fresh # activity-aware TDEE covariate

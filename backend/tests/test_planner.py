@@ -335,7 +335,9 @@ def test_mess_problem_uses_served_dishes_and_addons_only():
     assert problem.candidates["snack"] and all(c.addon for c in problem.candidates["snack"])
     assert "USDA173424" not in {c.key for m in problem.candidates.values() for c in m}  # no eggs for vegetarians
     non_veg, _ = build_mess_problem(t, MESS_MENU, False, foods, [])
-    assert "USDA173424" in {c.key for c in non_veg.candidates["lunch"]}
+    assert "USDA173424" in {c.key for c in non_veg.candidates["breakfast"]}
+    addon_meals = [c.key for m in non_veg.candidates.values() for c in m if c.addon]
+    assert len(addon_meals) == len(set(addon_meals))  # each add-on at one meal only
     snack_only, _ = build_mess_problem(t, MESS_MENU, True, foods, [], addons_at_meals=False)
     assert not any(c.addon for c in snack_only.candidates["lunch"])
     with pytest.raises(MenuError):
