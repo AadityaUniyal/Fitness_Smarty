@@ -1,0 +1,148 @@
+{
+  "n": 500,
+  "methods": {
+    "fixed": {
+      "in_band": 0.07,
+      "ci": [
+        0.0507597429450181,
+        0.09579718985191686
+      ],
+      "median_miss_points": 15.321926027815008,
+      "mean_lean_change_muscular_fit": 2.1538674230350745,
+      "unsafe_weeks": 0
+    },
+    "current": {
+      "in_band": 0.092,
+      "ci": [
+        0.06968272368045209,
+        0.12053873813617455
+      ],
+      "median_miss_points": 13.196295192964493,
+      "mean_lean_change_muscular_fit": 1.777842802687528,
+      "unsafe_weeks": 0
+    },
+    "weight_only": {
+      "in_band": 0.154,
+      "ci": [
+        0.12501068027834014,
+        0.188265363321054
+      ],
+      "median_miss_points": 9.39747522820616,
+      "mean_lean_change_muscular_fit": -0.512264828427596,
+      "unsafe_weeks": 0
+    },
+    "v3": {
+      "in_band": 0.184,
+      "ci": [
+        0.1524894793781606,
+        0.22032910379354043
+      ],
+      "median_miss_points": 9.643802948046963,
+      "mean_lean_change_muscular_fit": -0.6034648634831734,
+      "unsafe_weeks": 0
+    }
+  },
+  "by_look": {
+    "muscular": {
+      "fixed": 0.012422360248447204,
+      "current": 0.012422360248447204,
+      "weight_only": 0.08695652173913043,
+      "v3": 0.09937888198757763,
+      "n": 161
+    },
+    "fit": {
+      "fixed": 0.0,
+      "current": 0.0,
+      "weight_only": 0.032520325203252036,
+      "v3": 0.032520325203252036,
+      "n": 123
+    },
+    "slim": {
+      "fixed": 0.10526315789473684,
+      "current": 0.1118421052631579,
+      "weight_only": 0.11842105263157894,
+      "v3": 0.1513157894736842,
+      "n": 152
+    },
+    "strong": {
+      "fixed": 0.45454545454545453,
+      "current": 0.7272727272727273,
+      "weight_only": 0.7878787878787878,
+      "v3": 0.9696969696969697,
+      "n": 33
+    },
+    "healthy": {
+      "fixed": 0.06451612903225806,
+      "current": 0.0967741935483871,
+      "weight_only": 0.4838709677419355,
+      "v3": 0.5483870967741935,
+      "n": 31
+    }
+  },
+  "v3_vs_current": {
+    "difference": 0.092,
+    "ci": [
+      0.066,
+      0.118
+    ],
+    "only_current": 2,
+    "only_v3": 48,
+    "mcnemar_p": 2.2666313270747196e-12
+  },
+  "body": {
+    "4": {
+      "fm_mae": 2.1680930088740538,
+      "ffm_mae": 2.1148954100088053,
+      "bf_mae_points": 2.5950538337530458,
+      "bf_mae_points_measuring": 1.3858626560439524,
+      "deurenberg_bf_mae_points": 3.6805935311600515,
+      "coverage_80": 0.786
+    },
+    "8": {
+      "fm_mae": 1.9920178248328364,
+      "ffm_mae": 1.9600766150761793,
+      "bf_mae_points": 2.415553282979996,
+      "bf_mae_points_measuring": 1.0422003053448494,
+      "deurenberg_bf_mae_points": 3.7128601650009774,
+      "coverage_80": 0.762
+    },
+    "12": {
+      "fm_mae": 1.9116210254620978,
+      "ffm_mae": 1.9052473025571224,
+      "bf_mae_points": 2.3557491414444574,
+      "bf_mae_points_measuring": 0.9003480563092074,
+      "deurenberg_bf_mae_points": 3.7848171202110517,
+      "coverage_80": 0.792
+    },
+    "16": {
+      "fm_mae": 1.8357346581113465,
+      "ffm_mae": 1.8594865684928983,
+      "bf_mae_points": 2.2921810422532705,
+      "bf_mae_points_measuring": 0.7314590956657809,
+      "deurenberg_bf_mae_points": 3.8663534634081516,
+      "coverage_80": 0.788
+    }
+  },
+  "replan_ms": {
+    "median": 10.7827499978157,
+    "p95": 16.657000000122935
+  },
+  "sensitivity": {
+    "C=7": {
+      "current": 0.09,
+      "v3": 0.19
+    },
+    "C=14": {
+      "current": 0.094,
+      "v3": 0.17
+    },
+    "theta=0": {
+      "current": 0.08,
+      "v3": 0.16
+    },
+    "theta=1": {
+      "current": 0.1,
+      "v3": 0.202
+    }
+  }
+}
