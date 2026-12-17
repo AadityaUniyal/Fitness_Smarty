@@ -209,6 +209,8 @@ class TrainingProfile(Base):
     swaps: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)  # "template:pattern" -> exercise key
     split: Mapped[str] = mapped_column(String(12), default="auto", server_default="auto")  # program.SPLIT_STYLES
     weekdays: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)  # 0 = Monday; None = default spread
+    # split == "custom": [{"name": str, "exercises": [exercise keys]}], one per training day, in order
+    custom_days: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 

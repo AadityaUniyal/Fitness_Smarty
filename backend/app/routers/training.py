@@ -13,8 +13,8 @@ from app.models import ExerciseFeedback, TrainingProfile, User, WorkoutSet
 from app.routers.dates import client_today
 from app.schemas import ExerciseFeedbackIn, SessionSetsIn, SwapIn, TrainingProfileIn, TrainingProfileOut
 from app.services.coach_service import reset_current_target
-from app.training.exercises import BY_KEY, EXERCISES
-from app.training.service import DIET_FOR_GOAL, _sessions, program_view, strength_trend
+from app.training.exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
+from app.training.service import DIET_FOR_GOAL, _sessions, program_view, strength_trend, workout_log
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -41,6 +41,15 @@ def put_profile(
     unknown = [k for k in body.avoid if k not in BY_KEY]
     if unknown:
         raise HTTPException(422, f"Unknown exercises: {', '.join(unknown)}")
+    if body.custom_days:
+        kit = EQUIPMENT_INCLUDES[body.equipment]
+        keys = [k for d in body.custom_days for k in d.exercises]
+        unknown = sorted({k for k in keys if k not in BY_KEY})
+        if unknown:
+            raise HTTPException(422, f"Unknown exercises: {', '.join(unknown)}")
+        no_kit = sorted({BY_KEY[k].name for k in keys if BY_KEY[k].equipment not in kit})
+        if no_kit:
+            raise HTTPException(422, f"Your kit can't do: {', '.join(no_kit)}")
     profile = db.get(TrainingProfile, user.id)
     fields = body.model_dump(exclude={"sync_diet"})
     if profile is None:
@@ -49,6 +58,9 @@ def put_profile(
     else:
         for name, value in fields.items():
             setattr(profile, name, value)
+        if body.split == "custom":
+            # Swaps on a custom split point at day and position; after an edit those may be other exercises.
+            profile.swaps = {k: v for k, v in (profile.swaps or {}).items() if not k.startswith("custom")}
     if body.sync_diet and user.onboarded:
         stage = stages.current(user, today)
         if not (stage and stage.active):
@@ -192,6 +204,17 @@ def history(
         "sessions": _sessions(rows),
         "trend": strength_trend(rows) if BY_KEY[exercise].loaded else [],
     }
+
+
+@router.get("/log")
+def log(
+    weeks: int = Query(12, ge=1, le=52),
+    today: date = Depends(client_today),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Workout history: each training day, weekly sets per muscle and volume, and the week streak."""
+    return workout_log(db, user, _profile(db, user), today, weeks)
 
 
 @router.delete("/profile", status_code=status.HTTP_204_NO_CONTENT)

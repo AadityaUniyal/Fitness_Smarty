@@ -50,8 +50,10 @@ The previous version of this project (v1) is kept on the
 - **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
   later, along with experience, days a week, session length and kit, and Smarty builds a week of workouts
   from a 67-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Choose the split
-  (full body, upper/lower, push-pull-legs, or a bro split of one or two muscles a day) and the weekdays you
-  train; the week strip shows each day's session. Logged sets show a rough burn (3.5 METs, Compendium of
+  (full body, upper/lower, push-pull-legs, a bro split of one or two muscles a day, or build your own by naming
+  each day and picking its exercises) and the weekdays you train; the week strip shows each day's session. The
+  History tab shows a 12-week training calendar, a streak of full weeks, sets per week and per muscle against
+  your usual, and every session with its best set. Logged sets show a rough burn (3.5 METs, Compendium of
   Physical Activities), shown for interest only and never added back to the calorie target. Log each set's
   weight, reps and reps in reserve; the next load follows from how hard the last session was, a Kalman
   filter charts estimated strength, and after five sessions a personal performance model forecasts today's

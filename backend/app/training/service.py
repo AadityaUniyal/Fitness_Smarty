@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 import math
 from collections import defaultdict
 from datetime import date, timedelta
@@ -15,7 +16,16 @@ from app.models import CardioSession, TrainingProfile, User, WeightEntry, Workou
 
 from . import performance
 from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
-from .program import LEVEL, SCHEMES, SPLIT_LABELS, WORK_SECONDS_PER_SET, build_program, weekdays_for
+from .program import (
+    LEVEL,
+    SCHEMES,
+    SPLIT_LABELS,
+    SPLIT_STYLES,
+    WORK_SECONDS_PER_SET,
+    build_custom,
+    build_program,
+    weekdays_for,
+)
 from .strength import SetLog, autoregulate, track
 
 # Rep target inside each goal's range: the reps the load is prescribed for.
@@ -209,16 +219,27 @@ def diet_link(user: User, profile: TrainingProfile, today: date) -> dict:
 
 
 def program_view(db: Session, user: User, profile: TrainingProfile, today: date) -> dict:
-    program = build_program(
-        profile.goal,
-        profile.experience,
-        profile.days_per_week,
-        profile.session_minutes,
-        profile.equipment,
-        set(profile.avoid or []),
-        dict(profile.swaps or {}),
-        profile.split or "auto",
-    )
+    if profile.split == "custom" and profile.custom_days:
+        program = build_custom(
+            profile.goal,
+            profile.experience,
+            list(profile.custom_days),
+            profile.session_minutes,
+            profile.equipment,
+            set(profile.avoid or []),
+            dict(profile.swaps or {}),
+        )
+    else:
+        program = build_program(
+            profile.goal,
+            profile.experience,
+            profile.days_per_week,
+            profile.session_minutes,
+            profile.equipment,
+            set(profile.avoid or []),
+            dict(profile.swaps or {}),
+            profile.split if profile.split in SPLIT_STYLES else "auto",
+        )
     sets = _sets_by_exercise(db, user)
     kg = body_weight(db, user, today)
     weekdays = weekdays_for(profile.days_per_week, profile.weekdays)
@@ -313,4 +334,118 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         # The session planned for today's weekday, or null on a rest day.
         "today_day": next((s["day"] for s in sessions if s["weekday"] == today.weekday()), None),
         "kcal_today": training_kcal_on(db, user, today),
+    }
+
+
+def week_streak(session_days: set[date], planned: int, today: date) -> int:
+    """Weeks in a row (Monday to Sunday) with at least `planned` training days, counting back from this week.
+
+    This week counts once it reaches the plan; until then it doesn't break the streak, so the count starts from
+    last week."""
+
+    def monday(d: date) -> date:
+        return d - timedelta(days=d.weekday())
+
+    per_week: dict[date, int] = defaultdict(int)
+    for d in session_days:
+        if d <= today:
+            per_week[monday(d)] += 1
+    week = monday(today)
+    streak = 0
+    if per_week.get(week, 0) >= planned:
+        streak = 1
+    week -= timedelta(days=7)
+    while per_week.get(week, 0) >= planned:
+        streak += 1
+        week -= timedelta(days=7)
+    return streak
+
+
+def workout_log(db: Session, user: User, profile: TrainingProfile, today: date, weeks: int) -> dict:
+    """The last `weeks` weeks of training: each day's exercises and volume, weekly sets per muscle, the streak.
+
+    A set counts when it has reps. Volume is weight x reps over loaded sets. Secondary muscles count half a set,
+    as in the program's weekly sets. Calories use the latest weigh-in on or before each day."""
+    first_week = today - timedelta(days=today.weekday()) - timedelta(weeks=weeks - 1)
+    rows = db.scalars(
+        select(WorkoutSet)
+        .where(WorkoutSet.user_id == user.id, WorkoutSet.reps > 0, WorkoutSet.performed_on <= today)
+        .order_by(WorkoutSet.performed_on, WorkoutSet.exercise_key, WorkoutSet.set_index)
+    ).all()
+    all_days = {r.performed_on for r in rows}
+    weights = db.execute(
+        select(WeightEntry.measured_on, WeightEntry.weight_kg)
+        .where(WeightEntry.user_id == user.id)
+        .order_by(WeightEntry.measured_on)
+    ).all()
+    weigh_days = [w[0] for w in weights]
+    rest_s = SCHEMES[profile.goal].rest_s
+
+    def kg_on(d: date) -> float | None:
+        i = bisect.bisect_right(weigh_days, d)
+        return weights[i - 1][1] if i else None
+
+    by_day: dict[date, list[WorkoutSet]] = defaultdict(list)
+    for r in rows:
+        if r.performed_on >= first_week:
+            by_day[r.performed_on].append(r)
+
+    days = []
+    week_rows: dict[date, dict] = {
+        first_week + timedelta(weeks=i): {"sessions": 0, "sets": 0, "volume_kg": 0.0, "muscles": defaultdict(float)}
+        for i in range(weeks)
+    }
+    for d in sorted(by_day, reverse=True):
+        sets = by_day[d]
+        exercises: dict[str, list[WorkoutSet]] = defaultdict(list)
+        for r in sets:
+            exercises[r.exercise_key].append(r)
+        volume = sum((r.weight_kg or 0) * r.reps for r in sets)
+        kg = kg_on(d)
+        items = []
+        week = week_rows[d - timedelta(days=d.weekday())]
+        for key, ex_sets in exercises.items():
+            ex = BY_KEY.get(key)
+            best = max(ex_sets, key=lambda r: ((r.weight_kg or 0), r.reps))
+            items.append(
+                {
+                    "key": key,
+                    "name": ex.name if ex else key,
+                    "primary": ex.primary if ex else None,
+                    "sets": len(ex_sets),
+                    "best": {"weight_kg": best.weight_kg, "reps": best.reps},
+                    "volume_kg": round(sum((r.weight_kg or 0) * r.reps for r in ex_sets)),
+                }
+            )
+            if ex:
+                week["muscles"][ex.primary] += len(ex_sets)
+                for m in ex.secondary:
+                    week["muscles"][m] += len(ex_sets) / 2
+        week["sessions"] += 1
+        week["sets"] += len(sets)
+        week["volume_kg"] += volume
+        days.append(
+            {
+                "date": d,
+                "sets": len(sets),
+                "volume_kg": round(volume),
+                "kcal": round(len(sets) * set_kcal(kg, rest_s)) if kg else None,
+                "exercises": items,
+            }
+        )
+    return {
+        "weeks": [
+            {
+                "start": start,
+                "sessions": w["sessions"],
+                "sets": w["sets"],
+                "volume_kg": round(w["volume_kg"]),
+                "muscles": {m: round(v, 1) for m, v in sorted(w["muscles"].items())},
+            }
+            for start, w in sorted(week_rows.items())
+        ],
+        "days": days,
+        "planned_per_week": profile.days_per_week,
+        "streak_weeks": week_streak(all_days, profile.days_per_week, today),
+        "total_sessions": len(all_days),
     }

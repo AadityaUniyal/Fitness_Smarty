@@ -19,6 +19,7 @@ import {
 import { ApiError, api, messageOf } from '@/lib/api';
 import { formatShort } from '@/lib/dates';
 import type {
+  CustomDay,
   Equipment,
   ExerciseRating,
   Experience,
@@ -30,6 +31,8 @@ import type {
   WorkoutSetIn,
 } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
+import { WorkoutHistory } from '@/components/WorkoutHistory';
+import { SplitBuilder, resizeDays } from '@/components/SplitBuilder';
 
 const GOALS: { value: TrainingGoal; label: string; blurb: string }[] = [
   {
@@ -79,6 +82,12 @@ const SPLITS: { value: SplitStyle; label: string; blurb: string; days: number[] 
     label: 'Body part (bro split)',
     blurb: 'Chest, back, legs, shoulders, arms: a day each',
     days: [4, 5],
+  },
+  {
+    value: 'custom',
+    label: 'Build my own',
+    blurb: 'Name each day and pick every exercise yourself',
+    days: [2, 3, 4, 5, 6],
   },
 ];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -139,7 +148,38 @@ export function TrainPage() {
       </div>
     );
   }
-  return <Plan profile={profile.data} onEdit={() => setEditing(true)} />;
+  return <PlanOrHistory profile={profile.data} onEdit={() => setEditing(true)} />;
+}
+
+function PlanOrHistory({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => void }) {
+  const [tab, setTab] = useState<'plan' | 'history'>('plan');
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Your trainer"
+        subtitle={`${GOALS.find((g) => g.value === profile.goal)!.label} · ${
+          profile.split && profile.split !== 'auto'
+            ? SPLITS.find((x) => x.value === profile.split)!.label
+            : 'Smarty picks the split'
+        } · ${profile.days_per_week} days a week, about ${profile.session_minutes} min each.`}
+        action={
+          <Button variant="secondary" size="sm" onClick={onEdit}>
+            <Settings2 className="size-4" aria-hidden /> Change plan
+          </Button>
+        }
+      />
+      <Segmented
+        label="Trainer view"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'plan', label: 'This week' },
+          { value: 'history', label: 'History' },
+        ]}
+      />
+      {tab === 'plan' ? <Plan profile={profile} /> : <WorkoutHistory />}
+    </div>
+  );
 }
 
 function notFoundAsNull(e: unknown): null {
@@ -168,11 +208,15 @@ function SetupForm({
       : DEFAULT_WEEKDAYS[initial?.days_per_week ?? 3],
   );
 
+  const [customDays, setCustomDays] = useState<CustomDay[]>(() =>
+    resizeDays(initial?.custom_days ?? [], initial?.days_per_week ?? 3),
+  );
   const splitFits = (value: SplitStyle, d: number, kit: Equipment) =>
     SPLITS.find((x) => x.value === value)!.days.includes(d) && !(value === 'bro' && kit === 'none');
   function changeDays(d: number) {
     setDays(d);
     setWeekdays(DEFAULT_WEEKDAYS[d]);
+    setCustomDays((list) => resizeDays(list, d));
     if (!splitFits(split, d, equipment)) setSplit('auto');
   }
   function changeEquipment(kit: Equipment) {
@@ -192,6 +236,10 @@ function SetupForm({
       setError(`Pick ${days} training days, or change “Days a week”.`);
       return;
     }
+    if (split === 'custom' && customDays.some((d) => d.exercises.length === 0)) {
+      setError('Give every day of your split at least one exercise.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -203,6 +251,7 @@ function SetupForm({
         equipment,
         split,
         weekdays,
+        custom_days: split === 'custom' ? customDays.map((d) => ({ ...d, name: d.name.trim() })) : null,
         avoid: initial?.avoid ?? [],
         sync_diet: syncDiet,
       });
@@ -231,7 +280,7 @@ function SetupForm({
               )}
             >
               <span className="block font-extrabold">{g.label}</span>
-              <span className="text-sm text-muted">{g.blurb}</span>
+              <span className={cx('text-sm', goal === g.value ? 'text-night/75' : 'text-muted')}>{g.blurb}</span>
             </button>
           ))}
         </div>
@@ -269,7 +318,11 @@ function SetupForm({
               }))}
             />
           </div>
-          <Field label="Minutes per session" htmlFor="mins" hint="Exercises are trimmed to fit, warm-up included.">
+          <Field label="Minutes per session" htmlFor="mins" hint={
+              split === 'custom'
+                ? "Your own days aren't trimmed; Smarty says if one runs long."
+                : 'Exercises are trimmed to fit, warm-up included.'
+            }>
             <Input
               id="mins"
               type="number"
@@ -354,6 +407,11 @@ function SetupForm({
           })}
         </div>
       </Card>
+      {split === 'custom' && (
+        <Card title="Your split, day by day">
+          <SplitBuilder value={customDays} equipment={equipment} onChange={setCustomDays} />
+        </Card>
+      )}
       <InlineError message={error} />
       <div className="flex gap-3">
         <Button type="submit" loading={saving}>
@@ -369,14 +427,13 @@ function SetupForm({
   );
 }
 
-function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => void }) {
+function Plan({ profile }: { profile: TrainingProfile }) {
   const program = useAsync(api.program);
   const [day, setDay] = useState<number | null>(null);
   const [chartFor, setChartFor] = useState<PlannedExercise | null>(null);
   if (!program.data)
     return program.error ? <ErrorState message={program.error} onRetry={program.reload} /> : <Spinner />;
   const p = program.data;
-  const goal = GOALS.find((g) => g.value === profile.goal)!;
   const today = todayWeekday();
   const byWeekday = new Map(p.sessions.map((s, i) => [s.weekday ?? i, s]));
   // On a rest day, the next planned session this week (or next week).
@@ -388,15 +445,6 @@ function Plan({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => voi
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Your trainer"
-        subtitle={`${goal.label} · ${p.split_label ?? 'Smarty picks'} · ${profile.days_per_week} days a week, about ${profile.session_minutes} min each.`}
-        action={
-          <Button variant="secondary" size="sm" onClick={onEdit}>
-            <Settings2 className="size-4" aria-hidden /> Change plan
-          </Button>
-        }
-      />
       <DietCard program={p} profile={profile} onChanged={program.reload} />
 
       {p.kcal_today ? (

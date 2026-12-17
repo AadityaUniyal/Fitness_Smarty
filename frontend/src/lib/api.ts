@@ -22,6 +22,8 @@ import type {
   TrainingProfile,
   TrainingProfileIn,
   TrainingProgram,
+  WorkoutLog,
+  ExerciseInfo,
   WorkoutSetIn,
   LabelItem,
   LabelledMeal,
@@ -339,6 +341,9 @@ export const api = {
       slot,
       exercise_key,
     }),
+  trainingLog: (weeks = 12) =>
+    request<WorkoutLog>('GET', `/api/training/log?weeks=${weeks}&today=${localToday()}`),
+  exerciseLibrary: () => request<ExerciseInfo[]>('GET', '/api/training/exercises'),
   exerciseHistory: (key: string) => request<ExerciseHistory>('GET', `/api/training/history?exercise=${q(key)}`),
   sendExerciseFeedback: (exercise_key: string, slot: string, rating: ExerciseRating) =>
     request<ExerciseFeedbackOut>('POST', '/api/training/feedback', {

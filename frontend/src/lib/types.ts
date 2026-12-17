@@ -367,9 +367,59 @@ export interface TrainingProfile {
   split?: SplitStyle;
   /** Training weekdays, 0 = Monday; null means the default spread. */
   weekdays?: number[] | null;
+  /** Only for split = custom: one entry per training day, in order. */
+  custom_days?: CustomDay[] | null;
 }
 
-export type SplitStyle = 'auto' | 'full_body' | 'upper_lower' | 'ppl' | 'bro';
+export type SplitStyle = 'auto' | 'full_body' | 'upper_lower' | 'ppl' | 'bro' | 'custom';
+
+export interface CustomDay {
+  name: string;
+  exercises: string[];
+}
+
+export interface ExerciseInfo {
+  key: string;
+  name: string;
+  pattern: string;
+  primary: string;
+  equipment: Equipment;
+  level: number;
+  loaded: boolean;
+}
+
+export interface WorkoutLogDay {
+  date: string;
+  sets: number;
+  volume_kg: number;
+  kcal: number | null;
+  exercises: {
+    key: string;
+    name: string;
+    primary: string | null;
+    sets: number;
+    best: { weight_kg: number | null; reps: number };
+    volume_kg: number;
+  }[];
+}
+
+export interface WorkoutLogWeek {
+  /** Monday of the week. */
+  start: string;
+  sessions: number;
+  sets: number;
+  volume_kg: number;
+  muscles: Record<string, number>;
+}
+
+export interface WorkoutLog {
+  weeks: WorkoutLogWeek[];
+  /** Newest first. */
+  days: WorkoutLogDay[];
+  planned_per_week: number;
+  streak_weeks: number;
+  total_sessions: number;
+}
 
 export interface TrainingProfileIn extends Omit<TrainingProfile, 'swaps'> {
   sync_diet: boolean;

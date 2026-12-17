@@ -19,10 +19,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .exercises import BY_KEY, Equipment, Exercise, Pattern, candidates
+from .exercises import BY_KEY, EQUIPMENT_INCLUDES, Equipment, Exercise, Pattern, candidates
 
 Goal = Literal["muscle", "strength", "fat_loss", "fitness"]
-SplitStyle = Literal["auto", "full_body", "upper_lower", "ppl", "bro"]
+SplitStyle = Literal["auto", "full_body", "upper_lower", "ppl", "bro", "custom"]
 Experience = Literal["beginner", "intermediate", "advanced"]
 
 LEVEL = {"beginner": 1, "intermediate": 2, "advanced": 3}
@@ -99,7 +99,11 @@ SPLIT_LABELS = {
     "upper_lower": "Upper / lower",
     "ppl": "Push / pull / legs",
     "bro": "Body part (bro split)",
+    "custom": "Your own split",
 }
+CUSTOM_DAYS = (2, 3, 4, 5, 6)
+CUSTOM_MAX_EXERCISES = 10
+CUSTOM_NAME_MAX = 30
 # Training weekdays (0 = Monday) when the user hasn't picked any: spread out, weekends free where possible.
 DEFAULT_WEEKDAYS: dict[int, tuple[int, ...]] = {
     2: (0, 3),
@@ -112,6 +116,8 @@ DEFAULT_WEEKDAYS: dict[int, tuple[int, ...]] = {
 
 def split_days(style: str) -> list[int]:
     """The days-per-week a split style supports."""
+    if style == "custom":
+        return list(CUSTOM_DAYS)
     return sorted(SPLIT_STYLES[style])
 
 
@@ -213,18 +219,7 @@ def build_program(
             swap = swaps.get(slot)
             pick = BY_KEY[swap] if swap in {e.key for e in options} else options[0]
             used.add(pick.key)
-            # Accessories (single-joint work) get one set fewer than the main lifts, never below 2.
-            main = pattern in {"squat", "hinge", "single_leg", "h_push", "v_push", "h_pull", "v_pull"}
-            chosen.append(
-                PlannedExercise(
-                    pick,
-                    sets if main else max(2, sets - 1),
-                    scheme.reps_low,
-                    scheme.reps_high,
-                    scheme.rir + (1 if experience == "beginner" else 0),
-                    scheme.rest_s,
-                )
-            )
+            chosen.append(_planned(pick, pattern in MAIN_PATTERNS, sets, scheme, experience))
             slots.append(slot)
             if _minutes(chosen) > session_minutes:
                 chosen.pop()
@@ -232,6 +227,87 @@ def build_program(
                 break
         sessions.append(Session(day, template, SESSION_NAMES[template], chosen, _minutes(chosen), slots))
 
+    return _finish(sessions, split, experience)
+
+
+def _planned(ex: Exercise, pattern_is_main: bool, sets: int, scheme: Scheme, experience: str) -> PlannedExercise:
+    # Accessories (single-joint work) get one set fewer than the main lifts, never below 2.
+    return PlannedExercise(
+        ex,
+        sets if pattern_is_main else max(2, sets - 1),
+        scheme.reps_low,
+        scheme.reps_high,
+        scheme.rir + (1 if experience == "beginner" else 0),
+        scheme.rest_s,
+    )
+
+
+MAIN_PATTERNS = {"squat", "hinge", "single_leg", "h_push", "v_push", "h_pull", "v_pull"}
+
+
+def build_custom(
+    goal: Goal,
+    experience: Experience,
+    days: list[dict],
+    session_minutes: int,
+    equipment: Equipment,
+    avoid: set[str] | None = None,
+    swaps: dict[str, str] | None = None,
+) -> Program:
+    """The user's own split: `days` is a list of {"name", "exercises": [keys]} in order.
+
+    The user picks the exercises; Smarty sets sets, reps, effort and rest from the goal and experience, as for
+    its own splits. An exercise the user has since marked as painful, or one their current kit can't do, is left
+    out with a note. Sessions aren't trimmed to the time; a note says when one runs long.
+    """
+    avoid = avoid or set()
+    swaps = swaps or {}
+    kit = EQUIPMENT_INCLUDES[equipment]
+    scheme = SCHEMES[goal]
+    sets = SETS[experience]
+    sessions: list[Session] = []
+    dropped: list[str] = []
+    long_days: list[str] = []
+    for day, spec in enumerate(days, start=1):
+        template = f"custom{day}"
+        chosen: list[PlannedExercise] = []
+        slots: list[str] = []
+        used: set[str] = set()
+        for i, key in enumerate(spec.get("exercises", []), start=1):
+            ex = BY_KEY.get(key)
+            if ex is None:
+                continue
+            slot = f"{template}:{i}:{ex.pattern}"
+            swap = BY_KEY.get(swaps.get(slot, ""))
+            if swap is not None and swap.pattern == ex.pattern and swap.equipment in kit and swap.key not in avoid:
+                ex = swap
+            if ex.key in used:
+                continue
+            if ex.key in avoid or ex.equipment not in kit:
+                dropped.append(ex.name)
+                continue
+            used.add(ex.key)
+            chosen.append(_planned(ex, ex.pattern in MAIN_PATTERNS, sets, scheme, experience))
+            slots.append(slot)
+        name = (spec.get("name") or "").strip() or f"Day {day}"
+        minutes = _minutes(chosen)
+        if minutes > session_minutes + 10:
+            long_days.append(f"{name} (about {minutes} min)")
+        sessions.append(Session(day, template, name, chosen, minutes, slots))
+    program = _finish(sessions, "custom", experience)
+    if dropped:
+        program.notes.insert(
+            0,
+            "Left out because you marked it as painful or your kit can't do it: "
+            + ", ".join(sorted(set(dropped)))
+            + ". Edit your split to pick a replacement.",
+        )
+    if long_days:
+        program.notes.insert(0, f"Longer than your {session_minutes} min: " + ", ".join(long_days) + ".")
+    return program
+
+
+def _finish(sessions: list[Session], split: str, experience: str) -> Program:
     weekly: dict[str, float] = defaultdict(float)
     for s in sessions:
         for p in s.exercises:
