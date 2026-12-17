@@ -98,7 +98,10 @@ calories or nutrients. If the photo doesn't show food, return an empty list."""
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 PHOTO_TIMEOUT_SECONDS = 20.0
-# Gemini's response schema is an OpenAPI subset: the same shape as SCHEMA without additionalProperties.
+# Gemini's response schema is an OpenAPI subset: the same shape as SCHEMA without additionalProperties, and
+# enum values can't be empty, so "no unit" is "none" there (_clean turns it back into "").
+GEMINI_UNITS = [u for u in UNITS if u] + ["none"]
+GEMINI_UNIT_NOTE = '\n\nWhere these rules say the unit is "", give "none" instead.'
 GEMINI_SCHEMA = {
     "type": "object",
     "properties": {
@@ -108,7 +111,7 @@ GEMINI_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "quantity": {"type": "number"},
-                    "unit": {"type": "string", "enum": UNITS},
+                    "unit": {"type": "string", "enum": GEMINI_UNITS},
                     "food": {"type": "string"},
                 },
                 "required": ["quantity", "unit", "food"],
@@ -221,7 +224,7 @@ def _groq_items(text: str) -> list:
 def _gemini_items(prompt: str, parts: list[dict], timeout: float) -> list:
     settings = get_settings()
     payload = {
-        "systemInstruction": {"parts": [{"text": prompt}]},
+        "systemInstruction": {"parts": [{"text": prompt + GEMINI_UNIT_NOTE}]},
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
             "temperature": 0,

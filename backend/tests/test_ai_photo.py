@@ -179,3 +179,11 @@ def test_provider_error_message_is_logged(client, auth, gemini, caplog):
     finally:
         logger.removeHandler(caplog.handler)
     assert "HTTP 400: model not found" in caplog.text
+
+
+def test_gemini_schema_has_no_empty_enum_values_and_none_means_no_unit(client, auth, gemini):
+    # Gemini rejects an empty enum value (seen live: "enum[0]: cannot be empty").
+    assert "" not in meal_reader.GEMINI_SCHEMA["properties"]["items"]["items"]["properties"]["unit"]["enum"]
+    gemini.answer_with({"items": [{"quantity": 1, "unit": "none", "food": "banana"}]})
+    (item,) = client.post("/api/foods/parse/photo", json=photo(), headers=auth).json()["items"]
+    assert item["notes"][0].startswith('From your photo: "1 banana"')
