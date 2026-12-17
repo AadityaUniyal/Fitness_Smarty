@@ -17,14 +17,27 @@ const NAV = [
 const DESKTOP_NAV = [NAV[0], NAV[1], { to: '/plan', label: 'Plan', icon: UtensilsCrossed, end: false }, NAV[2], NAV[3]];
 
 /** Three nested arcs (the goal rings) and a condensed wordmark. */
+/** Smarty's S: the letter crossed by a dumbbell bar, for "diet planner + gym trainer". Same art as /favicon.svg. */
+const S_PATH =
+  'M21.9 11c-.9-2.3-3.3-3.4-5.9-3.4-3.4 0-5.9 1.8-5.9 4.4 0 2.4 2 3.4 5.9 4 3.9.6 5.9 1.6 5.9 4 0 2.6-2.5 4.4-5.9 4.4-2.7 0-5.1-1.1-6-3.4';
+
+export function LogoMark({ size = 30, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className={className}>
+      <rect className="lm-tile" width="32" height="32" rx="9" fill="#c6f432" />
+      <rect className="lm-bar" x="5.5" y="14.7" width="21" height="2.6" rx="1.3" fill="#0b0b0c" />
+      <rect className="lm-plate-l" x="3.3" y="11.6" width="3.4" height="8.8" rx="1.5" fill="#ff5ca8" />
+      <rect className="lm-plate-r" x="25.3" y="11.6" width="3.4" height="8.8" rx="1.5" fill="#ff5ca8" />
+      <path className="lm-s" pathLength={1} d={S_PATH} fill="none" stroke="#c6f432" strokeWidth="6.4" strokeLinecap="round" />
+      <path className="lm-s" pathLength={1} d={S_PATH} fill="none" stroke="#0b0b0c" strokeWidth="3.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function Logo({ size = 30 }: { size?: number }) {
   return (
     <span className="flex items-center gap-2.5 text-fg">
-      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-        <circle cx="16" cy="16" r="13" fill="none" stroke="#d4ff3a" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="62 82" transform="rotate(-90 16 16)" />
-        <circle cx="16" cy="16" r="8.4" fill="none" stroke="#ff4f9a" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="38 53" transform="rotate(-90 16 16)" />
-        <circle cx="16" cy="16" r="3.8" fill="none" stroke="#5b84ff" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="17 24" transform="rotate(-90 16 16)" />
-      </svg>
+      <LogoMark size={size} />
       <span className="font-display text-[1.65rem] leading-none tracking-wide">Smarty</span>
     </span>
   );

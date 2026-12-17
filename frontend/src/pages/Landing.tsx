@@ -1,23 +1,15 @@
-import { ArrowDown, ArrowRight, Check, Dumbbell, Moon, Sparkles, UtensilsCrossed, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowRight, Moon, Sparkles, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ActivityRings } from '@/components/ActivityRings';
-import { Logo } from '@/components/Layout';
-import { CountUp, Reveal, useInView, useScrollProgress, useTypewriter } from '@/components/motion';
-import { Button, ButtonLink, cx } from '@/components/ui';
+import { DayStory } from '@/components/DayStory';
+import { Logo, LogoMark } from '@/components/Layout';
+import { CountUp, Reveal, useScrollProgress } from '@/components/motion';
+import { Button, ButtonLink } from '@/components/ui';
 import { messageOf, warmUpServer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { CLAIMS, ENGINEERING, type Stat } from '@/lib/claims';
 
 const Hero3D = lazy(() => import('@/components/Hero3D'));
-
-// A real parse from the app, shown as a static example.
-const EXAMPLE_TEXT = '2 roti, ek katori dal aur thoda chawal';
-const EXAMPLE = [
-  { said: '2 roti', food: 'Chapati/Roti', amount: '2 × 36 g', kcal: 146, guess: false },
-  { said: 'ek katori dal', food: 'Washed moong dal', amount: '1 katori ≈ 150 g', kcal: 75, guess: false },
-  { said: 'thoda chawal', food: 'Boiled rice', amount: 'half plate ≈ 150 g', kcal: 176, guess: true },
-];
 
 // Each phrase was run through the parser and comes back with the right foods.
 const PHRASES = ['poha with curd and chai', '1 plate rajma chawal', 'ek glass doodh', 'do paratha aur dahi', '3 idli sambar', 'chole bhature', 'masala dosa'];
@@ -66,31 +58,7 @@ export function Landing() {
 
       <Hero onDemo={tryDemo} busy={busy} />
       <Marquee />
-      <Chapter
-        number="01"
-        kicker="Train"
-        title={<>A coach in your pocket</>}
-        body="Pick an aim (muscle, strength, fat loss or fitness), your days, your time and your kit. Smarty builds the week from 36 exercises and tells you the weight for every set, from how hard your last session felt."
-        points={['Next weight from your reps in reserve', 'Weekly sets per muscle, trimmed to fit your time', 'Rate an exercise “pain” and it’s gone for good']}
-        visual={<WorkoutMock />}
-      />
-      <Chapter
-        number="02"
-        kicker="Eat"
-        title={<>Bolo, kya khaaya?</>}
-        body="Type a meal the way you’d say it. Smarty finds each dish in the Indian Nutrient Databank, works out the katori and the plate, and plans tomorrow’s meals around your targets with foods you already eat."
-        points={['Hinglish meal reading, checked before saving', 'Daily meal plans for your calories and protein', '“Ask AI” only when the reader can’t find a food']}
-        visual={<ParseMock />}
-        flip
-      />
-      <Chapter
-        number="03"
-        kicker="Adapt"
-        title={<>It learns what you burn</>}
-        body="Every Monday Smarty compares your weight trend with what you logged, estimates what you really burn, and resets your target. Three rings show the day at a glance."
-        points={['A burn estimate with its uncertainty', 'An 8-week weight forecast with an honest band', 'Works offline; syncs each meal exactly once']}
-        visual={<RingsMock />}
-      />
+      <DayStory />
       <SakhiTeaser />
       <Proof />
       <UnderTheHood />
@@ -142,9 +110,12 @@ function Hero({ onDemo, busy }: { onDemo: () => void; busy: boolean }) {
         className="relative mx-auto w-full max-w-6xl px-4 pt-28 pb-20 sm:px-6"
         style={{ transform: `translateY(${leave * -60}px)`, opacity: 1 - leave * 0.9 }}
       >
-        <p className="hero-in text-xs font-bold tracking-[0.3em] text-lime uppercase" style={{ animationDelay: '0.1s' }}>
-          Gym trainer + diet planner
-        </p>
+        <div className="flex items-center gap-3">
+          <LogoMark size={44} className="logo-build drop-shadow-[0_0_24px_rgb(212_255_58/0.35)]" />
+          <p className="hero-in text-xs font-bold tracking-[0.3em] text-lime uppercase" style={{ animationDelay: '0.1s' }}>
+            Gym trainer + diet planner
+          </p>
+        </div>
         <h1 className="font-display mt-5 text-[clamp(4.2rem,14vw,11rem)]">
           <span className="hero-in block" style={{ animationDelay: '0.2s' }}>
             Train.
@@ -172,7 +143,7 @@ function Hero({ onDemo, busy }: { onDemo: () => void; busy: boolean }) {
         </p>
       </div>
       <a
-        href="#chapter-01"
+        href="#day"
         className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 text-xs font-bold tracking-[0.2em] text-muted uppercase hover:text-fg"
       >
         Scroll
@@ -194,178 +165,6 @@ function Marquee() {
           </span>
         ))}
       </div>
-    </div>
-  );
-}
-
-// ── Story chapters ─────────────────────────────────────────────────────────
-function Chapter({
-  number,
-  kicker,
-  title,
-  body,
-  points,
-  visual,
-  flip = false,
-}: {
-  number: string;
-  kicker: string;
-  title: ReactNode;
-  body: string;
-  points: string[];
-  visual: ReactNode;
-  flip?: boolean;
-}) {
-  const { ref, progress } = useScrollProgress<HTMLElement>();
-  // The big chapter number slides across as the chapter passes: a quiet parallax.
-  const drift = (progress - 0.5) * 120;
-  return (
-    <section ref={ref} id={`chapter-${number}`} className="relative overflow-hidden border-b border-line py-24 sm:py-32">
-      <span
-        className="font-display text-outline pointer-events-none absolute -top-6 text-[clamp(10rem,30vw,22rem)] select-none"
-        style={{ transform: `translateX(${flip ? -drift : drift}px)`, [flip ? 'left' : 'right']: '-2rem' }}
-        aria-hidden
-      >
-        {number}
-      </span>
-      <div className={cx('relative mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2', flip && 'lg:[&>*:first-child]:order-2')}>
-        <div>
-          <Reveal>
-            <p className="text-xs font-bold tracking-[0.3em] text-lime uppercase">
-              {number} · {kicker}
-            </p>
-          </Reveal>
-          <Reveal delay={80}>
-            <h2 className="font-display mt-4 text-6xl sm:text-7xl">{title}</h2>
-          </Reveal>
-          <Reveal delay={160}>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{body}</p>
-          </Reveal>
-          <ul className="mt-8 space-y-3">
-            {points.map((p, i) => (
-              <Reveal as="li" key={p} delay={220 + i * 70} className="flex items-center gap-3 text-[15px] font-semibold">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-lime/15 text-lime">
-                  <Check className="size-3.5" strokeWidth={3} aria-hidden />
-                </span>
-                {p}
-              </Reveal>
-            ))}
-          </ul>
-        </div>
-        <Reveal variant="scale" delay={120}>
-          {visual}
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-function Device({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <div className="device-glow relative mx-auto w-full max-w-md rounded-[2rem] border border-line bg-surface p-5 shadow-lift sm:p-6">
-      <p className="mb-4 text-xs font-bold tracking-[0.2em] text-muted uppercase">{label}</p>
-      {children}
-    </div>
-  );
-}
-
-function WorkoutMock() {
-  const sets = [
-    { kg: 60, reps: 8, rir: 3, done: true },
-    { kg: 60, reps: 8, rir: 2, done: true },
-    { kg: 60, reps: 7, rir: 1, done: false },
-  ];
-  return (
-    <Device label="Day 2 · Full body B">
-      <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-lime text-night">
-          <Dumbbell className="size-5" aria-hidden />
-        </span>
-        <div>
-          <p className="font-display text-3xl">Back squat</p>
-          <p className="text-sm text-muted">3 × 6–8 · leave 2 in reserve · rest 2 min</p>
-        </div>
-      </div>
-      <ul className="mt-5 space-y-2">
-        {sets.map((s, i) => (
-          <li
-            key={i}
-            className={cx(
-              'flex items-center justify-between rounded-2xl border px-4 py-3 tabular-nums',
-              s.done ? 'border-line bg-raised' : 'border-lime/60 bg-lime/5',
-            )}
-          >
-            <span className="text-sm font-bold text-muted">Set {i + 1}</span>
-            <span className="font-bold">
-              {s.kg} kg × {s.reps}
-            </span>
-            <span className="text-sm text-muted">{s.rir} left</span>
-            {s.done ? <Check className="size-4 text-lime" aria-hidden /> : <span className="size-4" />}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-5 rounded-2xl bg-blue-soft px-4 py-3 text-sm">
-        <span className="font-bold text-blue">Next session:</span> 62.5 kg. Your sets had more in reserve than planned.
-      </div>
-    </Device>
-  );
-}
-
-function ParseMock() {
-  const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.4 });
-  const typed = useTypewriter(EXAMPLE_TEXT, inView, 42);
-  const done = typed.length === EXAMPLE_TEXT.length;
-  return (
-    <div ref={ref}>
-      <Device label="Log food">
-        <div className="flex items-center gap-2 rounded-2xl border border-line bg-raised px-4 py-3">
-          <UtensilsCrossed className="size-4 shrink-0 text-muted" aria-hidden />
-          <p className="min-h-6 flex-1 font-semibold">
-            {typed}
-            {!done && <span className="ml-0.5 inline-block h-5 w-0.5 translate-y-1 animate-blink bg-lime" aria-hidden />}
-          </p>
-        </div>
-        <ul className={cx('mt-4 space-y-2 transition-opacity duration-500', done ? 'opacity-100' : 'opacity-0')}>
-          {EXAMPLE.map((row, i) => (
-            <li
-              key={row.said}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-raised px-4 py-3"
-              style={{ transitionDelay: `${i * 120}ms` }}
-            >
-              <div className="min-w-0">
-                <p className="font-bold">{row.food}</p>
-                <p className="text-sm text-muted">
-                  “{row.said}” → {row.amount}
-                </p>
-                {row.guess && <p className="mt-1 text-xs font-bold text-sun">Guessed amount: please check</p>}
-              </div>
-              <p className="shrink-0 font-bold tabular-nums">{row.kcal} kcal</p>
-            </li>
-          ))}
-        </ul>
-      </Device>
-    </div>
-  );
-}
-
-function RingsMock() {
-  const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.4 });
-  const k = inView ? 1 : 0;
-  return (
-    <div ref={ref}>
-      <Device label="Today">
-        <ActivityRings
-          size={180}
-          rings={[
-            { key: 'eat', label: 'Eat', value: 1640 * k, goal: 2100, unit: 'kcal', color: '#d4ff3a', overIsBad: true },
-            { key: 'protein', label: 'Protein', value: 118 * k, goal: 140, unit: 'g', color: '#ff4f9a' },
-            { key: 'train', label: 'Train this week', value: 2 * k, goal: 3, unit: 'sessions', color: '#5b84ff' },
-          ]}
-        >
-          <span className="font-display text-3xl">460</span>
-          <span className="text-[10px] font-bold tracking-widest uppercase opacity-80">kcal left</span>
-        </ActivityRings>
-      </Device>
     </div>
   );
 }
