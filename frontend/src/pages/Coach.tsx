@@ -1,20 +1,10 @@
-import { ChevronDown, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import {
-  Area,
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { CONFIDENCE_TEXT, ConfidenceBadge } from "@/components/coach";
-import { CountUp, Reveal } from "@/components/motion";
-import { RoadmapPanel } from "@/components/Roadmap";
+import { ChevronDown, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CONFIDENCE_TEXT, ConfidenceBadge } from '@/components/coach';
+import { CountUp, Reveal } from '@/components/motion';
+import { RoadmapPanel } from '@/components/Roadmap';
 import {
   Button,
   Card,
@@ -26,59 +16,48 @@ import {
   Segmented,
   Spinner,
   inputClass,
-} from "@/components/ui";
-import { api, messageOf } from "@/lib/api";
-import { addDays, formatLong, formatShort, localToday } from "@/lib/dates";
-import { kcal, kg, num, num1, signedKg } from "@/lib/format";
-import { useReloadOnSync } from "@/lib/sync";
-import type {
-  Coach,
-  DailyTotal,
-  Forecast,
-  TrendPoint,
-  Weight,
-} from "@/lib/types";
-import { useAsync } from "@/lib/useAsync";
+} from '@/components/ui';
+import { api, messageOf } from '@/lib/api';
+import { addDays, formatLong, formatShort, localToday } from '@/lib/dates';
+import { kcal, kg, num, num1, signedKg } from '@/lib/format';
+import { useReloadOnSync } from '@/lib/sync';
+import type { Coach, DailyTotal, Forecast, TrendPoint, Weight } from '@/lib/types';
+import { useAsync } from '@/lib/useAsync';
 
 // Same thresholds as backend/app/coach/expenditure.py.
 const NEED_LOGGED_DAYS = 7;
 const NEED_WEIGH_INS = 4;
 
 // Chart colours for the dark theme (match index.css).
-const INK = "#f3f3ef";
-const SOFT = "#a3a3aa";
-const PINK = "#ff4f9a";
-const BLUE = "#5b84ff";
-const BLUE_SOFT = "#1d2a55";
-const LIME = "#d4ff3a";
-const GRID = "#ffffff14";
-const DOT_EDGE = "#0b0b0c";
+const INK = '#f3f3ef';
+const SOFT = '#a3a3aa';
+const PINK = '#ff4f9a';
+const BLUE = '#5b84ff';
+const BLUE_SOFT = '#1d2a55';
+const LIME = '#d4ff3a';
+const GRID = '#ffffff14';
+const DOT_EDGE = '#0b0b0c';
 const tooltipStyle = {
   borderRadius: 14,
-  border: "1px solid rgb(255 255 255 / 0.1)",
-  background: "#1c1c1f",
+  border: '1px solid rgb(255 255 255 / 0.1)',
+  background: '#1c1c1f',
   color: INK,
-  boxShadow: "0 18px 40px -20px rgb(0 0 0 / 0.9)",
+  boxShadow: '0 18px 40px -20px rgb(0 0 0 / 0.9)',
   fontSize: 14,
 };
 const axisTick = { fontSize: 13, fill: SOFT, fontWeight: 600 };
 
-type Range = "30" | "90" | "180";
+type Range = '30' | '90' | '180';
 
-type Tab = "roadmap" | "week" | "progress" | "history";
-const TABS: Tab[] = ["roadmap", "week", "progress", "history"];
+type Tab = 'roadmap' | 'week' | 'progress' | 'history';
+const TABS: Tab[] = ['roadmap', 'week', 'progress', 'history'];
 
 export function CoachPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.find((x) => x === params.get("tab")) ?? "roadmap";
+  const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'roadmap';
   const coach = useAsync(api.coach);
   useReloadOnSync(coach.reload);
-  if (!coach.data)
-    return coach.error ? (
-      <ErrorState message={coach.error} onRetry={coach.reload} />
-    ) : (
-      <Spinner />
-    );
+  if (!coach.data) return coach.error ? <ErrorState message={coach.error} onRetry={coach.reload} /> : <Spinner />;
   const data = coach.data;
   const t = data.target;
 
@@ -88,8 +67,7 @@ export function CoachPage() {
         <div className="pb-1">
           <h1 className="font-display text-5xl sm:text-6xl">Progress</h1>
           <p className="mt-1 text-[15px] text-muted">
-            Week of {formatLong(t.week_start)}. Recalculated every Monday from
-            your own logs and weigh-ins.
+            Week of {formatLong(t.week_start)}. Recalculated every Monday from your own logs and weigh-ins.
           </p>
         </div>
       </header>
@@ -99,36 +77,35 @@ export function CoachPage() {
           label="Progress sections"
           value={tab}
           onChange={(next) =>
-            setParams(next === "roadmap" ? {} : { tab: next }, {
+            setParams(next === 'roadmap' ? {} : { tab: next }, {
               replace: true,
             })
           }
           options={[
-            { value: "roadmap", label: "Roadmap" },
-            { value: "week", label: "This week" },
-            { value: "progress", label: "Progress" },
-            { value: "history", label: `Check-ins (${data.history.length})` },
+            { value: 'roadmap', label: 'Roadmap' },
+            { value: 'week', label: 'This week' },
+            { value: 'progress', label: 'Progress' },
+            { value: 'history', label: `Check-ins (${data.history.length})` },
           ]}
         />
       </div>
 
-      {tab === "roadmap" && <RoadmapPanel />}
+      {tab === 'roadmap' && <RoadmapPanel />}
 
-      {tab === "week" && (
+      {tab === 'week' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
           <div className="space-y-5 lg:col-span-3">
             <Reveal variant="scale">
               <Card tone="blue">
                 <p className="text-sm font-bold">Daily calorie target</p>
                 <p className="mt-1 text-5xl font-extrabold tabular-nums">
-                  <CountUp value={t.calories} />{" "}
-                  <span className="text-2xl">kcal</span>
+                  <CountUp value={t.calories} /> <span className="text-2xl">kcal</span>
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {[
-                    ["Protein", t.protein_g],
-                    ["Carbs", t.carbs_g],
-                    ["Fat", t.fat_g],
+                    ['Protein', t.protein_g],
+                    ['Carbs', t.carbs_g],
+                    ['Fat', t.fat_g],
                   ].map(([label, g]) => (
                     <span
                       key={label}
@@ -148,10 +125,7 @@ export function CoachPage() {
               <Card title="How this target was worked out">
                 <ol className="space-y-3">
                   {t.explanation.map((line, i) => (
-                    <li
-                      key={line}
-                      className="flex gap-3 text-[15px] leading-relaxed"
-                    >
+                    <li key={line} className="flex gap-3 text-[15px] leading-relaxed">
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line bg-sun text-sm font-extrabold text-night">
                         {i + 1}
                       </span>
@@ -173,8 +147,8 @@ export function CoachPage() {
         </div>
       )}
 
-      {tab === "progress" && <Progress coach={data} />}
-      {tab === "history" && <HistoryCard data={data} />}
+      {tab === 'progress' && <Progress coach={data} />}
+      {tab === 'history' && <HistoryCard data={data} />}
     </div>
   );
 }
@@ -183,14 +157,14 @@ function EstimateCard({ data }: { data: Coach }) {
   const t = data.target;
   const rows = [
     {
-      label: "Standard formula",
+      label: 'Standard formula',
       value: kcal(data.formula_tdee),
-      hint: "From age, height, weight and activity",
+      hint: 'From age, height, weight and activity',
     },
     {
-      label: "From your data",
-      value: data.data_tdee ? kcal(data.data_tdee) : "Not enough yet",
-      hint: "What you logged, corrected for how your weight changed",
+      label: 'From your data',
+      value: data.data_tdee ? kcal(data.data_tdee) : 'Not enough yet',
+      hint: 'What you logged, corrected for how your weight changed',
     },
   ];
   return (
@@ -212,9 +186,7 @@ function EstimateCard({ data }: { data: Coach }) {
               {kcal(t.tdee)} ± {num(t.tdee_sd)}
             </dd>
           </div>
-          <p className="text-sm text-muted">
-            The two combined, each weighted by how reliable it is
-          </p>
+          <p className="text-sm text-muted">The two combined, each weighted by how reliable it is</p>
         </div>
       </dl>
     </Card>
@@ -225,23 +197,22 @@ function DataCard({ data }: { data: Coach }) {
   return (
     <Card title="Data behind this target">
       <p className="-mt-2 mb-4 text-sm text-muted">
-        The {data.window_days} days up to the end of last week. Anything logged
-        this week counts from next Monday.
+        The {data.window_days} days up to the end of last week. Anything logged this week counts from next Monday.
       </p>
       <dl className="space-y-4">
         {[
           {
-            label: "Days with food logged",
+            label: 'Days with food logged',
             value: data.logged_days,
             need: NEED_LOGGED_DAYS,
-            tone: "pink" as const,
+            tone: 'pink' as const,
             hint: `Need at least ${NEED_LOGGED_DAYS}.`,
           },
           {
-            label: "Weigh-ins",
+            label: 'Weigh-ins',
             value: data.weigh_ins,
             need: NEED_WEIGH_INS,
-            tone: "blue" as const,
+            tone: 'blue' as const,
             hint: `Need at least ${NEED_WEIGH_INS}, spread over 10 or more days.`,
           },
         ].map((row) => (
@@ -259,32 +230,25 @@ function DataCard({ data }: { data: Coach }) {
                 label={`${row.label} against the minimum needed`}
               />
             </div>
-            {row.value < row.need && (
-              <p className="mt-1 text-sm text-muted">{row.hint}</p>
-            )}
+            {row.value < row.need && <p className="mt-1 text-sm text-muted">{row.hint}</p>}
           </div>
         ))}
         <div className="flex justify-between border-t-2 border-dashed border-line/20 pt-4 text-[15px]">
           <dt className="font-bold">Weight trend</dt>
           <dd className="font-extrabold tabular-nums">
-            {data.weight_slope_kg_per_week !== null
-              ? `${signedKg(data.weight_slope_kg_per_week)} a week`
-              : "–"}
+            {data.weight_slope_kg_per_week !== null ? `${signedKg(data.weight_slope_kg_per_week)} a week` : '–'}
           </dd>
         </div>
         <div className="flex justify-between text-[15px]">
           <dt className="font-bold">Average logged intake</dt>
           <dd className="font-extrabold tabular-nums">
-            {data.avg_logged_intake !== null
-              ? kcal(data.avg_logged_intake)
-              : "–"}
+            {data.avg_logged_intake !== null ? kcal(data.avg_logged_intake) : '–'}
           </dd>
         </div>
       </dl>
       <p className="mt-4 text-sm leading-relaxed text-muted">
-        Days you didn’t log are left out, not counted as zero. If you often
-        forget snacks, the coach sees a lower intake and a lower burn, so your
-        target still works out.
+        Days you didn’t log are left out, not counted as zero. If you often forget snacks, the coach sees a lower intake
+        and a lower burn, so your target still works out.
       </p>
     </Card>
   );
@@ -316,17 +280,9 @@ function HistoryCard({ data }: { data: Coach }) {
         aria-label="Weekly calorie target and estimated burn, with its uncertainty range"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={chart}
-            margin={{ top: 8, right: 8, bottom: 0, left: -8 }}
-          >
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis
-              dataKey="week"
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-            />
+            <XAxis dataKey="week" tick={axisTick} tickLine={false} axisLine={false} />
             <YAxis
               tick={axisTick}
               tickLine={false}
@@ -341,21 +297,12 @@ function HistoryCard({ data }: { data: Coach }) {
             <Tooltip
               formatter={(value, name) =>
                 Array.isArray(value)
-                  ? [
-                      `${num(Number(value[0]))} to ${num(Number(value[1]))} kcal`,
-                      "Likely range",
-                    ]
+                  ? [`${num(Number(value[0]))} to ${num(Number(value[1]))} kcal`, 'Likely range']
                   : [`${num(Number(value))} kcal`, name]
               }
               contentStyle={tooltipStyle}
             />
-            <Area
-              dataKey="range"
-              name="Likely range"
-              fill={BLUE_SOFT}
-              stroke="none"
-              isAnimationActive={false}
-            />
+            <Area dataKey="range" name="Likely range" fill={BLUE_SOFT} stroke="none" isAnimationActive={false} />
             <Line
               dataKey="burn"
               name="Estimated burn"
@@ -377,19 +324,13 @@ function HistoryCard({ data }: { data: Coach }) {
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
         <li className="flex items-center gap-2">
-          <span className="h-1 w-5 rounded bg-pink text-night" aria-hidden />{" "}
-          Target
+          <span className="h-1 w-5 rounded bg-pink text-night" aria-hidden /> Target
         </li>
         <li className="flex items-center gap-2">
-          <span
-            className="h-0 w-5 border-t-[3px] border-dashed border-blue"
-            aria-hidden
-          />{" "}
-          Estimated burn
+          <span className="h-0 w-5 border-t-[3px] border-dashed border-blue" aria-hidden /> Estimated burn
         </li>
         <li className="flex items-center gap-2">
-          <span className="h-3 w-5 rounded-sm bg-blue-soft" aria-hidden />{" "}
-          Likely range of burn
+          <span className="h-3 w-5 rounded-sm bg-blue-soft" aria-hidden /> Likely range of burn
         </li>
       </ul>
 
@@ -404,10 +345,7 @@ function HistoryCard({ data }: { data: Coach }) {
                   <span className="flex items-center gap-3">
                     <span className="tabular-nums">{kcal(w.calories)}</span>
                     <ConfidenceBadge confidence={w.confidence} />
-                    <ChevronDown
-                      className="size-4 transition-transform group-open:rotate-180"
-                      aria-hidden
-                    />
+                    <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
                   </span>
                 </summary>
                 <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
@@ -426,7 +364,7 @@ function HistoryCard({ data }: { data: Coach }) {
 
 // ── Progress: weight and intake over time ──────────────────────────────────
 function Progress({ coach }: { coach: Coach }) {
-  const [range, setRange] = useState<Range>("90");
+  const [range, setRange] = useState<Range>('90');
   const days = Number(range);
   const { data, error, loading, reload } = useAsync(
     () => Promise.all([api.trend(days), api.weights(days), api.summary(days)]),
@@ -437,18 +375,16 @@ function Progress({ coach }: { coach: Coach }) {
   return (
     <section aria-label="Progress" className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-[15px] text-muted">
-          Your weight trend and what you logged.
-        </p>
+        <p className="text-[15px] text-muted">Your weight trend and what you logged.</p>
         <Segmented
           label="Time range"
           size="sm"
           value={range}
           onChange={setRange}
           options={[
-            { value: "30", label: "30 days" },
-            { value: "90", label: "90 days" },
-            { value: "180", label: "6 months" },
+            { value: '30', label: '30 days' },
+            { value: '90', label: '90 days' },
+            { value: '180', label: '6 months' },
           ]}
         />
       </div>
@@ -459,10 +395,7 @@ function Progress({ coach }: { coach: Coach }) {
           <Spinner />
         )
       ) : (
-        <div
-          className="grid grid-cols-1 gap-5 lg:grid-cols-5"
-          aria-busy={loading}
-        >
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-5" aria-busy={loading}>
           <div className="space-y-5 lg:col-span-3">
             <WeightChart trend={data[0]} />
             <ForecastCard forecast={coach.forecast} />
@@ -481,10 +414,7 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
   if (trend.length < 2) {
     return (
       <Card title="Weight">
-        <EmptyState
-          title="Not enough weigh-ins yet"
-          body="Weigh in a few mornings this week to see your trend."
-        />
+        <EmptyState title="Not enough weigh-ins yet" body="Weigh in a few mornings this week to see your trend." />
       </Card>
     );
   }
@@ -499,38 +429,19 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
         </p>
       }
     >
-      <div
-        className="h-64"
-        role="img"
-        aria-label="Daily weigh-ins as dots and the smoothed weight trend as a line"
-      >
+      <div className="h-64" role="img" aria-label="Daily weigh-ins as dots and the smoothed weight trend as a line">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={chart}
-            margin={{ top: 8, right: 8, bottom: 0, left: -8 }}
-          >
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-              minTickGap={28}
-            />
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={28} />
             <YAxis
               tick={axisTick}
               tickLine={false}
               axisLine={false}
               width={44}
-              domain={[
-                (min: number) => Math.floor(min - 1),
-                (max: number) => Math.ceil(max + 1),
-              ]}
+              domain={[(min: number) => Math.floor(min - 1), (max: number) => Math.ceil(max + 1)]}
             />
-            <Tooltip
-              formatter={(value, name) => [kg(Number(value)), name]}
-              contentStyle={tooltipStyle}
-            />
+            <Tooltip formatter={(value, name) => [kg(Number(value)), name]} contentStyle={tooltipStyle} />
             <Line
               dataKey="weight_kg"
               name="Weigh-in"
@@ -539,26 +450,20 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
               activeDot={{ r: 5 }}
               isAnimationActive={false}
             />
-            <Line
-              dataKey="trend_kg"
-              name="Trend"
-              stroke={INK}
-              strokeWidth={3}
-              dot={false}
-            />
+            <Line dataKey="trend_kg" name="Trend" stroke={INK} strokeWidth={3} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
       <p className="mt-3 text-sm text-muted">
-        Dots are daily weigh-ins; the line is the smoothed trend. Water and salt
-        move the scale by a kilo or more from day to day, so watch the line.
+        Dots are daily weigh-ins; the line is the smoothed trend. Water and salt move the scale by a kilo or more from
+        day to day, so watch the line.
       </p>
     </Card>
   );
 }
 
 // Share of later weigh-ins inside the 80% band for 500 fresh simulated users (eval/results/forecast_eval.md).
-const FORECAST_TESTED_COVERAGE = "83%";
+const FORECAST_TESTED_COVERAGE = '83%';
 
 function ForecastCard({ forecast }: { forecast: Forecast | null }) {
   if (!forecast) {
@@ -573,7 +478,7 @@ function ForecastCard({ forecast }: { forecast: Forecast | null }) {
   }
   const chart = [
     {
-      label: "Now",
+      label: 'Now',
       mean: forecast.level_kg,
       band: null as [number, number] | null,
     },
@@ -585,45 +490,27 @@ function ForecastCard({ forecast }: { forecast: Forecast | null }) {
   ];
   return (
     <Card title="Where your weight is heading">
-      <p className="-mt-2 mb-3 text-sm">
-        If you stick to {kcal(forecast.target_calories)} a day for the next 8
-        weeks.
-      </p>
+      <p className="-mt-2 mb-3 text-sm">If you stick to {kcal(forecast.target_calories)} a day for the next 8 weeks.</p>
       <div
         className="h-60"
         role="img"
         aria-label="Forecast weight for each of the next 8 weeks, with the range 8 in 10 weigh-ins should fall in"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={chart}
-            margin={{ top: 8, right: 8, bottom: 0, left: -8 }}
-          >
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-              minTickGap={20}
-            />
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={20} />
             <YAxis
               tick={axisTick}
               tickLine={false}
               axisLine={false}
               width={44}
-              domain={[
-                (min: number) => Math.floor(min - 0.5),
-                (max: number) => Math.ceil(max + 0.5),
-              ]}
+              domain={[(min: number) => Math.floor(min - 0.5), (max: number) => Math.ceil(max + 0.5)]}
             />
             <Tooltip
               formatter={(value, name) =>
                 Array.isArray(value)
-                  ? [
-                      `${num1(Number(value[0]))} to ${num1(Number(value[1]))} kg`,
-                      "8 in 10 weigh-ins",
-                    ]
+                  ? [`${num1(Number(value[0]))} to ${num1(Number(value[1]))} kg`, '8 in 10 weigh-ins']
                   : [kg(Number(value)), name]
               }
               contentStyle={tooltipStyle}
@@ -653,10 +540,8 @@ function ForecastCard({ forecast }: { forecast: Forecast | null }) {
         ))}
       </ol>
       <p className="mt-3 text-sm text-muted">
-        Tested on 500 simulated users who kept their target:{" "}
-        {FORECAST_TESTED_COVERAGE} of later weigh-ins landed inside the shaded
-        band. If your eating or activity changes, the forecast will be off until
-        it catches up.
+        Tested on 500 simulated users who kept their target: {FORECAST_TESTED_COVERAGE} of later weigh-ins landed inside
+        the shaded band. If your eating or activity changes, the forecast will be off until it catches up.
       </p>
     </Card>
   );
@@ -664,8 +549,7 @@ function ForecastCard({ forecast }: { forecast: Forecast | null }) {
 
 function targetOn(date: string, coach: Coach): number | null {
   let target: number | null = null;
-  for (const week of coach.history)
-    if (week.week_start <= date) target = week.calories;
+  for (const week of coach.history) if (week.week_start <= date) target = week.calories;
   return target;
 }
 
@@ -688,49 +572,18 @@ function IntakeChart({ days, coach }: { days: DailyTotal[]; coach: Coach }) {
       title="Calories logged"
       action={
         <p className="text-sm font-semibold">
-          Average{" "}
-          <span className="font-extrabold tabular-nums">{kcal(average)}</span>{" "}
-          on {days.length} logged days
+          Average <span className="font-extrabold tabular-nums">{kcal(average)}</span> on {days.length} logged days
         </p>
       }
     >
-      <div
-        className="h-56"
-        role="img"
-        aria-label="Calories logged each day as bars, with the weekly target as a line"
-      >
+      <div className="h-56" role="img" aria-label="Calories logged each day as bars, with the weekly target as a line">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart
-            data={chart}
-            margin={{ top: 8, right: 8, bottom: 0, left: -8 }}
-          >
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
-            <XAxis
-              dataKey="label"
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-              minTickGap={28}
-            />
-            <YAxis
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-              width={52}
-              tickFormatter={(v: number) => num(v)}
-            />
-            <Tooltip
-              formatter={(value, name) => [`${num(Number(value))} kcal`, name]}
-              contentStyle={tooltipStyle}
-            />
-            <Bar
-              dataKey="kcal"
-              name="Logged"
-              fill={LIME}
-              stroke={DOT_EDGE}
-              strokeWidth={1}
-              radius={[4, 4, 0, 0]}
-            />
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={28} />
+            <YAxis tick={axisTick} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => num(v)} />
+            <Tooltip formatter={(value, name) => [`${num(Number(value))} kcal`, name]} contentStyle={tooltipStyle} />
+            <Bar dataKey="kcal" name="Logged" fill={LIME} stroke={DOT_EDGE} strokeWidth={1} radius={[4, 4, 0, 0]} />
             <Line
               dataKey="target"
               name="Target"
@@ -743,23 +596,15 @@ function IntakeChart({ days, coach }: { days: DailyTotal[]; coach: Coach }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-3 text-sm text-muted">
-        Days with nothing logged are left out of the chart and the average.
-      </p>
+      <p className="mt-3 text-sm text-muted">Days with nothing logged are left out of the chart and the average.</p>
     </Card>
   );
 }
 
-function WeighIns({
-  weights,
-  onChanged,
-}: {
-  weights: Weight[];
-  onChanged: () => void;
-}) {
+function WeighIns({ weights, onChanged }: { weights: Weight[]; onChanged: () => void }) {
   const today = localToday();
   const [date, setDate] = useState(today);
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Ids being deleted right now: a second click on the same row would send a second DELETE (and 404).
@@ -769,14 +614,14 @@ function WeighIns({
     e.preventDefault();
     const w = Number(value);
     if (!(w >= 30 && w <= 300)) {
-      setError("Enter a weight in kilograms (30 to 300).");
+      setError('Enter a weight in kilograms (30 to 300).');
       return;
     }
     setBusy(true);
     setError(null);
     try {
       await api.saveWeight(date, w);
-      setValue("");
+      setValue('');
       onChanged();
     } catch (err) {
       setError(messageOf(err));
@@ -835,9 +680,7 @@ function WeighIns({
             Save
           </Button>
         </div>
-        <p className="text-sm">
-          Saving again for the same day replaces that day’s weigh-in.
-        </p>
+        <p className="text-sm">Saving again for the same day replaces that day’s weigh-in.</p>
         <InlineError message={error} />
       </form>
       {newestFirst.length === 0 ? (
@@ -845,17 +688,10 @@ function WeighIns({
       ) : (
         <ul className="mt-4 max-h-[28rem] divide-y-2 divide-dashed divide-fg/15 overflow-y-auto rounded-xl border border-line bg-surface px-3">
           {newestFirst.map((w) => (
-            <li
-              key={w.id}
-              className="flex items-center justify-between gap-3 py-2"
-            >
-              <span className="text-[15px] font-semibold">
-                {formatShort(w.measured_on)}
-              </span>
+            <li key={w.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="text-[15px] font-semibold">{formatShort(w.measured_on)}</span>
               <span className="flex items-center gap-2">
-                <span className="font-extrabold tabular-nums">
-                  {num1(w.weight_kg)} kg
-                </span>
+                <span className="font-extrabold tabular-nums">{num1(w.weight_kg)} kg</span>
                 <button
                   type="button"
                   onClick={() => void remove(w.id)}

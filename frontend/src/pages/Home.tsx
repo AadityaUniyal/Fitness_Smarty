@@ -1,27 +1,16 @@
-import { Dumbbell, Moon } from "lucide-react";
-import { Reveal } from "@/components/motion";
-import { PickLookCard, RoadmapSummary } from "@/components/Roadmap";
-import {
-  ButtonLink,
-  Card,
-  ErrorState,
-  InlineError,
-  Spinner,
-} from "@/components/ui";
-import { canOpenSakhi } from "@/her/eligibility";
-import { api } from "@/lib/api";
-import { useUser } from "@/lib/auth";
-import { formatLong, localToday } from "@/lib/dates";
-import { todayStatus } from "@/lib/meals";
-import { useReloadOnSync } from "@/lib/sync";
-import type { TrainingProgram } from "@/lib/types";
-import { useAsync, useDayRollover } from "@/lib/useAsync";
-import {
-  CaloriesCard,
-  CheckInBanner,
-  NextActionBanner,
-  WeightCard,
-} from "./Today";
+import { Dumbbell, Moon } from 'lucide-react';
+import { Reveal } from '@/components/motion';
+import { PickLookCard, RoadmapSummary } from '@/components/Roadmap';
+import { ButtonLink, Card, ErrorState, InlineError, Spinner } from '@/components/ui';
+import { canOpenSakhi } from '@/her/eligibility';
+import { api } from '@/lib/api';
+import { useUser } from '@/lib/auth';
+import { formatLong, localToday } from '@/lib/dates';
+import { todayStatus } from '@/lib/meals';
+import { useReloadOnSync } from '@/lib/sync';
+import type { TrainingProgram } from '@/lib/types';
+import { useAsync, useDayRollover } from '@/lib/useAsync';
+import { CaloriesCard, CheckInBanner, NextActionBanner, WeightCard } from './Today';
 
 async function loadHome() {
   const today = await api.today();
@@ -51,28 +40,16 @@ export function HomePage() {
   return (
     <div aria-busy={loading} className="space-y-5">
       <header className="pt-2">
-        <p className="text-xs font-bold tracking-[0.2em] text-lime uppercase">
-          {formatLong(today.date)}
-        </p>
-        <h1 className="font-display mt-2 text-6xl sm:text-7xl">
-          Namaste, {user.name.split(" ")[0]}
-        </h1>
+        <p className="text-xs font-bold tracking-[0.2em] text-lime uppercase">{formatLong(today.date)}</p>
+        <h1 className="font-display mt-2 text-6xl sm:text-7xl">Namaste, {user.name.split(' ')[0]}</h1>
         <p className="mt-3 text-[15px] text-muted">{line}</p>
       </header>
-      {error && (
-        <InlineError
-          message={`Couldn’t refresh, so this may be out of date. ${error}`}
-        />
-      )}
+      {error && <InlineError message={`Couldn’t refresh, so this may be out of date. ${error}`} />}
       {coach && <CheckInBanner coach={coach} today={today.date} />}
       <NextActionBanner today={today} program={program} />
 
       <Reveal variant="scale">
-        {goal?.goal && goal.roadmap ? (
-          <RoadmapSummary goal={goal.goal} roadmap={goal.roadmap} />
-        ) : (
-          <PickLookCard />
-        )}
+        {goal?.goal && goal.roadmap ? <RoadmapSummary goal={goal.goal} roadmap={goal.roadmap} /> : <PickLookCard />}
       </Reveal>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
@@ -95,16 +72,10 @@ export function HomePage() {
                   <Moon className="size-4" aria-hidden /> Sakhi
                 </p>
                 <p className="mt-2 text-[15px]">
-                  Cycle, pregnancy and women's nutrition, in a private space of
-                  its own. If you share the water-retention week, Smarty won't
-                  read that week's scale jump as fat.
+                  Cycle, pregnancy and women's nutrition, in a private space of its own. If you share the
+                  water-retention week, Smarty won't read that week's scale jump as fat.
                 </p>
-                <ButtonLink
-                  to="/her"
-                  variant="secondary"
-                  size="sm"
-                  className="mt-3"
-                >
+                <ButtonLink to="/her" variant="secondary" size="sm" className="mt-3">
                   Open Sakhi
                 </ButtonLink>
               </Card>
@@ -121,8 +92,7 @@ function WorkoutCard({ program }: { program: TrainingProgram | null }) {
     return (
       <Card title="Training" tone="blue">
         <p className="text-[15px]">
-          Set up your trainer and Smarty builds your week of workouts to match
-          your roadmap.
+          Set up your trainer and Smarty builds your week of workouts to match your roadmap.
         </p>
         <ButtonLink to="/train" size="sm" className="mt-3">
           Set up training
@@ -130,22 +100,17 @@ function WorkoutCard({ program }: { program: TrainingProgram | null }) {
       </Card>
     );
   }
-  const todays = program.today_day
-    ? program.sessions.find((s) => s.day === program.today_day)
-    : null;
-  const next =
-    program.sessions.find((s) => s.day === program.next_day) ??
-    program.sessions[0];
+  const todays = program.today_day ? program.sessions.find((s) => s.day === program.today_day) : null;
+  const next = program.sessions.find((s) => s.day === program.next_day) ?? program.sessions[0];
   const session = todays ?? next;
   return (
     <Card
-      title={todays ? "Today's workout" : "Rest day"}
+      title={todays ? "Today's workout" : 'Rest day'}
       tone="blue"
       action={
         program.week_sessions_planned ? (
           <span className="text-sm font-bold">
-            {program.week_sessions_done ?? 0}/{program.week_sessions_planned}{" "}
-            this week
+            {program.week_sessions_done ?? 0}/{program.week_sessions_planned} this week
           </span>
         ) : undefined
       }
@@ -158,10 +123,10 @@ function WorkoutCard({ program }: { program: TrainingProgram | null }) {
           </p>
           <p className="mt-1 text-sm">
             {session.exercises.length} exercises · about {session.minutes} min
-            {session.kcal ? ` · ~${session.kcal} kcal` : ""}
+            {session.kcal ? ` · ~${session.kcal} kcal` : ''}
           </p>
           <ButtonLink to="/train" size="sm" className="mt-3">
-            {todays ? "Start workout" : "See the plan"}
+            {todays ? 'Start workout' : 'See the plan'}
           </ButtonLink>
         </>
       ) : (
