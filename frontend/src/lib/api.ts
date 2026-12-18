@@ -56,10 +56,20 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** A stable reason the server gave alongside the message, such as `reauth_required`. */
+    public code?: string,
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** The server's 403 code when an action needs a recent sign-in (deleting the account, signing out everywhere,
+ * setting a first password): the app asks the person to sign in again, then come back. */
+export const REAUTH_REQUIRED = 'reauth_required';
+
+export function needsRecentSignIn(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && error.code === REAUTH_REQUIRED;
 }
 
 export const tokenStore = {
@@ -88,16 +98,25 @@ function describeIssue(issue: ValidationIssue): string {
   return `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}`;
 }
 
-export async function errorMessage(res: Response): Promise<string> {
+async function errorDetail(res: Response): Promise<{ message: string; code?: string }> {
   try {
     const data = await res.json();
-    if (typeof data?.detail === 'string') return data.detail;
-    if (typeof data?.detail?.message === 'string') return data.detail.message;
-    if (Array.isArray(data?.detail)) return data.detail.map(describeIssue).join('. ');
+    if (typeof data?.detail === 'string') return { message: data.detail };
+    if (typeof data?.detail?.message === 'string') {
+      return {
+        message: data.detail.message,
+        code: typeof data.detail.code === 'string' ? data.detail.code : undefined,
+      };
+    }
+    if (Array.isArray(data?.detail)) return { message: data.detail.map(describeIssue).join('. ') };
   } catch {
     // Not JSON; fall through to the generic message.
   }
-  return `Something went wrong on the server (error ${res.status}).`;
+  return { message: `Something went wrong on the server (error ${res.status}).` };
+}
+
+export async function errorMessage(res: Response): Promise<string> {
+  return (await errorDetail(res)).message;
 }
 
 export function messageOf(error: unknown): string {
@@ -213,11 +232,12 @@ function timeZone(): string {
   }
 }
 
+/** `keepalive` lets a request finish after the page closes (sign-out, so the server still hears about it). */
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-  { cache = true, zone = false } = {},
+  { cache = true, zone = false, keepalive = false } = {},
 ): Promise<T> {
   const token = tokenStore.get();
   const headers: Record<string, string> = {};
@@ -240,6 +260,7 @@ async function request<T>(
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
+      ...(keepalive ? { keepalive } : {}),
     });
   } catch {
     const timedOut = controller.signal.aborted;
@@ -255,8 +276,13 @@ async function request<T>(
     if (slow) setSlow(-1);
   }
   setReachable(true);
-  if (res.status === 401 && token) onUnauthorized?.();
-  if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+  // Only if the refused token is still this device's: a late 401 for a token since replaced (renewed, or a new
+  // sign-in after signing out) must not end the session that replaced it.
+  if (res.status === 401 && token && tokenStore.get() === token) onUnauthorized?.();
+  if (!res.ok) {
+    const { message, code } = await errorDetail(res);
+    throw new ApiError(res.status, message, code);
+  }
   if (res.status === 204) return undefined as T;
   const data = (await res.json()) as T;
   // Skip if the person signed out (or someone else signed in) while this request was in flight.
@@ -282,6 +308,10 @@ export const api = {
   resetPassword: (token: string, newPassword: string) =>
     request<TokenOut>('POST', '/api/auth/reset', { token, new_password: newPassword }),
   demo: () => request<TokenOut>('POST', '/api/auth/demo'),
+  /** End this session on the server, not just on this device. */
+  logout: () => request<void>('POST', '/api/auth/logout', undefined, { keepalive: true }),
+  /** A new token for the same session (same sign-in time), so someone using the app every few days stays in. */
+  renewSession: () => request<TokenOut>('POST', '/api/auth/renew'),
 
   me: () => request<User>('GET', '/api/me'),
   saveProfile: (body: ProfileIn) => request<User>('PUT', `/api/me/profile?today=${localToday()}`, body),
@@ -419,3 +449,42 @@ export const api = {
   skipLabel: (id: number) => request<LabelledMeal>('POST', `/api/labels/${id}/skip`),
   deleteLabel: (id: number) => request<void>('DELETE', `/api/labels/${id}`),
 };
+
+// ── Keeping a session alive ────────────────────────────────────────────────
+/** A token lasts 3 days and the server renews it within the same session, up to 7 days after signing in. Asking
+ * at most twice a day keeps anyone who opens the app every couple of days signed in for the whole 7 days. */
+export const RENEW_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/** When the token was issued, in ms, read from its payload (no secret needed to read it), or null. */
+export function tokenIssuedAt(token: string): number | null {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const iat = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')))?.iat;
+    return typeof iat === 'number' ? iat * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+let renewing: Promise<void> | null = null;
+
+/** Swap the token for a renewed one if it is older than RENEW_AFTER_MS. Never throws: if renewal fails the current
+ * token keeps working until it expires, and a 401 signs out through the usual handler. */
+export function renewSessionIfOld(now: number = Date.now()): Promise<void> {
+  const token = tokenStore.get();
+  const issued = token ? tokenIssuedAt(token) : null;
+  if (!token || issued === null || now - issued < RENEW_AFTER_MS) return Promise.resolve();
+  renewing ??= api
+    .renewSession()
+    .then(({ access_token }) => {
+      // Skip if the person signed out, or someone else signed in, while this was in flight.
+      if (tokenStore.get() === token) tokenStore.set(access_token);
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      renewing = null;
+    });
+  return renewing;
+}

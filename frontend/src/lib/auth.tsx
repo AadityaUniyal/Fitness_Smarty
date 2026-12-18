@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, ApiError, clearCache, messageOf, setUnauthorizedHandler, tokenStore } from './api';
+import { api, ApiError, clearCache, messageOf, renewSessionIfOld, setUnauthorizedHandler, tokenStore } from './api';
 import { outbox } from './outbox';
 import { setsQueue } from './setsQueue';
 import { clearRecents } from './recents';
@@ -18,6 +18,8 @@ interface AuthValue {
   /** Set a new password from an emailed reset link, then sign in. */
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   startDemo: () => Promise<void>;
+  /** Ends the session on the server too. Never waits for it: offline, this device is signed out at once and the
+   * server stops accepting the token when it expires. */
   signOut: () => void;
   setUser: (user: User) => void;
   retry: () => void;
@@ -30,7 +32,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>(tokenStore.get() ? 'loading' : 'signedOut');
   const [error, setError] = useState<string | null>(null);
 
-  const signOut = useCallback(() => {
+  /** Forget the session on this device only: for a token the server has already refused. */
+  const clearSession = useCallback(() => {
     tokenStore.clear();
     clearCache();
     clearRecents();
@@ -38,20 +41,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }, []);
 
+  const signOut = useCallback(() => {
+    // The request reads the token before it is cleared below; its outcome doesn't matter here.
+    if (tokenStore.get()) api.logout().catch(() => undefined);
+    clearSession();
+  }, [clearSession]);
+
   const loadUser = useCallback(async () => {
     setStatus('loading');
     try {
       setUser(await api.me());
       setStatus('signedIn');
+      void renewSessionIfOld();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        signOut();
+        clearSession();
       } else {
         setError(messageOf(e));
         setStatus('unreachable');
       }
     }
-  }, [signOut]);
+  }, [clearSession]);
 
   // Queued meals are only sent with the token of the person who logged them.
   useEffect(() => {
@@ -61,10 +71,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [status, user?.id]);
 
   useEffect(() => {
-    setUnauthorizedHandler(signOut);
+    setUnauthorizedHandler(clearSession);
     if (tokenStore.get()) void loadUser();
     return () => setUnauthorizedHandler(null);
-  }, [signOut, loadUser]);
+  }, [clearSession, loadUser]);
+
+  // An installed app can stay open for days: renew when it comes back to the screen, not only at start-up.
+  useEffect(() => {
+    if (status !== 'signedIn') return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void renewSessionIfOld();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [status]);
 
   const startSession = useCallback(async (token: string) => {
     tokenStore.set(token);

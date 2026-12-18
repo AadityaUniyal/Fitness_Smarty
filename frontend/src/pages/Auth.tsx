@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { GoogleButton } from '@/components/GoogleButton';
+import { isReauth, returnPathFrom } from '@/components/ReauthNotice';
 import { Logo } from '@/components/Layout';
 import { Button, Field, InlineError, Input } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
@@ -47,7 +48,15 @@ function useAuthFeatures(): AuthFeatures | null {
 
 /** "Sign in with Google" above the email form, when the server has a Google client id. New accounts go on to
  * onboarding; the app's own routing sends anyone not yet onboarded there. */
-function GoogleSection({ clientId, context }: { clientId?: string | null; context: 'signin' | 'signup' }) {
+function GoogleSection({
+  clientId,
+  context,
+  returnTo = '/',
+}: {
+  clientId?: string | null;
+  context: 'signin' | 'signup';
+  returnTo?: string;
+}) {
   const { googleSignIn } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +70,7 @@ function GoogleSection({ clientId, context }: { clientId?: string | null; contex
           setError(null);
           try {
             await googleSignIn(credential);
-            navigate('/');
+            navigate(returnTo);
           } catch (err) {
             setError(messageOf(err));
           }
@@ -75,6 +84,10 @@ function GoogleSection({ clientId, context }: { clientId?: string | null; contex
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  // Sent here to sign in again before a sensitive action on Me (components/ReauthNotice.tsx): go back there after.
+  const { state } = useLocation();
+  const returnTo = returnPathFrom(state) ?? '/';
+  const reauth = isReauth(state);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +101,7 @@ export function LoginPage() {
     setError(null);
     try {
       await login(email.trim(), password);
-      navigate('/');
+      navigate(returnTo);
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -107,7 +120,12 @@ export function LoginPage() {
         </>
       }
     >
-      <GoogleSection clientId={features?.google_client_id} context="signin" />
+      {reauth && (
+        <p role="status" className="mb-4 rounded-xl border border-line bg-sun-soft px-3 py-2 text-sm font-semibold">
+          For your safety, sign in again to finish what you started. You’ll go straight back.
+        </p>
+      )}
+      <GoogleSection clientId={features?.google_client_id} context="signin" returnTo={returnTo} />
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email" htmlFor="email">
           <Input

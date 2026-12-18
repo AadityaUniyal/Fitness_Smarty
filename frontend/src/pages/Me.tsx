@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ProfileForm } from '@/components/ProfileForm';
+import { ReauthNotice } from '@/components/ReauthNotice';
 import { RemindersCard } from '@/components/RemindersCard';
 import { SessionsCard } from '@/components/SessionsCard';
 import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
 import { canOpenSakhi } from '@/her/eligibility';
-import { api, messageOf } from '@/lib/api';
+import { api, messageOf, needsRecentSignIn } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
 import { kg } from '@/lib/format';
@@ -89,6 +90,12 @@ export function MePage() {
             <Button variant="secondary" className="mt-4" onClick={signOut}>
               Sign out
             </Button>
+            {!user.is_demo && (
+              <p className="mt-2 text-sm text-muted">
+                Signing out ends this session on the server too. If you are offline, this device is signed out at once
+                and the server stops accepting the session when it expires, within 3 days.
+              </p>
+            )}
           </Card>
           <SessionsCard isDemo={user.is_demo} hasPassword={user.has_password ?? true} />
           <RemindersCard isDemo={user.is_demo} />
@@ -134,6 +141,7 @@ function DataCard() {
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reauth, setReauth] = useState<string | null>(null);
 
   async function exportData() {
     setBusy('export');
@@ -156,6 +164,7 @@ function DataCard() {
   async function deleteAccount() {
     setBusy('delete');
     setError(null);
+    setReauth(null);
     try {
       await api.deleteAccount();
       await outbox.discardAll();
@@ -163,7 +172,8 @@ function DataCard() {
       signOut();
       navigate('/');
     } catch (err) {
-      setError(messageOf(err));
+      if (needsRecentSignIn(err)) setReauth(messageOf(err));
+      else setError(messageOf(err));
       setBusy(null);
     }
   }
@@ -202,6 +212,7 @@ function DataCard() {
         </div>
       </div>
       <div className="mt-3">
+        {reauth && <ReauthNotice message={reauth} />}
         <InlineError message={error} />
       </div>
     </Card>

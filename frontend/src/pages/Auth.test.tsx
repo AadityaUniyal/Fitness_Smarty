@@ -128,3 +128,53 @@ describe('Google sign-in', () => {
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 });
+
+describe('signing in again before a sensitive action', () => {
+  const back = { pathname: '/login', state: { returnTo: '/me', reauth: true } };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('says why, and goes back to Me after a password sign-in', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, google_client_id: null });
+    mocks.login.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={[back]}>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('sign in again to finish what you started');
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'asha@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/me'));
+  });
+
+  it('goes back to Me after a Google sign-in', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, google_client_id: 'abc.apps.googleusercontent.com' });
+    mocks.googleSignIn.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={[back]}>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/me'));
+  });
+
+  it('never follows a return address that leaves the app', async () => {
+    mocks.authFeatures.mockResolvedValue({ password_reset: false, google_client_id: null });
+    mocks.login.mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { returnTo: '//evil.example/me' } }]}>
+        <LoginPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'asha@example.com' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct horse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'));
+  });
+});
