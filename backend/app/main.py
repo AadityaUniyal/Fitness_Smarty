@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from app.ai import meal_reader
 from app.config import get_settings
 from app.db import SessionLocal
+from app.logs import SLOW_REQUEST_MS, request_event, request_line
 from app.migrate import upgrade_database
 from app.nutrition.catalog import get_catalog
 from app.ratelimit import remove_idle_buckets
@@ -48,7 +49,6 @@ if not logger.handlers:
     logger.addHandler(_handler)
     logger.setLevel(logging.INFO)
     logger.propagate = False
-SLOW_REQUEST_MS = 3000
 
 
 @asynccontextmanager
@@ -81,19 +81,26 @@ app = FastAPI(
 
 @app.middleware("http")
 async def request_id_and_errors(request: Request, call_next):
-    """Tag every response with a request id, log server errors and slow requests with it, and turn an unhandled
-    exception into a JSON 500 that quotes the id, so a user's report can be matched to the log line. Added before
-    CORS, so the 500 still carries CORS headers and the app can show its message."""
+    """Tag every response with a request id, log crashes, server errors and slow requests with it (one logfmt line
+    each, app/logs.py), and turn an unhandled exception into a JSON 500 that quotes the id, so a user's report can
+    be matched to the log line. Added before CORS, so the 500 still carries CORS headers and the app can show its
+    message."""
     rid = uuid.uuid4().hex[:12]
     t0 = time.perf_counter()
+    exc_info = None
     try:
         response = await call_next(request)
     except Exception:
-        logger.exception("Unhandled error rid=%s %s %s", rid, request.method, request.url.path)
+        exc_info = sys.exc_info()
         response = JSONResponse({"detail": f"Something went wrong on our side. Reference: {rid}"}, status_code=500)
     ms = (time.perf_counter() - t0) * 1000.0
-    if response.status_code >= 500 or ms > SLOW_REQUEST_MS:
-        logger.warning("rid=%s %s %s -> %d in %.0f ms", rid, request.method, request.url.path, response.status_code, ms)
+    event = request_event(response.status_code, ms, crashed=exc_info is not None, slow_ms=SLOW_REQUEST_MS)
+    if event:
+        # url.path has no query string. is_demo is set only if a dependency marked the request (None otherwise).
+        demo = getattr(request.state, "is_demo", None)
+        line = request_line(event, rid, request.method, request.url.path, response.status_code, ms, demo)
+        # A crash is logged at ERROR with its traceback on the following lines.
+        logger.log(logging.ERROR if exc_info else logging.WARNING, "%s", line, exc_info=exc_info)
     response.headers["X-Request-ID"] = rid
     return response
 
