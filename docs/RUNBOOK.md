@@ -20,6 +20,8 @@ All three are on free plans. Render's free server sleeps after about 15 minutes 
 |---|---|---|
 | `DATABASE_URL` | Neon connection string | yes |
 | `JWT_SECRET` | random string, 32+ characters, signs sign-in tokens | yes |
+| `ACCESS_TOKEN_MINUTES` | how long one sign-in token works, default 4320 (3 days); the app renews it while in use | no; leave unset (a value here overrides the default) |
+| `SESSION_MAX_MINUTES` | the longest a session can be renewed after signing in, default 10080 (7 days) | no; leave unset |
 | `ENVIRONMENT` | `production` | yes |
 | `CORS_ORIGINS` | `https://smartyfit.vercel.app` (comma-separated if more) | yes |
 | `GROQ` (or `GROQ_API_KEY`) | Groq key for "Ask AI" | no; the button hides without it |
@@ -83,7 +85,7 @@ registered another person's address first. The owner can set a password again un
 ## Scheduled jobs
 
 `.github/workflows/jobs.yml` calls the API on a timer: `weekly-replan` at 00:30 IST every Monday, `reminders` at
-08:00, 13:00 and 19:30 IST, and `cleanup` (expired demo accounts, idle rate-limit rows) every night. Each run is recorded once per period in
+08:00, 13:00 and 19:30 IST, and `cleanup` (expired demo accounts, idle rate-limit rows, expired revoked sessions) every night. Each run is recorded once per period in
 `job_runs`, so a retry or a second run does nothing.
 
 1. Generate a token on your own machine:
@@ -131,6 +133,16 @@ Free: browsers' push services charge nothing.
    Smarty to the home screen.
 
 Changing the key pair invalidates every existing subscription: people turn reminders on again.
+
+## Sessions
+
+- Signing out ends the session on the server (its id goes into `revoked_tokens`). Offline, the device forgets the
+  token at once and the server stops accepting it when it expires, within 3 days.
+- Deleting the account, setting a first password on a Google-only account and "Sign out everywhere else" need a
+  sign-in from the last 10 minutes; the app asks the person to sign in again and brings them back to Me.
+- Tokens last 3 days and are renewed while the app is used, up to 7 days after signing in.
+- To sign one person out everywhere, in Neon's SQL editor: `UPDATE users SET sessions_valid_from = now() WHERE
+  email = '...';`. To sign everyone out, rotate `JWT_SECRET`.
 
 ## Offline saves and two devices
 

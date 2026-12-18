@@ -1,7 +1,7 @@
 # Where the sign-in token lives, and whether to move it
 
 Decision record, 18 December 2026. It closes the item deferred at the end of `docs/ROADMAP_DESIGN.md` 6.6. No
-code was changed for it. Section 7 lists hardening proposals; none of them is built yet.
+code was changed for it. Section 7 lists hardening proposals; H1 to H3 were built afterwards.
 
 **Decision in short:** keep the token in `localStorage` behind the strict CSP for the pilot, and first fix the
 server-side gaps that make a stolen token worse than it needs to be (H1 to H3 in section 7). Move to an httpOnly
@@ -10,6 +10,15 @@ fires. Option (c) is not worth its complexity at this size.
 
 This goes against the OWASP advice not to keep tokens in web storage. Section 4 says why that risk is accepted for
 now, and for how long.
+
+**Status, 18 December 2026: H1, H2 and H3 are built.** H1: deleting the account, setting a first password on a
+Google-only account and "sign out everywhere" need a sign-in from the last 10 minutes (403 `reauth_required`; the
+app asks the person to sign in again and returns them to Me); changing an existing password still needs the
+current one. H2: tokens carry a session id (`sid`) and a sign-in time (`auth_time`); `POST /api/auth/logout` ends
+the session on the server (`revoked_tokens`), and tokens from before this change are refused, so everyone signed in
+once more. H3: tokens last 3 days and the app renews them while in use, never past 7 days after sign-in. Section 1's
+lifetime, refresh, revocation and sign-out rows and the three findings in section 2 describe the design before
+this. H4 to H6 are not built.
 
 ---
 
@@ -247,9 +256,10 @@ Test each on a preview deployment before merging:
 
 ---
 
-## 7. Hardening proposals (not built)
+## 7. Hardening proposals
 
-Small changes that help whichever option is used. H1 to H3 are proposed before the pilot.
+Small changes that help whichever option is used. H1 to H3 were built before the pilot (see the status note at
+the top); H4 to H6 are not built.
 
 | # | Proposal | Why | Cost |
 |---|---|---|---|
