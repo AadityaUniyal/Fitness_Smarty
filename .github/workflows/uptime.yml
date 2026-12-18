@@ -1,0 +1,76 @@
+name: Uptime check
+
+# Checks the live API (/health says ok and has foods) and the live site (HTTP 200), and fails the run when either
+# is down, so GitHub can email whoever last changed this schedule (if their Actions notifications are on; see
+# docs/RUNBOOK.md). No secrets needed. Switch it off from the Actions tab: Uptime check > ... > Disable workflow.
+#
+# Cadence: every 3 hours, at minute 17 (GitHub delays runs most at the top of the hour).
+#   A check that finds the free Render instance asleep wakes it for its 15-minute idle window plus up to a minute
+#   of spin-up: about 16 minutes. Worst case, every check finds it asleep:
+#     Render: 8 checks/day x 16 min x 30.4 days = 3,891 min = 65 instance hours a month, 9% of the 750 free hours
+#             (hourly would be 195 h, 26%; every 15 minutes or less keeps it up all month, about 730 h, which is
+#             nearly the whole workspace allowance).
+#   /health itself never touches the database, but a cold start does (migrations check, expired-demo cleanup), so
+#   each wake also starts Neon, which stops after 5 idle minutes:
+#     Neon: 8 x 5 min x 30.4 = 1,216 min = 20 compute hours = 5 CU-hours a month at 0.25 CU, 5% of the 100
+#           (20 CU-hours, 20%, if the compute idles at 1 CU).
+#   An outage is noticed within about 3 hours, plus GitHub's own scheduling delay.
+# Like every schedule here, GitHub switches this off after 60 days without repository activity.
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API: https://smarty-api.onrender.com
+      SITE: https://smartyfit.vercel.app/
+    steps:
+      - name: API health (waits up to about 90 s for a cold start)
+        run: |
+          # Exit 0 only for {"status": "ok", "foods": <positive number>, ...}.
+          healthy='import json, sys
+          try:
+              d = json.loads(sys.argv[1])
+          except ValueError:
+              sys.exit("not JSON")
+          ok = isinstance(d, dict) and d.get("status") == "ok" and type(d.get("foods")) is int and d["foods"] > 0
+          print("status=%s foods=%s commit=%s" % (d.get("status"), d.get("foods"), d.get("commit")) if ok else d)
+          sys.exit(0 if ok else 1)'
+          deadline=$((SECONDS + 90))
+          attempt=0
+          while true; do
+            attempt=$((attempt + 1))
+            body=""
+            if body=$(curl -fsS --max-time 30 "$API/health") && python3 -c "$healthy" "$body"; then
+              echo "API ok after ${SECONDS}s, attempt $attempt"
+              exit 0
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::$API/health failed for ${SECONDS}s ($attempt attempts). Last body: ${body:-none}"
+              exit 1
+            fi
+            sleep 10
+          done
+      - name: Site
+        if: ${{ !cancelled() }}
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$SITE" || true)
+            if [ "$code" = "200" ]; then echo "Site ok (HTTP 200), attempt $attempt"; exit 0; fi
+            echo "Site answered HTTP ${code:-none}, attempt $attempt"
+            sleep 10
+          done
+          echo "::error::$SITE did not return HTTP 200"
+          exit 1
