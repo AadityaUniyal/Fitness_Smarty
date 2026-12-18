@@ -867,3 +867,28 @@ class RoadmapOut(BaseModel):
     roadmap: dict | None = None
     reasons: list[str] = []
     week_start: date | None = None
+
+
+# ── Sign-up funnel (product events) ────────────────────────────────────────
+class FunnelReturnOut(BaseModel):
+    """One return window for one cohort. ``count`` is null while the window is not yet due for anyone in it."""
+
+    status: Literal["not_yet_due", "open", "final"]
+    count: int | None
+    reached: int  # people in the cohort the window has opened for
+
+
+class FunnelCohortOut(BaseModel):
+    week_start: date  # Monday (IST) of the signup week
+    signed_up: int
+    setup_finished: int
+    first_log: int
+    week1_return: FunnelReturnOut
+    week4_return: FunnelReturnOut
+
+
+class FunnelOut(BaseModel):
+    as_of: date
+    timezone: str
+    windows: dict[str, list[int]]  # event -> [first day, last day] after the signup day
+    cohorts: list[FunnelCohortOut]

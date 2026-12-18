@@ -64,6 +64,8 @@ class User(Base):
     remind_meals: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     remind_workout: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     late_luteal_week: Mapped[date | None] = mapped_column(Date)
+    # The last day (IST) of any signed-in use; set at most once a day, for the return events (app/events.py).
+    last_seen_on: Mapped[date | None] = mapped_column(Date)
 
     @property
     def has_password(self) -> bool:
@@ -87,6 +89,7 @@ class User(Base):
     push_subscriptions: Mapped[list["PushSubscription"]] = relationship(cascade="all, delete-orphan")
     push_log: Mapped[list["PushLog"]] = relationship(cascade="all, delete-orphan")
     food_preferences: Mapped[list["FoodPreference"]] = relationship(cascade="all, delete-orphan")
+    product_events: Mapped[list["ProductEvent"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -481,3 +484,18 @@ class PushLog(Base):
     kind: Mapped[str] = mapped_column(String(10))
     sent: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ProductEvent(Base):
+    """One step of the sign-up funnel a person reached, and the day (IST) they reached it (app/events.py).
+
+    Only the user id, the event name and the date: no time of day, IP address, device or anything that was logged.
+    The unique key keeps it to one row per person and event; it also serves lookups by user."""
+
+    __tablename__ = "product_events"
+    __table_args__ = (UniqueConstraint("user_id", "event", name="uq_product_events_user_event"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    event: Mapped[str] = mapped_column(String(20))
+    day: Mapped[date] = mapped_column(Date)
