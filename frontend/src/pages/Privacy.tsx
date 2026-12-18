@@ -13,7 +13,7 @@ export function PrivacyPage() {
     <div>
       <PageHeader
         title="Privacy"
-        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 17 December 2026 (meal photos, password resets, crash reports)."
+        subtitle="What Smarty stores, where it lives, and how to take it back. Last updated 18 December 2026 (sign-up steps)."
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card title="What the server stores" tone="cream">
@@ -37,6 +37,12 @@ export function PrivacyPage() {
             <li>
               <b>Password resets:</b> if you ask for one, a fingerprint (hash) of the one-time link and when it expires.
               The link itself is only in the email.
+            </li>
+            <li>
+              <b>Sign-up steps:</b> the day you finished setting up, the day you saved your first meal, whether you
+              came back a week after signing up (days 7 to 13) and four weeks after (days 28 to 34), and the last day
+              you used Smarty. Only the step and the date, to count how many people get started and keep going.
+              Nothing about what you log, and no time, IP address or device. Demo accounts record none of it.
             </li>
             <li>
               <b>Crash reports:</b> if the app crashes, it sends the error message, a few lines of code location and

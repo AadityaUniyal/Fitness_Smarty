@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import events
 from app.age import is_adult, latest_adult_birth_year
 from app.auth import get_current_user, hash_password, revoke_sessions, verify_password
 from app.db import get_db
@@ -16,6 +17,7 @@ from app.models import (
     LogEntry,
     MatchFeedback,
     MealPlan,
+    ProductEvent,
     TrainingProfile,
     User,
     WeeklyTarget,
@@ -56,6 +58,7 @@ def update_profile(
 ):
     if not is_adult(body.birth_year, today):
         raise HTTPException(422, f"Smarty is for adults: born in {latest_adult_birth_year(today)} or earlier.")
+    was_onboarded = user.onboarded
     for field in ("name", "sex", "birth_year", "height_cm", "activity", "goal_kind", "goal_rate_kg_per_week"):
         setattr(user, field, getattr(body, field))
     if body.goal_kind == "maintain":
@@ -65,6 +68,9 @@ def update_profile(
         db.add(WeightEntry(user_id=user.id, measured_on=today, weight_kg=body.weight_kg))
     else:
         weight.weight_kg = body.weight_kg
+    if user.onboarded and not was_onboarded:
+        # The first complete profile opens the app (the look comes after and is optional): setup is finished.
+        events.record(db, user, events.SETUP_FINISHED)
     db.commit()
     reset_current_target(db, user, today)
     return user
@@ -97,6 +103,9 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
         select(CardioSession).where(CardioSession.user_id == user.id).order_by(CardioSession.day, CardioSession.id)
     )
     meal_plans = db.scalars(select(MealPlan).where(MealPlan.user_id == user.id).order_by(MealPlan.day))
+    product_events = db.scalars(
+        select(ProductEvent).where(ProductEvent.user_id == user.id).order_by(ProductEvent.day, ProductEvent.id)
+    )
     return {
         "profile": UserOut.model_validate(user).model_dump(),
         "food_log": [LogEntryOut.model_validate(e).model_dump(mode="json") for e in entries],
@@ -153,6 +162,9 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
             {"day": p.day.isoformat(), "veg": p.veg, "method": p.method, "targets": p.targets, "items": p.items}
             for p in meal_plans
         ],
+        # Sign-up funnel steps (app/events.py): the event and its day only, never anything about what was logged.
+        "product_events": [{"event": e.event, "day": e.day.isoformat()} for e in product_events],
+        "last_seen_on": user.last_seen_on.isoformat() if user.last_seen_on else None,
     }
 
 

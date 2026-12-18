@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import events
 from app.auth import get_current_user
 from app.db import get_db
 from app.models import LogBatch, LogEntry, MatchFeedback, User
@@ -81,6 +82,15 @@ def _feedback_rows(user: User, items: list[LogItemIn], entries: list[LogEntry]) 
     ]
 
 
+def _note_first_log(db: Session, user: User) -> None:
+    """Record ``first_log`` when this person has no meal entry yet. Call it before adding the new entries; the
+    event is kept with them when the caller commits. People who logged before events existed don't get one."""
+    if user.is_demo:
+        return
+    if db.scalar(select(LogEntry.id).where(LogEntry.user_id == user.id).limit(1)) is None:
+        events.record(db, user, events.FIRST_LOG)
+
+
 def day_summary(db: Session, user: User, day: date) -> DayOut:
     entries = db.scalars(
         select(LogEntry).where(LogEntry.user_id == user.id, LogEntry.eaten_on == day).order_by(LogEntry.created_at)
@@ -101,6 +111,7 @@ def add_entries(body: LogIn, response: Response, user: User = Depends(get_curren
     entries = [_entry_from_item(user, body.eaten_on, body.meal, item) for item in body.items]
     feedback = _feedback_rows(user, body.items, entries)
     if body.client_id is None:
+        _note_first_log(db, user)
         db.add_all([*entries, *feedback])
         db.commit()
         return entries
@@ -117,6 +128,7 @@ def add_entries(body: LogIn, response: Response, user: User = Depends(get_curren
                 select(LogBatch).where(LogBatch.user_id == user.id, LogBatch.client_id == body.client_id)
             )
         else:
+            _note_first_log(db, user)
             for entry in entries:
                 entry.batch_id = batch.id
             db.add_all([*entries, *feedback])

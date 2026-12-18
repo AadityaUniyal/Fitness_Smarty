@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app import events
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
@@ -64,6 +65,10 @@ def get_current_user(
         raise _unauthorized()
     if user.sessions_valid_from is not None and issued_at < int(_as_utc(user.sessions_valid_from).timestamp()):
         raise _unauthorized("You were signed out, please sign in again")
+    # The return events need one write a day per person, not one per request: only a new day goes further.
+    today = events.today()
+    if user.last_seen_on != today and not user.is_demo:
+        events.note_visit(db, user, today)
     return user
 
 

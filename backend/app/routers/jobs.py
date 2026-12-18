@@ -3,6 +3,8 @@
 GitHub Actions calls ``POST /api/jobs/<name>`` with the shared secret in ``X-Job-Token``. Each (job, period) runs to
 completion once: a finished period is a no-op, a failed or abandoned one is retried. Nothing here is needed for the
 app to be correct: weekly targets and roadmap decisions are also made on the first request of the week.
+
+``GET /api/jobs/funnel`` sits behind the same token: the owner reads the sign-up funnel there (app/events.py).
 """
 
 from __future__ import annotations
@@ -12,14 +14,16 @@ import logging
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import events
 from app.config import get_settings
 from app.db import get_db
 from app.models import Goal, JobRun, User
 from app.ratelimit import remove_idle_buckets
+from app.schemas import FunnelOut
 from app.services.coach_service import target_for_week, week_start
 from app.services.demo_service import remove_expired_demo_users
 from app.services.reminders import push_enabled, run_slot
@@ -92,6 +96,17 @@ def weekly_replan(db: Session, today: date) -> tuple[int, int]:
             failed += 1
             logger.exception("weekly-replan failed for a user")
     return done, failed
+
+
+@router.get("/funnel", response_model=FunnelOut, dependencies=[Depends(_check_token)])
+def funnel(
+    weeks: int = Query(12, ge=1, le=104, description="How many signup weeks to look back, this one included"),
+    today: date | None = Query(None, description="Count as of this IST date instead of today"),
+    db: Session = Depends(get_db),
+):
+    """Sign-up funnel per signup-week cohort, without demo accounts: signed up, setup finished, first log, and the
+    week-1 and week-4 returns, each marked not yet due until the cohort reaches the window."""
+    return events.funnel(db, today or events.today(), weeks)
 
 
 @router.post("/{name}", dependencies=[Depends(_check_token)])
