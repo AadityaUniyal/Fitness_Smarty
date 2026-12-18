@@ -10,6 +10,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior_tdee, weight_trend
@@ -167,7 +168,16 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
         explanation=reasons,
     )
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Two requests made this week's target at once (Me and Home each load two endpoints that need it, right
+        # after a profile change or at the start of a week): the other one saved first, so use its row.
+        db.rollback()
+        saved = db.scalar(select(WeeklyTarget).where(WeeklyTarget.user_id == user.id, WeeklyTarget.week_start == start))
+        if saved is None:
+            raise
+        return saved
     return row
 
 

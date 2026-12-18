@@ -14,6 +14,7 @@ from dataclasses import asdict
 from datetime import date, timedelta
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.coach.body import (
@@ -295,7 +296,15 @@ def plan_for_week(db: Session, user: User, start: date) -> tuple[PlanDecision, B
     )
     db.add(decision)
     _sync_legacy_fields(db, user, decision)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another request made this week's decision at the same moment and saved first: use it.
+        db.rollback()
+        saved = db.scalar(select(PlanDecision).where(PlanDecision.user_id == user.id, PlanDecision.week_start == start))
+        if saved is None or saved.goal_id != goal.id:
+            raise
+        return saved, est, recent
     return decision, est, recent
 
 
