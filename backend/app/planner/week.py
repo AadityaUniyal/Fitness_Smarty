@@ -59,7 +59,9 @@ def day_keys(plan: DayPlan | None, varied_only: bool = False) -> set[str]:
     }
 
 
-def _extra(problem: Problem, uses: dict[str, int], neighbours: set[str], s: WeekSettings) -> dict[str, np.ndarray]:
+def _extra(
+    problem: Problem, uses: dict[str, int], neighbours: set[str], s: WeekSettings, pref: dict[str, float]
+) -> dict[str, np.ndarray]:
     out = {}
     for m in MEALS:
         cands = problem.candidates[m]
@@ -67,6 +69,7 @@ def _extra(problem: Problem, uses: dict[str, int], neighbours: set[str], s: Week
             [
                 (0.0 if c.role in VARIETY_EXEMPT_ROLES else s.w_var * uses.get(c.key, 0))
                 + (W_REPEAT if c.key in neighbours else 0.0)
+                + pref.get(c.key, 0.0)
                 for c in cands
             ],
             dtype=float,
@@ -75,9 +78,13 @@ def _extra(problem: Problem, uses: dict[str, int], neighbours: set[str], s: Week
 
 
 def solve_week(
-    problems: list[Problem], budget: float | None, settings: WeekSettings = WeekSettings()
+    problems: list[Problem],
+    budget: float | None,
+    settings: WeekSettings = WeekSettings(),
+    pref: dict[str, float] | None = None,
 ) -> WeekPlan | None:
-    """Plan ``len(problems)`` days (usually 7). Pass the same Problem object for days that share foods and target
+    """Plan ``len(problems)`` days (usually 7). ``pref`` adds a penalty per food key whenever it is planned (the
+    swap learner, app/planner/prefs.py). Pass the same Problem object for days that share foods and target
     so their combinations are built once. ``budget`` is rupees for the whole week; None plans without one.
     Returns None if any day has no valid plan."""
     start = time.perf_counter()
@@ -98,7 +105,7 @@ def solve_week(
                 for key in day_keys(other, varied_only=True):
                     uses[key] = uses.get(key, 0) + 1
         neighbours = day_keys(plans[d - 1] if d > 0 else None) | day_keys(plans[d + 1] if d + 1 < n else None)
-        extra = _extra(problems[d], uses, neighbours, settings)
+        extra = _extra(problems[d], uses, neighbours, settings, pref or {})
         b = None if allowance is None else (max(allowance, 0.0), settings.w_budget)
         start_from = plans[d].choice if warm and plans[d] is not None else None
         return solve_planner(problems[d], cache[id(problems[d])], extra, b, start_from, restarts=settings.restarts)

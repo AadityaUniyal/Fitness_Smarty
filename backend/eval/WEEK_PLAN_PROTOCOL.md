@@ -96,3 +96,9 @@ zero, G ships instead, under the same two conditions against N. If neither meets
 swaps and the result is published as it is.
 
 ## Deviations
+
+**18 December 2026, before any part B run.** The preference term is `w_pref × (0.5 − θ)`, not `w_pref × (1 − θ)`.
+With the written form, method N adds `0.5 × w_pref` to every planned food, which favours meals with fewer foods
+and so changes plans, contradicting "a constant, so plans are unchanged". Subtracting the same constant from every
+food leaves every comparison between foods as written and makes N exactly today's planner. Part B also plans
+without a budget (the protocol does not give one).
