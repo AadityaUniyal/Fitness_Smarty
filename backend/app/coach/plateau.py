@@ -32,6 +32,8 @@ MIN_READINGS = 6
 STALL_KG_PER_WEEK = -0.1
 MAX_PHI = 0.9
 RULE_DAYS = 14
+# Frozen on the development seeds (eval/results/plateau_eval_dev.json): 10% of steady losers get a false alarm.
+STALL_PROBABILITY = 0.894
 
 
 @dataclass(frozen=True)

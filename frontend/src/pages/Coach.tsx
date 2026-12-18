@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CONFIDENCE_TEXT, ConfidenceBadge } from '@/components/coach';
 import { CountUp, Reveal } from '@/components/motion';
+import { PlateauCard } from '@/components/Plateau';
 import { RoadmapPanel } from '@/components/Roadmap';
 import {
   Button,
@@ -90,7 +91,12 @@ export function CoachPage() {
         />
       </div>
 
-      {tab === 'roadmap' && <RoadmapPanel />}
+      {tab === 'roadmap' && (
+        <div className="space-y-5">
+          {data.plateau && <PlateauCard plateau={data.plateau} />}
+          <RoadmapPanel />
+        </div>
+      )}
 
       {tab === 'week' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">

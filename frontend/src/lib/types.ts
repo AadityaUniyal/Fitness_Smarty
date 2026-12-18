@@ -169,6 +169,20 @@ export interface Coach {
   window_days: number;
   history: Target[];
   forecast: Forecast | null;
+  /** Change-point check on the last 42 days of weigh-ins, while the goal is to lose weight. */
+  plateau?: Plateau | null;
+}
+
+export interface Plateau {
+  stalled: boolean;
+  /** That the recent slope is above −0.1 kg a week. */
+  probability: number;
+  since: string;
+  weeks: number;
+  slope_kg_per_week: number;
+  slope_sd: number;
+  before_kg_per_week: number;
+  checks: string[];
 }
 
 export interface ForecastPoint {

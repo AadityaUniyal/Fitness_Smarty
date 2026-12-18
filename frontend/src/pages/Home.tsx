@@ -1,5 +1,6 @@
 import { Dumbbell, Moon } from 'lucide-react';
 import { Reveal } from '@/components/motion';
+import { PlateauCard } from '@/components/Plateau';
 import { PickLookCard, RoadmapSummary } from '@/components/Roadmap';
 import { ButtonLink, Card, ErrorState, InlineError, Spinner } from '@/components/ui';
 import { canOpenSakhi } from '@/her/eligibility';
@@ -51,6 +52,7 @@ export function HomePage() {
       <Reveal variant="scale">
         {goal?.goal && goal.roadmap ? <RoadmapSummary goal={goal.goal} roadmap={goal.roadmap} /> : <PickLookCard />}
       </Reveal>
+      {coach?.plateau?.stalled && <PlateauCard plateau={coach.plateau} compact />}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">

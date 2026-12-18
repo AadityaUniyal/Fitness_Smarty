@@ -283,6 +283,19 @@ class ForecastOut(BaseModel):
     explanation: list[str]
 
 
+class PlateauOut(BaseModel):
+    """Change-point test on the last 42 days of weigh-ins (app.coach.plateau)."""
+
+    stalled: bool
+    probability: float  # that the recent slope is above -0.1 kg a week
+    since: date
+    weeks: float
+    slope_kg_per_week: float
+    slope_sd: float
+    before_kg_per_week: float
+    checks: list[str]
+
+
 class CoachOut(BaseModel):
     target: TargetOut
     formula_tdee: float
@@ -294,6 +307,7 @@ class CoachOut(BaseModel):
     window_days: int
     history: list[TargetOut]
     forecast: ForecastOut | None = None
+    plateau: PlateauOut | None = None
 
 
 class HerLifeStageOut(BaseModel):

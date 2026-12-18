@@ -16,6 +16,8 @@ from app.coach import Goal, Profile, compute_target, estimate_expenditure, prior
 from app.coach.body import energy_per_kg
 from app.coach.expenditure import estimate_expenditure_with_activity
 from app.coach.forecast import ADHERENCE_DAYS, WeightForecast, forecast_weight
+from app.coach.plateau import STALL_PROBABILITY, stall_probability
+from app.coach.plateau import WINDOW_DAYS as PLATEAU_DAYS
 from app.coach.roadmap_policies import body_expenditure
 from app.coach.targets import life_stage_target
 from app.her import life_stage as stages
@@ -270,7 +272,39 @@ def coach_summary(db: Session, user: User, today: date) -> dict:
         "window_days": estimate.window_days,
         "history": history,
         "forecast": _forecast_out(forecast),
+        "plateau": plateau_status(db, user, today),
     }
+
+
+def plateau_status(db: Session, user: User, today: date) -> dict | None:
+    """Has weight loss stalled? Only asked while the goal is to lose weight, outside pregnancy and breastfeeding.
+    A notice, never a calorie change: the weekly re-plan already uses the same weigh-ins (app.coach.plateau)."""
+    stage = stages.current(user, today)
+    if user.goal_kind != "lose" or (stage and stage.active):
+        return None
+    fit = stall_probability(weights_between(db, user, today - timedelta(days=PLATEAU_DAYS), today), today)
+    if fit is None:
+        return None
+    stalled = fit.probability > STALL_PROBABILITY
+    days = (today - fit.bend).days
+    return {
+        "stalled": stalled,
+        "probability": round(fit.probability, 3),
+        "since": fit.bend,
+        "weeks": round(days / 7, 1),
+        "slope_kg_per_week": round(fit.slope_kg_per_week, 2),
+        "slope_sd": round(fit.slope_sd, 2),
+        "before_kg_per_week": round(fit.before_kg_per_week, 2),
+        "checks": PLATEAU_CHECKS if stalled else [],
+    }
+
+
+PLATEAU_CHECKS = [
+    "Log everything for a week, weighing oil, ghee and snacks: small untracked extras are the most common cause.",
+    "Keep your steps up. Daily movement often drops without you noticing during a long diet.",
+    "If you have been losing for 8 weeks or more, a week at maintenance (a diet break) can help you keep going.",
+    "Water can hide fat loss for a week or two, especially around a period, after salty food or a hard week.",
+]
 
 
 def reset_current_target(db: Session, user: User, today: date) -> None:
