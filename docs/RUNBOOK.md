@@ -77,6 +77,10 @@ Free; Google asks for no billing for this.
    yourself: Render > `smarty-api` > Environment > `GOOGLE_CLIENT_ID`. Save; Render redeploys. Vercel needs
    nothing: the site reads the id from `/api/auth/features`.
 4. Open https://smartyfit.vercel.app/login. "Sign in with Google" appears above the email form.
+5. Trusted Types is enforced and Google's script has not been checked under it. Open the login page in Chrome with
+   DevTools > Console open and sign in with Google. If the console shows "Refused to create a TrustedTypePolicy
+   named '…'", add that name after `smarty-sw` in the CSP in `frontend/vercel.json` and push; for any other Trusted
+   Types error, go back to reporting only (see "Trusted Types and dependency audit") and fix it from there.
 
 If an account already exists for that email and its address was never proven (no Google sign-in, no reset
 link used), the first Google sign-in removes its password and signs out every device. This stops someone who
@@ -211,20 +215,20 @@ cd backend; .venv\Scripts\python -m eval.load_test --target https://smarty-api.o
 
 ## Trusted Types and dependency audit
 
-**Trusted Types, report-only.** `frontend/vercel.json` sends `Content-Security-Policy-Report-Only:
-require-trusted-types-for 'script'; trusted-types smarty-sw`. Nothing is blocked. A browser that supports Trusted
-Types (Chrome, Edge) logs a console report when a plain string reaches an HTML or script-URL sink, or when a script
-makes a policy with another name. The app has one such sink, the service-worker registration, which goes through
-the `smarty-sw` policy in `frontend/src/lib/trustedTypes.ts` and allows only `/sw.js`.
+**Trusted Types, enforced since 19 December 2026.** The site's `Content-Security-Policy` in `frontend/vercel.json`
+ends with `require-trusted-types-for 'script'; trusted-types smarty-sw`. In browsers that support Trusted Types
+(Chrome, Edge), a plain string written into an HTML or script-URL sink is refused with an error, and so is a policy
+with any other name. The app has one such sink, the service-worker registration, which goes through the `smarty-sw`
+policy in `frontend/src/lib/trustedTypes.ts` and allows only `/sw.js`. Firefox and Safari ignore the directives.
 
-- To look for reports: open the site in Chrome with DevTools > Console open and visit each page signed in, and
-  Google sign-in if it is on. A report starts "This document requires 'Trusted…' assignment".
-- If Google's sign-in script reports a policy name of its own, add that name after `smarty-sw`.
-- To enforce once nothing reports: move both directives into the existing `Content-Security-Policy` header in
-  `frontend/vercel.json` and delete the report-only header. After the deploy, test signing in, Google sign-in and
-  the service worker (installing the app). To undo, move them back.
-- A new HTML sink (`dangerouslySetInnerHTML`, `innerHTML`) or a library that writes HTML shows up as a report, and
-  once enforced, as an error that stops that write.
+- What breaks it: a new HTML sink (`dangerouslySetInnerHTML`, `innerHTML`), or a library that writes HTML or makes
+  its own policy. It shows as a console error containing "This document requires 'Trusted…' assignment" or
+  "Refused to create a TrustedTypePolicy", and that write does nothing. Check the console on the changed page before merging.
+- Before turning on Google sign-in: its script was never loaded under this rule (it is off). See step 5 of "Turn on
+  Google sign-in".
+- To go back to reporting only (something broke and needs a quick fix): in `frontend/vercel.json`, remove the two
+  directives from `Content-Security-Policy` and add a `Content-Security-Policy-Report-Only` header with the value
+  `require-trusted-types-for 'script'; trusted-types smarty-sw`. Push; Vercel redeploys in about a minute.
 
 **Dependency audit.** `.github/workflows/audit.yml` runs on every push to main, on pull requests, on Mondays at
 08:53 IST and from Actions > Dependency audit > Run workflow. It fails on a high or critical advisory in the

@@ -534,8 +534,8 @@ Each step is its own commit, tested, pushed, and checked on the live site.
   closed first instead: a 10-minute recent sign-in for deletion, a first password on a Google-only account and
   "sign out everywhere"; server-side sign-out through a revoked-session table; and 3-day tokens renewed up to 7 days
   after sign-in. The httpOnly cookie through a Vercel proxy is planned before opening beyond the pilot.
-* **The other three hardening items were built too (19 December 2026):** Trusted Types in report-only mode, with
-  one policy for the service-worker URL, not enforced until the signed-in pages and Google sign-in are checked; a
+* **The other three hardening items were built too (19 December 2026):** Trusted Types, with one policy for the
+  service-worker URL, enforced after every signed-in page ran clean in report-only mode, locally and live; a
   dependency audit in CI (`npm audit` on production packages, `pip-audit`) that runs weekly as well; and a question
   at sign-out when meals, workout sets or activity are still waiting to be sent.
 * **The study runs 4 weeks, not 3–4,** because both bars are measured in week 4, and "within the roadmap band" is

@@ -20,15 +20,16 @@ once more. H3: tokens last 3 days and the app renews them while in use, never pa
 lifetime, refresh, revocation and sign-out rows and the three findings in section 2 describe the design before
 this.
 
-**Status, 19 December 2026: H4, H5 and H6 are built.** H4: the site sends `Content-Security-Policy-Report-Only:
-require-trusted-types-for 'script'; trusted-types smarty-sw`. The one sink found was the service-worker
+**Status, 19 December 2026: H4, H5 and H6 are built.** H4: Trusted Types ran in report-only mode first
+(`require-trusted-types-for 'script'; trusted-types smarty-sw`). The one sink found was the service-worker
 registration; it now goes through a policy named `smarty-sw` that allows only `/sw.js`. After that the live landing
 page reported nothing, and neither did any signed-in page in a local check (the production build with the same
 headers against a local API, demo account: every tab, the week plan, live workout, goal, label, privacy, the four
 Sakhi pages, and sign-out back to the 3D landing page; two deliberate `innerHTML` writes were reported, so the check
 could see reports). The same tour on the live site in headless Chromium, once Render was back, also reported only a
-deliberate control. Google sign-in is off on the live site (no client id), so its script has not been checked, and
-it is not enforced yet. H5: a
+deliberate control. Both directives then moved into the enforced `Content-Security-Policy` the same day. Google
+sign-in is off on the live site (no client id), so its script has not run under the rule; the runbook says what to
+check when it is turned on. H5: a
 "Dependency audit" workflow runs `npm audit --omit=dev --audit-level=high` and `pip-audit` on every push, on pull
 requests and weekly; react-router went from 7.13.1 to 7.18.8 to clear three high advisories. Dependabot alerts are
 a repository setting for the owner to turn on. H6: Sign out on Me and the demo banner's "Create a real account"
@@ -275,7 +276,7 @@ Test each on a preview deployment before merging:
 ## 7. Hardening proposals
 
 Small changes that help whichever option is used. H1 to H3 were built on 18 December 2026 and H4 to H6 on 19
-December (see the status notes at the top). H4 still runs in report-only mode.
+December (see the status notes at the top). H4 is enforced.
 
 | # | Proposal | Why | Cost |
 |---|---|---|---|
@@ -333,6 +334,6 @@ Not proposed: adding `aud` and `iss` claims. There is one issuer and one API, so
 * How much time the extra hop adds.
 * The production value of `ACCESS_TOKEN_MINUTES`. Not read, but live tokens last 72 hours (checked 18 December),
   so it is unset or 4320.
-* Whether Google's sign-in script raises Trusted Types reports (H4). It is off on the live site, so it never
-  loaded during the checks; turn it on and check before enforcing, or add its policy name if it reports one.
+* Whether Google's sign-in script works under the enforced Trusted Types rule (H4). It is off on the live site, so
+  it never loaded during the checks; the runbook's Google sign-in steps say what to check when it is turned on.
 * Whether a browser extension with the `cookies` permission can read httpOnly cookies (inferred, section 2).
