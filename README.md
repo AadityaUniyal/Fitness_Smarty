@@ -58,8 +58,13 @@ The previous version of this project (v1) is kept on the
   fixed rule at about 10% false alarms: better, narrowly, and still slow, because water noise is large.
 - **Reminders (push notifications):** at most two a day, only for habits you already have (weighing in,
   logging, training) and only while still undone. Off until the server has push keys.
-- **Works offline:** meals logged without a connection are queued on the device and synced exactly once when
-  the connection returns; the app itself opens offline (service worker + web app manifest).
+- **Works offline:** meals and workout sets saved without a connection are queued on the device (IndexedDB) and
+  synced exactly once when the connection returns; the app itself opens offline (service worker + web app
+  manifest). With two phones, the newest recorded save wins whatever order saves arrive in, and an edit to an
+  entry deleted elsewhere is refused ([rules](docs/RUNBOOK.md#offline-saves-and-two-devices)).
+- **Calories with a range:** each logged entry carries an estimated spread from how it was entered (weighed grams
+  are surest, "some rice" least), shown as "give or take" on Today and beside each entry. The spreads are stated
+  assumptions, not measurements.
 - **Sakhi, a section for adult women:** its own look, behind a women-only 18+ check on the server. It shows
   daily iron, calcium and folate from your meals against ICMR-NIN 2020 requirements for adult women, and
   suggests up to three everyday foods that would close the gaps within a calorie budget. Its Cycle page
@@ -115,7 +120,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
-| Offline logging, privacy, security | Tested; session revoke, rate limits and CSP verified on the live site; password reset by email (off until SMTP is set) | Solid for a student project |
+| Offline logging, privacy, security | Meals and workout sets queue on the device, with two-device rules; tested; session revoke, rate limits and CSP verified on the live site; password reset by email (off until SMTP is set) | Solid for a student project |
 | Reliability | End-to-end browser tests in CI, request ids and crash reports in the server log, a weekly encrypted backup (off until its secrets are set), a [runbook](docs/RUNBOOK.md) | No paid monitoring or alerts: problems show up in the logs, not as a notification |
 
 **Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
@@ -228,6 +233,16 @@ Difference +4.1 points (95% CI +0.2 to +8.0; McNemar p = 0.054), so it passed th
 **Limits:** both are slow and miss most stalls within three weeks; the change point almost never decides for weekly
 weighers (4%), since it needs four readings after the bend. Full results:
 [plateau_eval_heldout.md](backend/eval/results/plateau_eval_heldout.md).
+
+### Weighting intake by each entry's range (simulation, 500 fresh held-out people): no effect
+
+Protocol written first ([INTAKE_UNCERTAINTY_PROTOCOL.md](backend/eval/INTAKE_UNCERTAINTY_PROTOCOL.md)). Logged days
+were split into entries whose true errors are heavy-tailed and up to twice as large (or half as large) as the app
+claims, on top of under-reporting. Letting the body filter weight each day by its entries' spread changed body-fat
+error at week 16 by +0.000 points (95% CI −0.002 to +0.003); both versions' 80% ranges held about 79%. So the filter
+keeps a flat 10%, and the ranges are only shown on screen. The rule would also have moved the flat value to 20%;
+that was not done after a check outside the protocol, recorded as a departure in the protocol file. Full results:
+[intake_eval_heldout.md](backend/eval/results/intake_eval_heldout.md).
 
 ### Adaptive coach (simulation, 500 fresh held-out users)
 

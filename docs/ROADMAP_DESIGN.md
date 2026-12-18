@@ -483,6 +483,23 @@ Each step is its own commit, tested, pushed, and checked on the live site.
   the last 7, a session in the last 14) and only while it is still undone. Learning hours would need log
   timestamps for weigh-ins, which Smarty doesn't store.
 
+### 8.3 What was built differently from this plan (Phase 3)
+
+* **Entries carry a range; the filter does not use it.** Each saved entry gets a calorie spread from how its amount
+  and food were given (`app/nutrition/uncertainty.py`; the numbers are stated assumptions). The pre-registered test
+  (`eval/INTAKE_UNCERTAINTY_PROTOCOL.md`, errors deliberately heavy-tailed and miscalibrated so the test is not
+  circular) found no difference in body-fat error when the filter weights each day by its entries' spread
+  (held-out +0.000 points, 95% CI −0.002 to +0.003): in the simulator, weigh-ins and tape readings carry the
+  estimate, not the day's intake spread. So the filter keeps its flat 10%. The protocol's rule would also have
+  moved the flat spread to 20%; that was not applied, for reasons recorded under its Deviations.
+* **"Every number on screen carries a range" is partial.** Logged calories (the day and each entry), the roadmap
+  bands, the forecast and the body-fat estimate show ranges; targets and macro totals do not, since they are
+  choices, not measurements.
+* **Photo-reader confidence is not used yet.** The photo path has no accuracy test, so it gets no special spread;
+  photo items count like any other parsed item.
+* **Entry edits are not queued offline**; only meal adds and workout sets are. Edits and deletes need a connection,
+  and their conflict rules are in `docs/RUNBOOK.md` ("Offline saves and two devices").
+
 ## 9. Risks
 
 | Risk | Effect | Mitigation |
