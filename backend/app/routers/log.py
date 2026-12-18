@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+import math
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
@@ -9,6 +10,7 @@ from app.auth import get_current_user
 from app.db import get_db
 from app.models import LogBatch, LogEntry, MatchFeedback, User
 from app.nutrition.catalog import get_catalog
+from app.nutrition.uncertainty import food_kind
 from app.routers.dates import client_today
 from app.schemas import DailyTotal, DayOut, LogEntryOut, LogIn, LogItemIn, LogUpdateIn
 
@@ -22,6 +24,7 @@ def _entry_from_item(user: User, eaten_on: date, meal: str, item: LogItemIn) -> 
         if food is None:
             raise HTTPException(422, f"Unknown food code {item.food_code}")
         n = food.nutrients_for(item.grams)
+        fb = item.feedback
         return LogEntry(
             user_id=user.id,
             eaten_on=eaten_on,
@@ -34,6 +37,7 @@ def _entry_from_item(user: User, eaten_on: date, meal: str, item: LogItemIn) -> 
             protein_g=n["protein_g"],
             carbs_g=n["carbs_g"],
             fat_g=n["fat_g"],
+            source=food_kind(food.code, fb.suggested_code if fb else None, parsed=fb is not None),
         )
     if not item.custom_name or item.custom_kcal is None:
         raise HTTPException(422, "A custom food needs a name and calories")
@@ -49,6 +53,7 @@ def _entry_from_item(user: User, eaten_on: date, meal: str, item: LogItemIn) -> 
         protein_g=item.custom_protein_g or 0.0,
         carbs_g=item.custom_carbs_g or 0.0,
         fat_g=item.custom_fat_g or 0.0,
+        source="custom",
     )
 
 
@@ -80,7 +85,8 @@ def day_summary(db: Session, user: User, day: date) -> DayOut:
         select(LogEntry).where(LogEntry.user_id == user.id, LogEntry.eaten_on == day).order_by(LogEntry.created_at)
     ).all()
     totals = {k: round(sum(getattr(e, k) for e in entries), 1) for k in ("kcal", "protein_g", "carbs_g", "fat_g")}
-    return DayOut(date=day, entries=[LogEntryOut.model_validate(e) for e in entries], totals=totals)
+    sd = round(math.sqrt(sum(e.kcal_sd**2 for e in entries)), 1)
+    return DayOut(date=day, entries=[LogEntryOut.model_validate(e) for e in entries], totals=totals, kcal_sd=sd)
 
 
 def _batch_entries(db: Session, batch: LogBatch) -> list[LogEntry]:
@@ -167,6 +173,7 @@ def update_entry(
         entry.carbs_g, entry.fat_g = entry.carbs_g * scale, entry.fat_g * scale
     entry.grams = body.grams
     entry.portion_text = body.portion_text or f"{body.grams:g} g"
+    entry.updated_at = datetime.now(UTC)
     db.commit()
     return entry
 

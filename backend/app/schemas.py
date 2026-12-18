@@ -232,6 +232,7 @@ class LogEntryOut(BaseModel):
     protein_g: float
     carbs_g: float
     fat_g: float
+    kcal_sd: float  # one standard deviation of this entry's calories (an estimate; see nutrition/uncertainty.py)
 
     @field_serializer("kcal", "protein_g", "carbs_g", "fat_g")
     def _one_decimal(self, value: float) -> float:
@@ -247,6 +248,7 @@ class DayOut(BaseModel):
     date: date
     entries: list[LogEntryOut]
     totals: Nutrients
+    kcal_sd: float  # entries' errors taken as independent, so this is likely an underestimate
 
 
 class DailyTotal(BaseModel):

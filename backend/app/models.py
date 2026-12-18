@@ -119,9 +119,18 @@ class LogEntry(Base):
     protein_g: Mapped[float] = mapped_column(Float)
     carbs_g: Mapped[float] = mapped_column(Float)
     fat_g: Mapped[float] = mapped_column(Float)
+    # How the food was picked: chosen | parsed | custom (see app/nutrition/uncertainty.py). Null on old rows.
+    source: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship(back_populates="entries")
+
+    @property
+    def kcal_sd(self) -> float:
+        from app.nutrition.uncertainty import kcal_sd
+
+        return kcal_sd(self.kcal, self.portion_text, self.source, self.food_code)
 
 
 class WeightEntry(Base):
