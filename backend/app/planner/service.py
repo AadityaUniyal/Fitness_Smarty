@@ -19,6 +19,7 @@ from app.models import LogEntry, MealPlan, User
 from app.nutrition.catalog import FoodRecord, get_catalog
 from app.planner.foods import ADDONS, KATORI, MEALS, PLANNABLE, SNACK, guess_role
 from app.planner.optimise import BASE_ROLES, MEAL_ROLES, Candidate, Problem, Targets, solve_planner, swap_dish
+from app.planner.prices import price_of
 from app.services.coach_service import target_for_week, week_start
 from app.training.service import day_target
 
@@ -56,7 +57,9 @@ def is_veg_name(name: str) -> bool:
 
 
 def _candidate(food: FoodRecord, portion: str, grams: float, role: str, max_level: float, **flags) -> Candidate:
+    """``flags`` are Candidate fields; the price defaults to app/planner/prices.py."""
     n = food.nutrients_for(grams)
+    flags.setdefault("price", price_of(food.code, role))
     return Candidate(
         key=food.code,
         name=food.name,
@@ -187,7 +190,7 @@ def build_mess_problem(
                 max_level = 2.0
             if role not in MEAL_ROLES[meal]:
                 continue
-            out[meal][code] = _candidate(food, portion, grams, role, max_level, familiar=True)
+            out[meal][code] = _candidate(food, portion, grams, role, max_level, familiar=True, price=0.0)
         if not any(c.role in BASE_ROLES for c in out[meal].values()):
             raise MenuError(f"Add a roti, rice, paratha or other main item to {meal}, so there's a meal to plan.")
     for a in ADDONS:

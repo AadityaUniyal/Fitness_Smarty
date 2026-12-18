@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import itertools
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -83,6 +83,7 @@ class Candidate:
     familiar: bool = False
     repeat: bool = False  # also in yesterday's plan
     addon: bool = False  # mess mode: not served by the mess, kept or bought by the student
+    price: float = 0.0  # rupees per portion (app/planner/prices.py); 0 for mess dishes
 
     @property
     def penalty(self) -> float:
@@ -99,6 +100,7 @@ class Problem:
 class DayPlan:
     meals: dict[str, tuple[tuple[Candidate, float], ...]] = field(default_factory=dict)  # meal -> (food, level)
     seconds: float = 0.0
+    choice: dict[str, int] | None = None  # combination index per meal, for a warm start with the same combos
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -173,6 +175,7 @@ class MealCombos:
     protein: np.ndarray
     carbs: np.ndarray
     fat: np.ndarray
+    price: np.ndarray
     cost: np.ndarray  # this meal's share term plus food penalties
     foods: list[np.ndarray]  # per block of equal-sized combinations: candidate indices, shape (n, k)
     levels: list[np.ndarray]  # matching portion levels, shape (n, k)
@@ -187,12 +190,18 @@ class MealCombos:
             self.protein[idx],
             self.carbs[idx],
             self.fat[idx],
+            self.price[idx],
             self.cost[idx],
             self.foods,
             self.levels,
             self.starts,
             idx if self.keep is None else self.keep[idx],
         )
+
+    def per_combo(self, vec: np.ndarray) -> np.ndarray:
+        """Sum of a per-candidate value (times nothing: one count per food) over each remaining combination."""
+        full = np.concatenate([vec[f].sum(axis=1) for f in self.foods]) if self.foods else np.zeros(0)
+        return full if self.keep is None else full[self.keep]
 
     def items(self, i: int) -> tuple[tuple[int, float], ...]:
         """Combination i as (candidate index, level) pairs."""
@@ -204,10 +213,12 @@ class MealCombos:
 
 
 def enumerate_meal(meal: str, cands: tuple[Candidate, ...], t: Targets) -> MealCombos:
-    unit = {k: np.array([getattr(c, k) for c in cands], dtype=float) for k in ("kcal", "protein", "carbs", "fat")}
+    unit = {
+        k: np.array([getattr(c, k) for c in cands], dtype=float) for k in ("kcal", "protein", "carbs", "fat", "price")
+    }
     max_level = np.array([c.max_level for c in cands], dtype=float)
     penalty = np.array([c.penalty for c in cands], dtype=float)
-    parts: dict[str, list[np.ndarray]] = {k: [] for k in ("kcal", "protein", "carbs", "fat", "cost")}
+    parts: dict[str, list[np.ndarray]] = {k: [] for k in ("kcal", "protein", "carbs", "fat", "price", "cost")}
     blocks_f: list[np.ndarray] = []
     blocks_l: list[np.ndarray] = []
     starts: list[int] = []
@@ -222,7 +233,7 @@ def enumerate_meal(meal: str, cands: tuple[Candidate, ...], t: Targets) -> MealC
         n_idx, g_idx = np.nonzero(ok)
         levels = grid[g_idx]  # (m, k)
         foods = idx[n_idx]  # (m, k)
-        for key in ("kcal", "protein", "carbs", "fat"):
+        for key in ("kcal", "protein", "carbs", "fat", "price"):
             parts[key].append((unit[key][foods] * levels).sum(axis=1))
         parts["cost"].append(penalty[foods].sum(axis=1))
         blocks_f.append(foods)
@@ -236,6 +247,7 @@ def enumerate_meal(meal: str, cands: tuple[Candidate, ...], t: Targets) -> MealC
         arrays["protein"],
         arrays["carbs"],
         arrays["fat"],
+        arrays["price"],
         arrays["cost"],
         blocks_f,
         blocks_l,
@@ -263,8 +275,9 @@ def _to_plan(problem: Problem, combos: dict[str, MealCombos], choice: dict[str, 
 # The planner: beam search, then one-meal-at-a-time improvement
 
 
-def solve_planner(problem: Problem) -> DayPlan | None:
-    start = time.perf_counter()
+def planner_combos(problem: Problem) -> dict[str, MealCombos] | None:
+    """Every valid combination per meal, without meals far from their calorie share. None if a meal has none.
+    The week planner builds these once and reuses them for every day with the same foods and target."""
     t = problem.targets
     combos = {m: enumerate_meal(m, problem.candidates[m], t) for m in MEALS}
     if any(len(combos[m].cost) == 0 for m in MEALS):
@@ -275,19 +288,53 @@ def solve_planner(problem: Problem) -> DayPlan | None:
         mask = (combos[m].kcal >= PRUNE_LOW * share) & (combos[m].kcal <= PRUNE_HIGH * share)
         if mask.any():
             combos[m] = combos[m].prune(mask)
+    return combos
+
+
+def solve_planner(
+    problem: Problem,
+    combos: dict[str, MealCombos] | None = None,
+    extra: dict[str, np.ndarray] | None = None,
+    budget: tuple[float, float] | None = None,
+    warm: dict[str, int] | None = None,
+    restarts: int = RESTARTS,
+) -> DayPlan | None:
+    """Plan one day. The week planner passes ``combos`` (from ``planner_combos``), ``extra`` (a penalty per
+    candidate per meal, for variety) and ``budget`` (allowance in rupees, weight): the day then also pays
+    ``weight x max(0, cost - allowance) / allowance x 100``. With ``warm`` (a previous plan's ``choice`` on
+    the same combos) the beam search is skipped and only the local improvement runs, from that plan."""
+    start = time.perf_counter()
+    t = problem.targets
+    if combos is None:
+        combos = planner_combos(problem)
+        if combos is None:
+            return None
+    if extra:
+        combos = {m: replace(c, cost=c.cost + c.per_combo(extra[m])) if m in extra else c for m, c in combos.items()}
+
+    def terms(kcal, protein, carbs, fat, price):
+        value = day_terms(kcal, protein, carbs, fat, t)
+        if budget is not None:
+            allowance, weight = budget
+            value = value + weight * np.maximum(0.0, price - allowance) / max(allowance, 1.0) * 100
+        return value
+
+    keys = ("kcal", "protein", "carbs", "fat", "price")
+    if warm is not None:
+        return _finish(problem, combos, *_improve(dict(warm), combos, terms, keys), start)
 
     # Shortlist per meal: how well the meal alone, scaled up to a whole day, would fit the day's target.
     short: dict[str, np.ndarray] = {}
     for m in MEALS:
         c, s = combos[m], SHARES[m]
-        proxy = c.cost + s * day_terms(c.kcal / s, c.protein / s, c.carbs / s, c.fat / s, t)
+        proxy = c.cost + s * terms(*(getattr(c, k) / s for k in keys))
         short[m] = _smallest(proxy, TOP_PER_MEAL)
 
     # Beam over meals: partial plans ranked by their costs plus the day terms scaled to the share covered.
     beam_choice = short[MEALS[0]][:, None]  # (b, meals so far)
     covered = SHARES[MEALS[0]]
     c0 = combos[MEALS[0]]
-    sums = {k: getattr(c0, k)[beam_choice[:, 0]] for k in ("kcal", "protein", "carbs", "fat")}
+    sums = {k: getattr(c0, k)[beam_choice[:, 0]] for k in keys}
     cost = c0.cost[beam_choice[:, 0]]
     for m in MEALS[1:]:
         c, sl = combos[m], short[m]
@@ -296,14 +343,34 @@ def solve_planner(problem: Problem) -> DayPlan | None:
         new_cost = (cost[:, None] + c.cost[sl][None, :]).ravel()
         last = m == MEALS[-1]
         scale = 1.0 if last else covered
-        rank = new_cost + scale * day_terms(*(new[k] / scale for k in ("kcal", "protein", "carbs", "fat")), t)
+        rank = new_cost + scale * terms(*(new[k] / scale for k in keys))
         keep = _smallest(rank, BEAM_WIDTH)
         b_idx, s_idx = np.divmod(keep, len(sl))
         beam_choice = np.concatenate([beam_choice[b_idx], sl[s_idx][:, None]], axis=1)
         sums = {k: v[keep] for k, v in new.items()}
         cost = new_cost[keep]
 
-    keys = ("kcal", "protein", "carbs", "fat")
+    best_choice, best_value = None, float("inf")
+    for row in beam_choice[:restarts]:
+        choice, value = _improve({m: int(row[j]) for j, m in enumerate(MEALS)}, combos, terms, keys)
+        if value < best_value - 1e-9:
+            best_choice, best_value = choice, value
+    return _finish(problem, combos, best_choice, best_value, start)
+
+
+def _finish(problem: Problem, combos, choice: dict[str, int], value: float, start: float) -> DayPlan:
+    plan = _to_plan(problem, combos, choice)
+    plan.choice = dict(choice)
+    plan.seconds = time.perf_counter() - start
+    return plan
+
+
+def _improve(choice: dict[str, int], combos, terms, keys) -> tuple[dict[str, int], float]:
+    """Change one meal, then two meals at once, for their best combinations until nothing improves.
+
+    Single changes miss moves such as "a smaller breakfast and a bigger lunch" that only help together, so
+    each pair of meals is also searched over each meal's PAIR_TOP best combinations given the rest.
+    """
 
     def rest(choice: dict[str, int], skip: tuple[str, ...]) -> tuple[dict[str, float], float]:
         kept = [o for o in MEALS if o not in skip]
@@ -316,50 +383,35 @@ def solve_planner(problem: Problem) -> DayPlan | None:
         """Objective of the whole day for every combination of meal m, the other meals fixed."""
         others, other_cost = rest(choice, (m,))
         c = combos[m]
-        return other_cost + c.cost + day_terms(*(others[k] + getattr(c, k) for k in keys), t)
+        return other_cost + c.cost + terms(*(others[k] + getattr(c, k) for k in keys))
 
-    def improve(choice: dict[str, int]) -> tuple[dict[str, int], float]:
-        """Change one meal, then two meals at once, for their best combinations until nothing improves.
-
-        Single changes miss moves such as "a smaller breakfast and a bigger lunch" that only help together, so
-        each pair of meals is also searched over each meal's PAIR_TOP best combinations given the rest.
-        """
-        while True:
-            changed = False
-            for m in MEALS:
-                values = values_for(m, choice)
-                best = int(np.argmin(values))
-                if values[best] < values[choice[m]] - 1e-9:
-                    choice[m] = best
-                    changed = True
-            cache: dict[str, np.ndarray] = {}  # values_for per meal, valid until the next change
-            for a, b in itertools.combinations(MEALS, 2):
-                for m in (a, b):
-                    if m not in cache:
-                        cache[m] = values_for(m, choice)
-                current = float(cache[a][choice[a]])
-                top_a = _smallest(cache[a], PAIR_TOP)
-                top_b = _smallest(cache[b], PAIR_TOP)
-                others, other_cost = rest(choice, (a, b))
-                ca, cb = combos[a], combos[b]
-                grid = {k: others[k] + getattr(ca, k)[top_a][:, None] + getattr(cb, k)[top_b][None, :] for k in keys}
-                values = other_cost + ca.cost[top_a][:, None] + cb.cost[top_b][None, :] + day_terms(*grid.values(), t)
-                i, j = np.unravel_index(int(np.argmin(values)), values.shape)
-                if values[i, j] < current - 1e-9:
-                    choice[a], choice[b] = int(top_a[i]), int(top_b[j])
-                    changed = True
-                    cache.clear()
-            if not changed:
-                return choice, float(values_for(MEALS[0], choice)[choice[MEALS[0]]])
-
-    best_choice, best_value = None, float("inf")
-    for row in beam_choice[:RESTARTS]:
-        choice, value = improve({m: int(row[j]) for j, m in enumerate(MEALS)})
-        if value < best_value - 1e-9:
-            best_choice, best_value = choice, value
-    plan = _to_plan(problem, combos, best_choice)
-    plan.seconds = time.perf_counter() - start
-    return plan
+    while True:
+        changed = False
+        for m in MEALS:
+            values = values_for(m, choice)
+            best = int(np.argmin(values))
+            if values[best] < values[choice[m]] - 1e-9:
+                choice[m] = best
+                changed = True
+        cache: dict[str, np.ndarray] = {}  # values_for per meal, valid until the next change
+        for a, b in itertools.combinations(MEALS, 2):
+            for m in (a, b):
+                if m not in cache:
+                    cache[m] = values_for(m, choice)
+            current = float(cache[a][choice[a]])
+            top_a = _smallest(cache[a], PAIR_TOP)
+            top_b = _smallest(cache[b], PAIR_TOP)
+            others, other_cost = rest(choice, (a, b))
+            ca, cb = combos[a], combos[b]
+            grid = {k: others[k] + getattr(ca, k)[top_a][:, None] + getattr(cb, k)[top_b][None, :] for k in keys}
+            values = other_cost + ca.cost[top_a][:, None] + cb.cost[top_b][None, :] + terms(*grid.values())
+            i, j = np.unravel_index(int(np.argmin(values)), values.shape)
+            if values[i, j] < current - 1e-9:
+                choice[a], choice[b] = int(top_a[i]), int(top_b[j])
+                changed = True
+                cache.clear()
+        if not changed:
+            return choice, float(values_for(MEALS[0], choice)[choice[MEALS[0]]])
 
 
 # ---------------------------------------------------------------------------------------------------------
