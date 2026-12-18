@@ -1,9 +1,10 @@
-import { Check, Dumbbell, Flame, LineChart, Moon, Repeat2, Settings2 } from 'lucide-react';
+import { Check, Dumbbell, Flame, LineChart, Moon, Play, Repeat2, Settings2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
   EmptyState,
   ErrorState,
@@ -536,6 +537,9 @@ function Plan({ profile }: { profile: TrainingProfile }) {
           </span>
         }
       >
+        <ButtonLink to={`/train/live?day=${session.day}`} size="lg" className="mb-5 w-full">
+          <Play className="size-5" aria-hidden /> Start live workout
+        </ButtonLink>
         <div className="space-y-4">
           {session.exercises.map((x) => (
             <ExerciseCard

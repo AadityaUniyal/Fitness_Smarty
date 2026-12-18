@@ -127,7 +127,7 @@ function WorkoutCard({ program }: { program: TrainingProgram | null }) {
             {session.exercises.length} exercises · about {session.minutes} min
             {session.kcal ? ` · ~${session.kcal} kcal` : ''}
           </p>
-          <ButtonLink to="/train" size="sm" className="mt-3">
+          <ButtonLink to={todays ? `/train/live?day=${session.day}` : '/train'} size="sm" className="mt-3">
             {todays ? 'Start workout' : 'See the plan'}
           </ButtonLink>
         </>

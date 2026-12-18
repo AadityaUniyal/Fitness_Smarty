@@ -496,6 +496,8 @@ export interface PlannedExercise {
   reps_high: number;
   rir: number;
   rest_s: number;
+  /** Smallest load step for this exercise (0 for bodyweight). */
+  increment_kg?: number;
   prescription: Prescription;
   last: LoggedSession | null;
   logged_today: LoggedSession | null;

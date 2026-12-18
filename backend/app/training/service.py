@@ -303,6 +303,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                     "secondary": list(ex.secondary),
                     "equipment": ex.equipment,
                     "loaded": ex.loaded,
+                    "increment_kg": ex.increment_kg,
                     "cue": ex.cue,
                     "sets": p.sets,
                     "reps_low": p.reps_low,

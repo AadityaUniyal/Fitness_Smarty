@@ -469,6 +469,16 @@ Each step is its own commit, tested, pushed, and checked on the live site.
   at a target weight from the band, without the body-composition model) reached 15.4%, so most of the gain comes
   from aiming at the band and re-planning; the extra 3 points from the body model were not tested for significance.
 
+### 8.2 What was built differently from this plan (Phase 2)
+
+* **Live workout mode adjusts loads with the RIR rule, not the strength filter.** The Kalman prescriptions failed
+  the pre-registered robustness check when people misjudge reps in reserve (`eval/results/strength_eval.md`), so
+  the next set's load follows the same rule as between sessions: about 2.5% per rep of reserve away from the target,
+  never more than 10% from the plan within a session.
+* **Plateau detection is for weight only.** Lighter-week suggestions would build on the same signals as the
+  fatigue readout, which failed its own test, so they wait for a better simulator. The weight detector shipped by
+  its protocol's rule, narrowly: `eval/results/plateau_eval_heldout.md`.
+
 ## 9. Risks
 
 | Risk | Effect | Mitigation |
