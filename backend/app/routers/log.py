@@ -1,5 +1,5 @@
 import math
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
@@ -13,6 +13,7 @@ from app.nutrition.catalog import get_catalog
 from app.nutrition.uncertainty import food_kind
 from app.routers.dates import client_today
 from app.schemas import DailyTotal, DayOut, LogEntryOut, LogIn, LogItemIn, LogUpdateIn
+from app.versions import is_stale, recorded
 
 router = APIRouter(prefix="/api/log", tags=["food log"])
 
@@ -160,7 +161,18 @@ def _own_entry(db: Session, user: User, entry_id: int) -> LogEntry:
 def update_entry(
     entry_id: int, body: LogUpdateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
+    """Change an entry's amount. An edit recorded on a device before the entry's last change gets 409 with the
+    entry as stored, so a late offline edit cannot undo a newer one; an entry deleted elsewhere gets 404."""
     entry = _own_entry(db, user, entry_id)
+    when = recorded(body.recorded_at)
+    if is_stale(when, entry.updated_at):
+        raise HTTPException(
+            409,
+            {
+                "message": "This entry was changed more recently",
+                "entry": LogEntryOut.model_validate(entry).model_dump(mode="json"),
+            },
+        )
     food = get_catalog().get(entry.food_code) if entry.food_code else None
     if food is not None:
         # Recompute from the catalog: rescaling rounded values drifts, and shrinking to ~0 g lost them for good.
@@ -173,7 +185,7 @@ def update_entry(
         entry.carbs_g, entry.fat_g = entry.carbs_g * scale, entry.fat_g * scale
     entry.grams = body.grams
     entry.portion_text = body.portion_text or f"{body.grams:g} g"
-    entry.updated_at = datetime.now(UTC)
+    entry.updated_at = when
     db.commit()
     return entry
 

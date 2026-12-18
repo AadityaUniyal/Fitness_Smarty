@@ -82,6 +82,9 @@ class User(Base):
     cardio_sessions: Mapped[list["CardioSession"]] = relationship(cascade="all, delete-orphan")
     meal_plans: Mapped[list["MealPlan"]] = relationship(cascade="all, delete-orphan")
     password_resets: Mapped[list["PasswordReset"]] = relationship(cascade="all, delete-orphan")
+    set_versions: Mapped[list["WorkoutSetVersion"]] = relationship(cascade="all, delete-orphan")
+    push_subscriptions: Mapped[list["PushSubscription"]] = relationship(cascade="all, delete-orphan")
+    push_log: Mapped[list["PushLog"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -271,6 +274,20 @@ class WorkoutSet(Base):
     reps: Mapped[int] = mapped_column(Integer)
     rir: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class WorkoutSetVersion(Base):
+    """When the stored sets for one exercise on one day were recorded on the device that sent them. A queued save
+    recorded earlier than this is stale and is refused, whatever order the saves arrive in (docs/RUNBOOK.md)."""
+
+    __tablename__ = "workout_set_versions"
+    __table_args__ = (UniqueConstraint("user_id", "exercise_key", "performed_on", name="uq_set_versions_user_ex_day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    exercise_key: Mapped[str] = mapped_column(String(40))
+    performed_on: Mapped[date] = mapped_column(Date)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ExerciseFeedback(Base):

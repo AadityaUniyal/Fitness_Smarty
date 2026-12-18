@@ -242,6 +242,7 @@ class LogEntryOut(BaseModel):
 class LogUpdateIn(BaseModel):
     grams: float = Field(gt=0, le=5000)
     portion_text: str | None = Field(default=None, max_length=100)
+    recorded_at: datetime | None = Field(default=None, description="When the edit was made on the device")
 
 
 class DayOut(BaseModel):
@@ -668,6 +669,7 @@ class SessionSetsIn(BaseModel):
     performed_on: date
     exercise_key: str = Field(max_length=40)
     sets: list[SetIn] = Field(max_length=12, description="Replaces this exercise's sets for that day; empty clears")
+    recorded_at: datetime | None = Field(default=None, description="When the sets were recorded on the device")
 
 
 class SwapIn(BaseModel):

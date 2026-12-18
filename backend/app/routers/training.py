@@ -3,18 +3,19 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
 from app.db import get_db
 from app.her import life_stage as stages
-from app.models import ExerciseFeedback, TrainingProfile, User, WorkoutSet
+from app.models import ExerciseFeedback, TrainingProfile, User, WorkoutSet, WorkoutSetVersion
 from app.routers.dates import client_today
 from app.schemas import ExerciseFeedbackIn, SessionSetsIn, SwapIn, TrainingProfileIn, TrainingProfileOut
 from app.services.coach_service import reset_current_target
 from app.training.exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
 from app.training.service import DIET_FOR_GOAL, _sessions, program_view, strength_trend, workout_log
+from app.versions import is_stale, recorded
 
 router = APIRouter(prefix="/api/training", tags=["training"])
 
@@ -158,12 +159,48 @@ def exercises():
 
 @router.put("/sets")
 def put_sets(body: SessionSetsIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Replace one exercise's sets for one day (idempotent, so the client can simply resend)."""
+    """Replace one exercise's sets for one day (idempotent, so the client can simply resend).
+
+    A save recorded on a device earlier than the one already stored gets 409 with the stored sets: two phones, or
+    an offline queue that catches up late, cannot overwrite a newer workout with an older one."""
     ex = BY_KEY.get(body.exercise_key)
     if ex is None:
         raise HTTPException(422, "Unknown exercise")
     if ex.loaded and any(s.weight_kg is None and s.reps > 0 for s in body.sets):
         raise HTTPException(422, f"{ex.name} needs a weight for each set")
+    when = recorded(body.recorded_at)
+    version = db.scalar(
+        select(WorkoutSetVersion).where(
+            WorkoutSetVersion.user_id == user.id,
+            WorkoutSetVersion.exercise_key == body.exercise_key,
+            WorkoutSetVersion.performed_on == body.performed_on,
+        )
+    )
+    if version is not None and is_stale(when, version.recorded_at):
+        stored = db.scalars(
+            select(WorkoutSet)
+            .where(
+                WorkoutSet.user_id == user.id,
+                WorkoutSet.exercise_key == body.exercise_key,
+                WorkoutSet.performed_on == body.performed_on,
+            )
+            .order_by(WorkoutSet.set_index)
+        ).all()
+        raise HTTPException(
+            409,
+            {
+                "message": "A newer save of this exercise is already stored",
+                "sets": [{"weight_kg": s.weight_kg, "reps": s.reps, "rir": s.rir} for s in stored],
+            },
+        )
+    if version is None:
+        db.add(
+            WorkoutSetVersion(
+                user_id=user.id, exercise_key=body.exercise_key, performed_on=body.performed_on, recorded_at=when
+            )
+        )
+    else:
+        version.recorded_at = when
     db.execute(
         delete(WorkoutSet).where(
             WorkoutSet.user_id == user.id,
