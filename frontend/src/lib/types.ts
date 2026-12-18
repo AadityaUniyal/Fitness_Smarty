@@ -620,6 +620,8 @@ export interface PlanItem {
   familiar: boolean;
   /** Mess mode: not served by the mess; something to keep in your room or buy. */
   addon?: boolean;
+  /** Rupees for this portion: the developer's estimate of a home-cooked or hostel price, not a survey. */
+  price?: number;
 }
 
 export interface PlanMacros {
@@ -640,6 +642,20 @@ export interface MealPlan {
   items: PlanItem[];
   meets_target: boolean;
   notes: string[];
+  /** Rupees for the day at the estimated prices. */
+  cost?: number;
+}
+
+export interface WeekPlan {
+  start: string;
+  /** "week" plans the 7 days together; "day" chains the daily planner. */
+  method: string;
+  days: MealPlan[];
+  cost: number;
+  /** The budget the week was made with; only on the response that made it. */
+  budget?: number | null;
+  /** Different non-staple foods across the week. */
+  distinct_foods: number;
 }
 
 export interface PlanAdherence {
@@ -685,7 +701,13 @@ export interface RoadmapData {
   earliest_weeks: number | null;
   training_goal: TrainingGoal;
   protein_g_per_kg: number;
-  this_week: { kind: RoadmapPhase['kind']; label: string; rate: number; rate_kg_per_week: number; weeks_left_in_phase: number };
+  this_week: {
+    kind: RoadmapPhase['kind'];
+    label: string;
+    rate: number;
+    rate_kg_per_week: number;
+    weeks_left_in_phase: number;
+  };
   estimate: {
     weight: number;
     fat_kg: number;

@@ -228,7 +228,9 @@ def main() -> None:
             best = min(top, key=lambda k: timed[k])
         w_var, w_budget = map(float, best.split(":"))
         if not args.limit:
-            FROZEN.write_text(json.dumps({"w_var": w_var, "w_budget": w_budget, "grid": grid}, indent=2), "utf-8")
+            FROZEN.write_text(
+                json.dumps({"w_var": w_var, "w_budget": w_budget, "grid": grid}, indent=2), "utf-8", newline="\n"
+            )
         key = best
     else:
         key = f"{settings[0][0]}:{settings[0][1]}"
@@ -246,10 +248,12 @@ def main() -> None:
         )
     RESULTS.mkdir(exist_ok=True)
     stem = RESULTS / (f"week_eval_{args.seed_set}" + (f"_first{args.limit}" if args.limit else ""))
-    stem.with_suffix(".json").write_text(json.dumps({"summary": summary, "grid": grid}, indent=2), encoding="utf-8")
+    stem.with_suffix(".json").write_text(
+        json.dumps({"summary": summary, "grid": grid}, indent=2), encoding="utf-8", newline="\n"
+    )
     text = markdown(summary, args.seed_set, timing, grid)
-    stem.with_suffix(".md").write_text(text, encoding="utf-8")
-    print(text)
+    stem.with_suffix(".md").write_text(text, encoding="utf-8", newline="\n")
+    print(text.encode("ascii", "replace").decode())
 
 
 if __name__ == "__main__":

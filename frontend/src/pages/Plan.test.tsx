@@ -2,12 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
-import { localToday } from '@/lib/dates';
-import type { MealPlan, PlanItem } from '@/lib/types';
+import { addDays, localToday } from '@/lib/dates';
+import type { MealPlan, PlanItem, WeekPlan } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   mealPlan: vi.fn(),
   makeMealPlan: vi.fn(),
+  weekPlan: vi.fn(),
+  makeWeekPlan: vi.fn(),
   planAdherence: vi.fn(),
   day: vi.fn(),
   submit: vi.fn(),
@@ -21,6 +23,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       ...real.api,
       mealPlan: mocks.mealPlan,
       makeMealPlan: mocks.makeMealPlan,
+      weekPlan: mocks.weekPlan,
+      makeWeekPlan: mocks.makeWeekPlan,
       planAdherence: mocks.planAdherence,
       day: mocks.day,
     },
@@ -79,7 +83,11 @@ describe('Plan page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    mocks.day.mockResolvedValue({ date: localToday(), entries: [], totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 } });
+    mocks.day.mockResolvedValue({
+      date: localToday(),
+      entries: [],
+      totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
+    });
     mocks.planAdherence.mockResolvedValue({ window_days: 28, planned_days: 0, mean: null, days: [] });
     mocks.submit.mockResolvedValue('synced');
   });
@@ -175,5 +183,27 @@ describe('Plan page', () => {
     expect(screen.getAllByRole('button', { name: /Ate this, log it/ })).toHaveLength(3);
     fireEvent.click(screen.getByRole('radio', { name: 'Tomorrow' }));
     await waitFor(() => expect(screen.queryAllByRole('button', { name: /Ate this, log it/ })).toHaveLength(0));
+  });
+
+  it('plans the week from today, shows its cost and each day', async () => {
+    const days = Array.from({ length: 7 }, (_, i) => ({
+      ...PLAN,
+      day: addDays(localToday(), i),
+      cost: 120,
+      items: i === 2 ? [item('dinner', 'ASC162', 'Chole')] : PLAN.items,
+    }));
+    const week: WeekPlan = { start: localToday(), method: 'week', days, cost: 840, distinct_foods: 18 };
+    mocks.weekPlan.mockRejectedValueOnce(new ApiError(404, 'No plans for this week')).mockResolvedValue(week);
+    mocks.makeWeekPlan.mockResolvedValue(week);
+    renderPage();
+    fireEvent.click(screen.getByRole('radio', { name: 'This week' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Make my week/ }));
+    await waitFor(() => expect(mocks.makeWeekPlan).toHaveBeenCalledWith(localToday(), false, null, {}));
+    expect(await screen.findByText(/₹840/)).toBeInTheDocument();
+    expect(screen.getByText(/7 of 7 days hit your target · 18 different dishes/)).toBeInTheDocument();
+    expect(screen.getByText('Vegetable poha')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('tab')[2]);
+    expect(await screen.findByText('Chole')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ate this, log it/ })).not.toBeInTheDocument();
   });
 });

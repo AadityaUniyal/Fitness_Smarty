@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, RefreshCw, Repeat2, UtensilsCrossed } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Check, RefreshCw, Repeat2, UtensilsCrossed } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { MessMenuCard, menuCodes, readMenu, saveMenu, type MessMenu } from '@/components/MessMenu';
 import {
@@ -12,6 +12,7 @@ import {
   ProgressBar,
   Segmented,
   Spinner,
+  cx,
 } from '@/components/ui';
 import { ApiError, api, messageOf } from '@/lib/api';
 import { addDays, formatLong, formatShort, localToday } from '@/lib/dates';
@@ -19,7 +20,7 @@ import { MEAL_LABELS, MEALS, num } from '@/lib/format';
 import { outbox } from '@/lib/outbox';
 import { mealLogged, portionText } from '@/lib/plan';
 import { usePendingMeals, useReloadOnSync } from '@/lib/sync';
-import type { LogEntry, Meal, MealPlan, PlanAdherence, PlanItem } from '@/lib/types';
+import type { LogEntry, Meal, MealPlan, PlanAdherence, PlanItem, WeekPlan } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 
 const VEG_KEY = 'smarty.plan.veg';
@@ -46,7 +47,12 @@ function readVeg(): boolean {
   }
 }
 
-type Which = 'today' | 'tomorrow';
+const rupees = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+
+/** The API numbers weekdays from Monday = 0, JavaScript from Sunday = 0. */
+const apiWeekday = (iso: string) => (new Date(`${iso}T00:00:00`).getDay() + 6) % 7;
+
+type Which = 'today' | 'tomorrow' | 'week';
 
 export function PlanPage() {
   const today = localToday();
@@ -54,7 +60,8 @@ export function PlanPage() {
   const [veg, setVegState] = useState(readVeg);
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState<string | null>(null);
-  const date = which === 'today' ? today : addDays(today, 1);
+  const [weekIndex, setWeekIndex] = useState(0);
+  const date = which === 'week' ? addDays(today, weekIndex) : which === 'today' ? today : addDays(today, 1);
   const [mode, setModeState] = useState<Mode>(readMode);
   const [menu, setMenuState] = useState<MessMenu>(() => readMenu(date));
   useEffect(() => setMenuState(readMenu(date)), [date]);
@@ -79,13 +86,14 @@ export function PlanPage() {
   }
 
   const data = useAsync(async () => {
-    const [plan, day, adherence] = await Promise.all([
-      api.mealPlan(date).catch(notFoundAsNull),
-      which === 'today' ? api.day(date).catch(() => null) : Promise.resolve(null),
+    const [plan, week, day, adherence] = await Promise.all([
+      which === 'week' ? Promise.resolve(null) : api.mealPlan(date).catch(notFoundAsNull),
+      which === 'week' ? api.weekPlan(today).catch(notFoundAsNull) : Promise.resolve(null),
+      which !== 'tomorrow' ? api.day(today).catch(() => null) : Promise.resolve(null),
       api.planAdherence().catch(() => null),
     ]);
-    return { plan, day, adherence };
-  }, [date]);
+    return { plan, week, day, adherence };
+  }, [which === 'week' ? 'week' : date]);
   useReloadOnSync(data.reload);
 
   function setVeg(value: boolean) {
@@ -101,7 +109,20 @@ export function PlanPage() {
     setMaking(true);
     setMakeError(null);
     try {
-      await (mess ? api.makeMealPlan(date, veg, codes) : api.makeMealPlan(date, veg));
+      if (which === 'week') {
+        // Each day takes the menu remembered for its weekday; days without one plan from everyday foods.
+        const menus: Record<number, { menu: Partial<Record<Meal, string[]>> }> = {};
+        if (mode === 'mess') {
+          for (let i = 0; i < 7; i++) {
+            const day = addDays(today, i);
+            const m = menuCodes(readMenu(day));
+            if (Object.keys(m).length) menus[apiWeekday(day)] = { menu: m };
+          }
+        }
+        await api.makeWeekPlan(today, veg, null, menus);
+      } else {
+        await (mess ? api.makeMealPlan(date, veg, codes) : api.makeMealPlan(date, veg));
+      }
       data.reload();
     } catch (err) {
       setMakeError(messageOf(err));
@@ -119,6 +140,7 @@ export function PlanPage() {
         options={[
           { value: 'today', label: 'Today' },
           { value: 'tomorrow', label: 'Tomorrow' },
+          { value: 'week', label: 'This week' },
         ]}
       />
       <Segmented<'veg' | 'any'>
@@ -150,10 +172,45 @@ export function PlanPage() {
       />
       {controls}
       {mode === 'mess' && <MessMenuCard menu={menu} onChange={setMenu} veg={veg} weekday={weekday} />}
+      {which === 'week' && data.data?.week && (
+        <WeekSummary
+          week={data.data.week}
+          start={today}
+          selected={weekIndex}
+          onSelect={setWeekIndex}
+          onRemake={make}
+          remaking={making}
+          remakeError={makeError}
+        />
+      )}
       {data.loading && !data.data ? (
         <Spinner label="Loading your plan" />
       ) : data.error && !data.data ? (
         <ErrorState message={data.error} onRetry={data.reload} />
+      ) : which === 'week' && data.data?.week ? (
+        (() => {
+          const plan = data.data.week.days.find((d) => d.day === date);
+          return plan ? (
+            <PlanView
+              plan={plan}
+              entries={date === today ? (data.data.day?.entries ?? []) : []}
+              isToday={date === today}
+              onRemake={make}
+              remaking={making}
+              remakeError={makeError}
+              vegChoice={veg}
+              messChoice={mode === 'mess'}
+              onChanged={data.reload}
+              remakeLabel="Make a new week"
+            />
+          ) : (
+            <Card>
+              <p className="text-[15px]">
+                {formatLong(date)} isn&apos;t planned yet. Make a new week to plan all seven days together.
+              </p>
+            </Card>
+          );
+        })()
       ) : data.data?.plan ? (
         <PlanView
           plan={data.data.plan}
@@ -168,16 +225,29 @@ export function PlanPage() {
         />
       ) : (
         <Card>
-          <EmptyState
-            title={`No plan for ${which} yet`}
-            body={`Smarty picks breakfast, lunch, a snack and dinner for ${formatLong(date)} to fit this week's target.`}
-            action={
-              <Button onClick={() => void make()} loading={making}>
-                <UtensilsCrossed className="size-4" aria-hidden />
-                Make my plan
-              </Button>
-            }
-          />
+          {which === 'week' ? (
+            <EmptyState
+              title="No plan for this week yet"
+              body="Smarty plans the next seven days together: each day on target, with what it roughly costs."
+              action={
+                <Button onClick={() => void make()} loading={making}>
+                  <CalendarDays className="size-4" aria-hidden />
+                  Make my week
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              title={`No plan for ${which} yet`}
+              body={`Smarty picks breakfast, lunch, a snack and dinner for ${formatLong(date)} to fit this week's target.`}
+              action={
+                <Button onClick={() => void make()} loading={making}>
+                  <UtensilsCrossed className="size-4" aria-hidden />
+                  Make my plan
+                </Button>
+              }
+            />
+          )}
           <InlineError message={makeError} />
         </Card>
       )}
@@ -197,6 +267,7 @@ function PlanView({
   vegChoice,
   messChoice,
   onChanged,
+  remakeLabel = 'Make a new plan',
 }: {
   plan: MealPlan;
   entries: LogEntry[];
@@ -207,6 +278,7 @@ function PlanView({
   vegChoice: boolean;
   messChoice: boolean;
   onChanged: () => void;
+  remakeLabel?: string;
 }) {
   const pending = usePendingMeals().filter((p) => p.body.eaten_on === plan.day);
   const { totals: t, targets: g } = plan;
@@ -242,9 +314,10 @@ function PlanView({
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button variant="secondary" size="sm" onClick={() => void onRemake()} loading={remaking}>
             <RefreshCw className="size-4" aria-hidden />
-            Make a new plan
+            {remakeLabel}
           </Button>
           <span className="text-xs text-muted">
+            {plan.cost ? `About ${rupees(plan.cost)} · ` : ''}
             {plan.veg ? 'Vegetarian' : 'Includes eggs, fish and meat'}
             {plan.menu ? ' · from the mess menu' : ''}
             {(plan.veg !== vegChoice || Boolean(plan.menu) !== messChoice) &&
@@ -269,6 +342,75 @@ function PlanView({
         ))}
       </div>
     </>
+  );
+}
+
+function WeekSummary({
+  week,
+  start,
+  selected,
+  onSelect,
+  onRemake,
+  remaking,
+  remakeError,
+}: {
+  week: WeekPlan;
+  start: string;
+  selected: number;
+  onSelect: (index: number) => void;
+  onRemake: () => Promise<void>;
+  remaking: boolean;
+  remakeError: string | null;
+}) {
+  const byDay = new Map(week.days.map((d) => [d.day, d]));
+  const onTarget = week.days.filter((d) => d.meets_target).length;
+  return (
+    <Card
+      title="Your week"
+      tone="lime"
+      action={
+        <Button variant="secondary" size="sm" onClick={() => void onRemake()} loading={remaking}>
+          <RefreshCw className="size-4" aria-hidden />
+          Make a new week
+        </Button>
+      }
+    >
+      <p className="text-3xl font-extrabold tabular-nums">
+        {rupees(week.cost)} <span className="text-lg">for the week</span>
+      </p>
+      <p className="mt-1 text-sm">
+        {onTarget} of {week.days.length} days hit your target · {week.distinct_foods} different dishes
+      </p>
+      <div className="mt-4 grid grid-cols-7 gap-1.5" role="tablist" aria-label="Day of the week">
+        {Array.from({ length: 7 }, (_, i) => {
+          const day = addDays(start, i);
+          const plan = byDay.get(day);
+          const name = new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'short' });
+          return (
+            <button
+              key={day}
+              type="button"
+              role="tab"
+              aria-selected={selected === i}
+              aria-label={`${formatLong(day)}${plan ? (plan.meets_target ? ', hits target' : ', close') : ', not planned'}`}
+              onClick={() => onSelect(i)}
+              className={cx(
+                'rounded-xl border px-1 py-2 text-center text-xs font-semibold transition-colors',
+                selected === i ? 'border-fg bg-fg text-bg' : 'border-line bg-raised hover:border-fg/40',
+              )}
+            >
+              {name}
+              <span className="mt-0.5 block tabular-nums opacity-80">{plan?.cost ? rupees(plan.cost) : '–'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-xs text-muted">
+        Prices are rough estimates for home-cooked or hostel food, not quotes from a shop.
+        {week.method === 'day' && ' Each day is planned on its own, without repeating the day before.'}
+      </p>
+      <InlineError message={remakeError} />
+    </Card>
   );
 }
 
@@ -483,9 +625,9 @@ function HowItWorks() {
     <Card title="How this plan is made" tone="cream">
       <ul className="list-disc space-y-1.5 pl-5 text-[15px]">
         <li>
-          The target is this week&apos;s calories, protein, carbs and fat from your coach, with more carbs on
-          training days and fewer on rest days if that is switched on in Train. Each meal gets a share: a
-          quarter at breakfast, about a third at lunch and dinner, a tenth for the snack.
+          The target is this week&apos;s calories, protein, carbs and fat from your coach, with more carbs on training
+          days and fewer on rest days if that is switched on in Train. Each meal gets a share: a quarter at breakfast,
+          about a third at lunch and dinner, a tenth for the snack.
         </li>
         <li>
           Foods come from about 50 everyday Indian dishes plus what you&apos;ve logged in the last 30 days, at your

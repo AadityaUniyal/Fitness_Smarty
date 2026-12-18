@@ -41,6 +41,7 @@ import type {
   Weight,
   MealPlan,
   PlanAdherence,
+  WeekPlan,
   GoalInput,
   Measurement,
   RoadmapData,
@@ -212,7 +213,12 @@ function timeZone(): string {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown, { cache = true, zone = false } = {}): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  { cache = true, zone = false } = {},
+): Promise<T> {
   const token = tokenStore.get();
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -368,8 +374,7 @@ export const api = {
   measurements: () => request<Measurement[]>('GET', '/api/body/measurements'),
   saveMeasurement: (body: Tape & { measured_on: string }) =>
     request<Measurement>('PUT', `/api/body/measurements?today=${localToday()}`, body),
-  trainingLog: (weeks = 12) =>
-    request<WorkoutLog>('GET', `/api/training/log?weeks=${weeks}&today=${localToday()}`),
+  trainingLog: (weeks = 12) => request<WorkoutLog>('GET', `/api/training/log?weeks=${weeks}&today=${localToday()}`),
   exerciseLibrary: () => request<ExerciseInfo[]>('GET', '/api/training/exercises'),
   exerciseHistory: (key: string) => request<ExerciseHistory>('GET', `/api/training/history?exercise=${q(key)}`),
   sendExerciseFeedback: (exercise_key: string, slot: string, rating: ExerciseRating) =>
@@ -388,6 +393,18 @@ export const api = {
   mealPlan: (day: string) => request<MealPlan>('GET', `/api/plan?day=${day}`),
   makeMealPlan: (day: string, veg: boolean, menu?: Partial<Record<Meal, string[]>>) =>
     request<MealPlan>('POST', `/api/plan?day=${day}&today=${localToday()}`, menu ? { veg, menu } : { veg }),
+  weekPlan: (start: string) => request<WeekPlan>('GET', `/api/plan/week?start=${start}`),
+  makeWeekPlan: (
+    start: string,
+    veg: boolean,
+    budget: number | null,
+    menus?: Record<number, { menu: Partial<Record<Meal, string[]>> }>,
+  ) =>
+    request<WeekPlan>('POST', `/api/plan/week?start=${start}&today=${localToday()}`, {
+      veg,
+      ...(budget ? { budget } : {}),
+      ...(menus && Object.keys(menus).length ? { menus } : {}),
+    }),
   planAdherence: () => request<PlanAdherence>('GET', `/api/plan/adherence?today=${localToday()}`),
   swapPlanDish: (day: string, meal: Meal, code: string) =>
     request<MealPlan>('POST', `/api/plan/swap?day=${day}`, { meal, code }),

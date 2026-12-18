@@ -205,16 +205,18 @@ def main() -> None:
         grid = {w: statistics.fmean(r[f"thompson:{w}"]["kept_late"] for r in rows) for w in W_PREF_GRID}
         w_pref = max(W_PREF_GRID, key=lambda w: grid[w])
         if not args.limit:
-            FROZEN.write_text(json.dumps({"w_pref": w_pref, "grid": grid}, indent=2), encoding="utf-8")
+            FROZEN.write_text(json.dumps({"w_pref": w_pref, "grid": grid}, indent=2), encoding="utf-8", newline="\n")
     else:
         w_pref = configs[1][1]
     summary = summarise(rows, w_pref)
     RESULTS.mkdir(exist_ok=True)
     stem = RESULTS / (f"swap_eval_{args.seed_set}" + (f"_first{args.limit}" if args.limit else ""))
-    stem.with_suffix(".json").write_text(json.dumps({"summary": summary, "grid": grid}, indent=2), encoding="utf-8")
+    stem.with_suffix(".json").write_text(
+        json.dumps({"summary": summary, "grid": grid}, indent=2), encoding="utf-8", newline="\n"
+    )
     text = markdown(summary, args.seed_set, args.planner, grid)
-    stem.with_suffix(".md").write_text(text, encoding="utf-8")
-    print(text)
+    stem.with_suffix(".md").write_text(text, encoding="utf-8", newline="\n")
+    print(text.encode("ascii", "replace").decode())
 
 
 if __name__ == "__main__":

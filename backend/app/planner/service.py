@@ -317,7 +317,7 @@ def _store(db: Session, user: User, day: date, veg: bool, menu, targets: Targets
 # ---------------------------------------------------------------------------------------------------------
 # A week at once (eval/WEEK_PLAN_PROTOCOL.md)
 
-WEEK_METHOD = "day"  # until eval/results/week_eval_heldout.md passes the ship rule; "day" chains the daily planner
+WEEK_METHOD = "day"  # eval/results/week_eval_heldout.md: W missed the days-on-target margin, so it does not ship
 WEEK_SETTINGS = WeekSettings(w_var=3.0, w_budget=2.0)  # frozen on dev seeds: eval/results/week_eval_frozen.json
 PREF_METHOD = "none"  # pending eval/results/swap_eval_heldout.md
 W_PREF = 0.0
