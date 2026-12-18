@@ -103,6 +103,7 @@ def test_slow_request_line_has_the_path_but_never_the_query_string(client, auth,
         "path": "/api/foods/search",
         "status": "200",
         "duration_ms": fields["duration_ms"],
+        "demo": "0",  # set by get_current_user once it knows the account
     }
     assert fields["duration_ms"].isdigit()
     assert record.levelno == logging.WARNING

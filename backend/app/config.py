@@ -24,7 +24,12 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = ""
-    access_token_minutes: int = 60 * 24 * 7
+    # Sign-in tokens (app/auth.py). A token works for access_token_minutes after it is issued. The app renews it
+    # while it is in use (POST /api/auth/renew), but never past session_max_minutes after the person signed in, so
+    # a daily user signs in once a week, as before, and a token nobody uses (a forgotten shared computer, a copy
+    # taken from the device) stops working after 3 days instead of 7.
+    access_token_minutes: int = Field(default=60 * 24 * 3, gt=0)
+    session_max_minutes: int = Field(default=60 * 24 * 7, gt=0)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     foods_path: Path = BACKEND_DIR / "nutrition_data" / "generated" / "foods.json"
     # Token-bucket limits on sign-in, sign-up and demo creation (see app/ratelimit.py).

@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from 'react';
+import { ReauthNotice } from '@/components/ReauthNotice';
 import { Button, Card, Field, InlineError, Input } from '@/components/ui';
-import { api, messageOf, tokenStore } from '@/lib/api';
+import { api, messageOf, needsRecentSignIn, tokenStore } from '@/lib/api';
 
 /**
  * Change the password and sign out other devices. Both calls end every older session on the server and return
  * a fresh token for this device, which is stored so this tab stays signed in.
+ *
+ * Signing out everywhere, and setting a first password on a Google-only account, need a sign-in from the last few
+ * minutes (so a copied token can't do either); when the server says so, the card offers to sign in again.
  */
 export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; hasPassword?: boolean }) {
   const [current, setCurrent] = useState('');
@@ -12,11 +16,18 @@ export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; 
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState<'password' | 'revoke' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reauth, setReauth] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+
+  function fail(err: unknown) {
+    if (needsRecentSignIn(err)) setReauth(messageOf(err));
+    else setError(messageOf(err));
+  }
 
   async function changePassword(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setReauth(null);
     setDone(null);
     if (next.length < 8) return setError('Use at least 8 characters for your new password.');
     if (next !== confirm) return setError('The two new passwords don’t match.');
@@ -37,7 +48,7 @@ export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; 
           : 'Password set. You can now sign in with your email too. Other devices have been signed out.',
       );
     } catch (err) {
-      setError(messageOf(err));
+      fail(err);
     } finally {
       setBusy(null);
     }
@@ -45,6 +56,7 @@ export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; 
 
   async function signOutEverywhere() {
     setError(null);
+    setReauth(null);
     setDone(null);
     setBusy('revoke');
     try {
@@ -52,7 +64,7 @@ export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; 
       tokenStore.set(access_token);
       setDone('Signed out on every other device. You stay signed in here.');
     } catch (err) {
-      setError(messageOf(err));
+      fail(err);
     } finally {
       setBusy(null);
     }
@@ -125,6 +137,7 @@ export function SessionsCard({ isDemo, hasPassword = true }: { isDemo: boolean; 
         {done && (
           <p className="mb-2 rounded-xl border border-line bg-lime-soft px-3 py-2 text-sm font-semibold">{done}</p>
         )}
+        {reauth && <ReauthNotice message={reauth} />}
         <InlineError message={error} />
       </div>
     </Card>

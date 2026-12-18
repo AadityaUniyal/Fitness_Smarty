@@ -6,7 +6,15 @@ from sqlalchemy.orm import Session
 
 from app import events
 from app.age import is_adult, latest_adult_birth_year
-from app.auth import get_current_user, hash_password, revoke_sessions, verify_password
+from app.auth import (
+    SignedIn,
+    current_session,
+    get_current_user,
+    hash_password,
+    require_recent_sign_in,
+    revoke_sessions,
+    verify_password,
+)
 from app.db import get_db
 from app.models import (
     CardioSession,
@@ -169,15 +177,23 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
 
 
 @router.put("/password", response_model=TokenOut, dependencies=[Depends(password_limit)])
-def change_password(body: PasswordChangeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def change_password(
+    body: PasswordChangeIn, session: SignedIn = Depends(current_session), db: Session = Depends(get_db)
+):
     """Change the password and sign out every other device. Returns a new token for this one.
 
-    A wrong current password is a 403, not a 401: a 401 tells the app the session itself has ended.
+    The current password proves who is asking. An account without one (signed up with Google) proves it with a
+    recent sign-in instead, or anyone holding a copied token could set a password and keep the account for good.
+    Both refusals are a 403, not a 401: a 401 tells the app the session itself has ended.
     """
+    user = session.user
     if user.is_demo:
         raise HTTPException(403, "Demo accounts have no password. Create an account to set one.")
-    if user.has_password and not verify_password(body.current_password, user.password_hash):
-        raise HTTPException(403, "Your current password is wrong")
+    if user.has_password:
+        if not verify_password(body.current_password, user.password_hash):
+            raise HTTPException(403, "Your current password is wrong")
+    else:
+        require_recent_sign_in(session)
     if body.new_password == body.current_password:
         raise HTTPException(422, "Choose a new password that differs from the current one")
     user.password_hash = hash_password(body.new_password)
@@ -187,9 +203,12 @@ def change_password(body: PasswordChangeIn, user: User = Depends(get_current_use
 
 
 @router.post("/sessions/revoke", response_model=TokenOut)
-def sign_out_everywhere(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Sign out every device, including ones you no longer have. Returns a new token for this one."""
-    token = revoke_sessions(user)
+def sign_out_everywhere(session: SignedIn = Depends(current_session), db: Session = Depends(get_db)):
+    """Sign out every device, including ones you no longer have. Returns a new token for this one.
+
+    Needs a recent sign-in: otherwise a copied token could sign the owner out and keep a fresh token for itself."""
+    require_recent_sign_in(session)
+    token = revoke_sessions(session.user)
     db.commit()
     return TokenOut(access_token=token)
 
@@ -197,10 +216,15 @@ def sign_out_everywhere(user: User = Depends(get_current_user), db: Session = De
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(
     confirm: str = Query(..., description='Must be "DELETE"'),
-    user: User = Depends(get_current_user),
+    session: SignedIn = Depends(current_session),
     db: Session = Depends(get_db),
 ):
+    """Needs a recent sign-in, except for demo accounts: they can't sign in again and are deleted after 24 hours
+    anyway. No password alternative here: it would have to travel in the query string or a DELETE body, and
+    query strings end up in proxy logs while some proxies drop DELETE bodies."""
     if confirm != "DELETE":
         raise HTTPException(422, "Pass confirm=DELETE to delete your account and all its data")
-    db.delete(user)
+    if not session.user.is_demo:
+        require_recent_sign_in(session)
+    db.delete(session.user)
     db.commit()

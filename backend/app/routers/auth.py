@@ -8,7 +8,15 @@ from sqlalchemy.orm import Session
 
 from app.ai import meal_reader
 from app.ai.region import gemini_allowed
-from app.auth import create_access_token, hash_password, revoke_sessions, verify_password
+from app.auth import (
+    SignedIn,
+    create_access_token,
+    current_session,
+    hash_password,
+    revoke_session,
+    revoke_sessions,
+    verify_password,
+)
 from app.config import get_settings
 from app.db import get_db
 from app.google_auth import InvalidGoogleToken, verify_google_token
@@ -114,6 +122,22 @@ def demo(today: date = Depends(client_today), db: Session = Depends(get_db)):
     """A throwaway account pre-filled with 8 weeks of simulated logs, so visitors can see the coach work."""
     user = create_demo_user(db, today)
     return TokenOut(access_token=create_access_token(user.id))
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(session: SignedIn = Depends(current_session), db: Session = Depends(get_db)):
+    """Sign out on this device: the server refuses this session's tokens from now on, not just the app forgetting
+    its copy. Other devices stay signed in. Asking again with the same token is a 401, which the app ignores."""
+    revoke_session(db, session)
+
+
+@router.post("/renew", response_model=TokenOut)
+def renew(session: SignedIn = Depends(current_session)):
+    """A new token for the same session, so a person who uses the app every few days stays signed in. It keeps the
+    session id and sign-in time, so it can't outlive ``session_max_minutes`` after the sign-in, doesn't count as
+    a recent sign-in, and still ends with a sign-out, "sign out everywhere" or a password change. The old token
+    keeps working until it expires, so two tabs renewing at once never sign each other out."""
+    return TokenOut(access_token=create_access_token(session.user.id, renewing=session))
 
 
 def _hash_token(token: str) -> str:
