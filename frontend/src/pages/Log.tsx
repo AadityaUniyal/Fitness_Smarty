@@ -27,7 +27,7 @@ import {
   withGrams,
   type DraftItem,
 } from '@/lib/draft';
-import { MEAL_LABELS, MEALS, kcal, num, sourceLabel } from '@/lib/format';
+import { MEAL_LABELS, MEALS, giveOrTake, kcal, num, sourceLabel } from '@/lib/format';
 import { outbox } from '@/lib/outbox';
 import { shrinkPhoto } from '@/lib/photo';
 import { rankRecents, recentFoods, rememberFoods } from '@/lib/recents';
@@ -649,7 +649,14 @@ function EntryRow({ entry, onChanged }: { entry: LogEntry; onChanged: () => void
             {num(entry.grams)} g
           </p>
         </div>
-        <p className="shrink-0 font-bold tabular-nums">{num(entry.kcal)}</p>
+        <p className="shrink-0 text-right font-bold tabular-nums">
+          {num(entry.kcal)}
+          {giveOrTake(entry.kcal_sd) > 0 && (
+            <span className="block text-xs font-medium text-muted" title="Estimated range (80%)">
+              ±{num(giveOrTake(entry.kcal_sd))}
+            </span>
+          )}
+        </p>
         <div className="-mr-2 flex shrink-0">
           <button
             type="button"

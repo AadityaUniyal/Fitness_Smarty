@@ -119,12 +119,15 @@ export interface LogEntry extends Nutrients {
   name: string;
   portion_text: string;
   grams: number;
+  /** One standard deviation of this entry's calories, estimated from how the amount and food were given. */
+  kcal_sd?: number;
 }
 
 export interface Day {
   date: string;
   entries: LogEntry[];
   totals: Nutrients;
+  kcal_sd?: number;
 }
 
 export interface DailyTotal {

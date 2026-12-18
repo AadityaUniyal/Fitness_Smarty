@@ -19,7 +19,7 @@ import {
 } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { addDays, defaultMeal, formatLong, formatShort, localToday } from '@/lib/dates';
-import { MEAL_LABELS, MEALS, kcal, kg, num } from '@/lib/format';
+import { MEAL_LABELS, MEALS, giveOrTake, kcal, kg, num } from '@/lib/format';
 import { freshCheckIn, repeatItems, todayStatus } from '@/lib/meals';
 import { outbox } from '@/lib/outbox';
 import { mealLogged } from '@/lib/plan';
@@ -215,6 +215,7 @@ export function CaloriesCard({ data, program }: { data: TodayView; program: Trai
     day.totals,
   );
   const left = target.calories - eaten.kcal;
+  const spread = giveOrTake(day.kcal_sd);
   const rings: RingSpec[] = [
     {
       key: 'eat',
@@ -266,6 +267,14 @@ export function CaloriesCard({ data, program }: { data: TodayView; program: Trai
           {left >= 0 ? 'kcal left' : 'kcal over'}
         </span>
       </ActivityRings>
+      {spread > 0 && (
+        <p className="mt-3 text-center text-sm">
+          <strong className="tabular-nums">
+            {num(day.totals.kcal)} kcal logged, give or take {num(spread)}
+          </strong>{' '}
+          <span className="opacity-80">(an estimate from how the amounts were entered; grams are surest)</span>
+        </p>
+      )}
       <dl className="mt-5 grid grid-cols-2 gap-4">
         {macros.map((m) => (
           <div key={m.label}>

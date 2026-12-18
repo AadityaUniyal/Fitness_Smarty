@@ -8,6 +8,8 @@ export const num1 = (n: number) => oneDecimal.format(n);
 export const kcal = (n: number) => `${whole.format(n)} kcal`;
 export const grams = (n: number) => `${whole.format(n)} g`;
 export const kg = (n: number) => `${oneDecimal.format(n)} kg`;
+/** Half-width of an 80% range for a standard deviation, rounded to 10 kcal (0 when there is nothing to show). */
+export const giveOrTake = (sd: number | undefined) => Math.round((1.2816 * (sd ?? 0)) / 10) * 10;
 
 export const MEALS: Meal[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 
