@@ -141,6 +141,8 @@ Changing the key pair invalidates every existing subscription: people turn remin
 - Deleting the account, setting a first password on a Google-only account and "Sign out everywhere else" need a
   sign-in from the last 10 minutes; the app asks the person to sign in again and brings them back to Me.
 - Tokens last 3 days and are renewed while the app is used, up to 7 days after signing in.
+- Signing out with saves still waiting for that account asks first: Send now (online), Discard and sign out (this
+  account's saves only), or Cancel. An expired session or "Sign in again" keeps them for the next sign-in.
 - To sign one person out everywhere, in Neon's SQL editor: `UPDATE users SET sessions_valid_from = now() WHERE
   email = '...';`. To sign everyone out, rotate `JWT_SECRET`.
 
@@ -152,14 +154,17 @@ What happens when someone logs without a connection, or uses Smarty on two phone
 |---|---|---|
 | Add a meal | IndexedDB `smarty` / `outbox` | Never conflicts. Each meal has a client id; the server stores a (user, client id) pair once, so a retry cannot log it twice. |
 | Save an exercise's sets (live workout) | IndexedDB `smarty-sets` / `sets`, one per person, day and exercise | The save carries the workout's own day and when it was recorded. The newest recorded save wins, whatever order saves arrive in; an older one gets 409 with the stored sets and is dropped from the queue. Clearing an exercise counts as a save. |
+| Log a day's activity (steps, sleep, water) or a cardio session | localStorage `smarty_activity_outbox_v1`, per person; only the newest unsent save of a day is kept | A day's save fills in the fields it carries and leaves blank ones as they were; the last to arrive wins, as no time is sent. A cardio session has a client id and is stored once. |
 | Change an entry's amount | not queued (needs a connection) | Carries when it was made; an edit older than the entry's last change gets 409 with the stored entry. |
 | Delete an entry | not queued | A delete wins: a later edit of a deleted entry gets 404. |
 
 Times come from device clocks, which can be wrong. A time in the future counts as the server's now, so a phone
 set ahead cannot lock out later edits; a phone set far behind can lose to an older edit from a phone with the right
 time. Writes without a time count as made when they arrive. Code: `backend/app/versions.py`,
-`frontend/src/lib/outbox.ts`, `frontend/src/lib/setsQueue.ts`. Queued saves are sent when Smarty opens signed in,
-when the browser comes back online, and on a timer; deleting the account clears them.
+`frontend/src/lib/outbox.ts`, `frontend/src/lib/setsQueue.ts`, `frontend/src/lib/activityOutbox.ts`. Meals and
+sets are sent when Smarty opens signed in, when the browser comes back online, and on a timer. Activity is sent only
+when the browser comes back online with Today open, or by Send now at sign-out. Deleting the account clears all
+three queues.
 
 ## Read the logs
 
@@ -203,6 +208,35 @@ wait a minute between runs (demo sign-in is limited to 3 a minute):
 ```powershell
 cd backend; .venv\Scripts\python -m eval.load_test --target https://smarty-api.onrender.com --label live-<date> --client-note "<machine and connection>"
 ```
+
+## Trusted Types and dependency audit
+
+**Trusted Types, report-only.** `frontend/vercel.json` sends `Content-Security-Policy-Report-Only:
+require-trusted-types-for 'script'; trusted-types smarty-sw`. Nothing is blocked. A browser that supports Trusted
+Types (Chrome, Edge) logs a console report when a plain string reaches an HTML or script-URL sink, or when a script
+makes a policy with another name. The app has one such sink, the service-worker registration, which goes through
+the `smarty-sw` policy in `frontend/src/lib/trustedTypes.ts` and allows only `/sw.js`.
+
+- To look for reports: open the site in Chrome with DevTools > Console open and visit each page signed in, and
+  Google sign-in if it is on. A report starts "This document requires 'Trusted…' assignment".
+- If Google's sign-in script reports a policy name of its own, add that name after `smarty-sw`.
+- To enforce once nothing reports: move both directives into the existing `Content-Security-Policy` header in
+  `frontend/vercel.json` and delete the report-only header. After the deploy, test signing in, Google sign-in and
+  the service worker (installing the app). To undo, move them back.
+- A new HTML sink (`dangerouslySetInnerHTML`, `innerHTML`) or a library that writes HTML shows up as a report, and
+  once enforced, as an error that stops that write.
+
+**Dependency audit.** `.github/workflows/audit.yml` runs on every push to main, on pull requests, on Mondays at
+08:53 IST and from Actions > Dependency audit > Run workflow. It fails on a high or critical advisory in the
+frontend's production packages (`npm audit --omit=dev`) or on any advisory in `backend/requirements.txt`
+(`pip-audit`).
+
+- When it fails: run the same command locally, update the package (`npm audit fix`, or raise the lower bound in
+  requirements.txt), run the tests and push.
+- Test-only packages are not audited in CI. Today vitest 1.6 brings in an old esbuild and tinypool with advisories;
+  clearing them needs a vitest major upgrade.
+- Dependabot alerts: GitHub > Settings > Code security > Dependabot alerts > Enable, once, by the owner. Alerts
+  only: Dependabot pull requests stay off so every commit keeps one author.
 
 ## Backups and restore
 

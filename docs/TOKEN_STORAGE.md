@@ -18,7 +18,18 @@ current one. H2: tokens carry a session id (`sid`) and a sign-in time (`auth_tim
 the session on the server (`revoked_tokens`), and tokens from before this change are refused, so everyone signed in
 once more. H3: tokens last 3 days and the app renews them while in use, never past 7 days after sign-in. Section 1's
 lifetime, refresh, revocation and sign-out rows and the three findings in section 2 describe the design before
-this. H4 to H6 are not built.
+this.
+
+**Status, 19 December 2026: H4, H5 and H6 are built.** H4: the site sends `Content-Security-Policy-Report-Only:
+require-trusted-types-for 'script'; trusted-types smarty-sw`. The one sink found was the service-worker
+registration; it now goes through a policy named `smarty-sw` that allows only `/sw.js`, and the landing page then
+reported nothing. The signed-in pages and Google sign-in are not checked yet, so it is not enforced. H5: a
+"Dependency audit" workflow runs `npm audit --omit=dev --audit-level=high` and `pip-audit` on every push, on pull
+requests and weekly; react-router went from 7.13.1 to 7.18.8 to clear three high advisories. Dependabot alerts are
+a repository setting for the owner to turn on. H6: Sign out on Me and the demo banner's "Create a real account"
+first ask about meals, workout sets and activity entries still waiting for this account (Send now, Discard and sign
+out, or Cancel). An expired session and "Sign in again" sign out without asking and keep the saves for the next
+sign-in; deleting the account clears them.
 
 ---
 
@@ -258,8 +269,8 @@ Test each on a preview deployment before merging:
 
 ## 7. Hardening proposals
 
-Small changes that help whichever option is used. H1 to H3 were built before the pilot (see the status note at
-the top); H4 to H6 are not built.
+Small changes that help whichever option is used. H1 to H3 were built on 18 December 2026 and H4 to H6 on 19
+December (see the status notes at the top). H4 still runs in report-only mode.
 
 | # | Proposal | Why | Cost |
 |---|---|---|---|
@@ -315,5 +326,8 @@ Not proposed: adding `aud` and `iss` claims. There is one issuer and one API, so
 * Which address Render's Cloudflare reports in `CF-Connecting-IP` for proxied calls.
 * What a proxied request receives while Render wakes up. Render's page only says browsers see a loading page.
 * How much time the extra hop adds.
-* The production value of `ACCESS_TOKEN_MINUTES`.
+* The production value of `ACCESS_TOKEN_MINUTES`. Not read, but live tokens last 72 hours (checked 18 December),
+  so it is unset or 4320.
+* Whether the signed-in pages and Google sign-in raise Trusted Types reports (H4). Only the landing page has been
+  checked.
 * Whether a browser extension with the `cookies` permission can read httpOnly cookies (inferred, section 2).

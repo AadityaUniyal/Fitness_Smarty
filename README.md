@@ -105,7 +105,7 @@ table, and in simulation a simple weight-only controller tracks goals better tha
 
 > Not medical advice. The coach has only been evaluated in simulation (see below).
 
-## Current state, honestly (18 December 2026)
+## Current state, honestly (19 December 2026)
 
 **Real use so far: none.** The live database has 0 real accounts, 0 real food logs, 0 contributed test meals
 and 0 feedback records; only demo accounts. So nothing below has been measured on real people. Every feature
@@ -128,7 +128,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
-| Offline logging, privacy, security | Meals and workout sets queue on the device, with two-device rules; tested; session revoke, rate limits and CSP verified on the live site; password reset by email (off until SMTP is set) | Solid for a student project |
+| Offline logging, privacy, security | Meals, workout sets and activity queue on the device, with two-device rules, and signing out asks before leaving unsent saves behind; tested; session revoke, rate limits and CSP verified on the live site; Trusted Types in report-only mode; dependency audit in CI; password reset by email (off until SMTP is set) | Solid for a student project |
 | Reliability | End-to-end browser tests in CI (sign-up journey and the week plan), one structured log line per crash, 5xx or slow request with its request id, an uptime check every 3 hours, a weekly encrypted backup (off until its secrets are set), a [runbook](docs/RUNBOOK.md) | No paid monitoring: a failed uptime check emails the owner only if GitHub Actions notifications are on |
 | Sign-up funnel | Events for setup finished, first log, week-1 and week-4 return: one dated row per person and event, nothing about what was logged, demo accounts excluded; read with `GET /api/jobs/funnel` behind `JOB_TOKEN` | Ready for the pilot; no real users yet, so no numbers |
 
