@@ -22,8 +22,11 @@ this.
 
 **Status, 19 December 2026: H4, H5 and H6 are built.** H4: the site sends `Content-Security-Policy-Report-Only:
 require-trusted-types-for 'script'; trusted-types smarty-sw`. The one sink found was the service-worker
-registration; it now goes through a policy named `smarty-sw` that allows only `/sw.js`, and the landing page then
-reported nothing. The signed-in pages and Google sign-in are not checked yet, so it is not enforced. H5: a
+registration; it now goes through a policy named `smarty-sw` that allows only `/sw.js`. After that the live landing
+page reported nothing, and neither did any signed-in page in a local check (the production build with the same
+headers against a local API, demo account: every tab, the week plan, live workout, goal, label, privacy, the four
+Sakhi pages, and sign-out back to the 3D landing page; two deliberate `innerHTML` writes were reported, so the check
+could see reports). Google sign-in and the live signed-in pages are not checked yet, so it is not enforced. H5: a
 "Dependency audit" workflow runs `npm audit --omit=dev --audit-level=high` and `pip-audit` on every push, on pull
 requests and weekly; react-router went from 7.13.1 to 7.18.8 to clear three high advisories. Dependabot alerts are
 a repository setting for the owner to turn on. H6: Sign out on Me and the demo banner's "Create a real account"
@@ -328,6 +331,6 @@ Not proposed: adding `aud` and `iss` claims. There is one issuer and one API, so
 * How much time the extra hop adds.
 * The production value of `ACCESS_TOKEN_MINUTES`. Not read, but live tokens last 72 hours (checked 18 December),
   so it is unset or 4320.
-* Whether the signed-in pages and Google sign-in raise Trusted Types reports (H4). Only the landing page has been
-  checked.
+* Whether Google sign-in raises Trusted Types reports (H4), and whether the live signed-in pages do. The signed-in
+  pages were checked only locally, and the live check waited on Render's free-tier outage of 18 December.
 * Whether a browser extension with the `cookies` permission can read httpOnly cookies (inferred, section 2).
