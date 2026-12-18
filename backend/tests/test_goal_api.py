@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import JobRun, PlanDecision
+from app.services.roadmap_service import MODEL_VERSION
 
 
 def _today(client, headers):
@@ -36,7 +37,7 @@ def test_setting_a_look_makes_a_roadmap_and_drives_the_weekly_target(client, onb
 
     with SessionLocal() as db:
         rows = db.query(PlanDecision).all()
-        assert any(d.model_version == "v3.0" and "cov" in d.inputs for d in rows)
+        assert any(d.model_version == MODEL_VERSION and "cov" in d.inputs for d in rows)
 
 
 def test_changing_the_look_replans_this_week(client, onboarded):

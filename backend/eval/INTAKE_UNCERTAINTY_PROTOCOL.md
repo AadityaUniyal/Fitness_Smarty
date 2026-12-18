@@ -78,3 +78,18 @@ estimates either way, since they describe the assumption rather than the filter.
 is.
 
 ## Deviations
+
+**18 December 2026, after the held-out run.** Results: `results/intake_eval_dev.md`, `results/intake_eval_heldout.md`.
+
+* Per-entry weighting does not ship: on the held-out seeds E minus F in body-fat error at week 16 was +0.000
+  points (95% CI −0.002 to +0.003), and both methods covered the truth about 79.5% of the time. In this
+  simulation the day's intake spread barely matters to body-fat estimates; weigh-ins and tape readings carry them.
+* **Departure from the rule as written.** The flat-spread clause would move `r` from 0.10 to 0.20 (F's held-out
+  coverage 79.6%). It was not applied. Across the whole development grid `r` changed coverage by under one point
+  (77.7% to 78.3%) and body-fat error by 0.01 points, so the pick of 0.20 was noise. A check that was **not**
+  pre-registered then ran the roadmap evaluation's development seeds with `r = 0.20`: people inside their band at
+  week 16 under v3 went from 18.0% to 17.0% (3 fewer of 300; body-model errors unchanged;
+  `results/intake_eval_roadmap_check_r020.md`). The roadmap's own held-out result was obtained at 0.10. With no
+  measured gain and a possible small loss, `r` stays 0.10. This is a judgement made after seeing results, and is
+  recorded here as one.
+* The per-entry spreads are still stored and shown as ranges next to intake, labelled as estimates.
