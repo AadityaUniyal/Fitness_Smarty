@@ -99,6 +99,20 @@ registered another person's address first. The owner can set a password again un
 GitHub turns off scheduled workflows after 60 days without commits. The app stays correct without them,
 since each user's target is worked out on their first visit of the week; only the Monday run goes missing.
 
+### Read the sign-up funnel
+
+`GET /api/jobs/funnel` needs the same `JOB_TOKEN` (`backend/app/events.py`). Type the token without echoing it:
+
+```powershell
+$token = Read-Host 'JOB_TOKEN' -MaskInput; curl.exe -s -H "X-Job-Token: $token" "https://smarty-api.onrender.com/api/jobs/funnel?weeks=8"
+```
+
+Rows are signup weeks (Monday, IST; demo accounts left out) with `signed_up`, `setup_finished` (first complete
+profile) and `first_log`. `week1_return` and `week4_return` are use on days 7–13 and 28–34 after signup:
+`not_yet_due` (count null) until someone in that week reaches the window, `open` while it can still grow (divide
+by `reached`), `final` after. `?today=YYYY-MM-DD` shows the funnel as it stood that day. Events start with
+migration 0025 (18 December 2026); earlier signups have none.
+
 ## Turn on push reminders
 
 Free: browsers' push services charge nothing.
@@ -137,13 +151,46 @@ when the browser comes back online, and on a timer; deleting the account clears 
 
 ## Read the logs
 
-Render > `smarty-api` > Logs. Useful searches:
+Render > `smarty-api` > Logs. Each request that crashed, returned a 5xx or took over 3 seconds gets one key=value
+line, for example `WARNING smarty event=slow rid=3f9a1c2b4d5e method=GET path=/api/coach status=200
+duration_ms=3412` (`backend/app/logs.py`). The fields:
 
-- `Unhandled error`: a server crash, with its traceback. Each line has `rid=`, the same reference the user
-  saw ("Reference: 3f9a…").
-- `rid=` with `->`: requests that returned a 5xx or took over 3 seconds.
+- `event`: `crash` (traceback on the next lines), `error` (a 5xx the app returned) or `slow`.
+- `rid`: the "Reference: …" the user saw, also in the `X-Request-ID` header.
+- `method` and `path` (never the query string), `status`, `duration_ms`, and `demo=1/0` when known.
+
+Lines never hold emails, user ids, tokens, IP addresses or bodies. Useful searches:
+
+- `rid=<reference>`: one user's report.
+- `event=crash`: server crashes. `event=error`: 5xx without a crash. `event=slow path=/api/coach`: slow requests
+  on one endpoint.
 - `client error`: a crash in someone's browser (message, short stack, page path; never personal data).
 - `Sending email failed`: password-reset email problems.
+
+## Uptime check
+
+`.github/workflows/uptime.yml` runs every 3 hours (minute 17) and from Actions > Uptime check > Run workflow. It
+checks that `/health` says ok with foods loaded, waiting up to about 90 s for a sleeping server, and that
+https://smartyfit.vercel.app/ returns 200.
+
+- A red run means one of them was down: open it to see which, then follow "When something breaks". If only the API
+  step failed and the site opens, the wake took over 90 s; check Render's events.
+- Emails go to whoever last changed the schedule, and only if GitHub > Settings > Notifications > System > Actions
+  is set to email ("Only notify for failed workflows" is enough). Check this once.
+- Cost, worst case (every check finds Render asleep): about 65 Render instance hours a month (9% of 750) and about
+  20 Neon compute hours (a cold start runs migrations and cleanup).
+- To switch it off: Actions > Uptime check > … > Disable workflow. GitHub also turns it off after 60 days without
+  commits.
+
+## Load test
+
+`backend/eval/load_test.py` signs in once as a demo account and sends a capped read-mostly mix (at most 10 at once,
+about 2 minutes) to a target, writing `backend/eval/results/load_<label>.md`. Run it only on a quiet machine, and
+wait a minute between runs (demo sign-in is limited to 3 a minute):
+
+```powershell
+cd backend; .venv\Scripts\python -m eval.load_test --target https://smarty-api.onrender.com --label live-<date> --client-note "<machine and connection>"
+```
 
 ## Backups and restore
 

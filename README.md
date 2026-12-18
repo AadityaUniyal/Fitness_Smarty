@@ -125,12 +125,16 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
 | Performance forecast | 20% lower forecast error than the old tracker and calibrated ranges, in simulation; fatigue readout failed its test | Forecasts ship; the fatigue readout stays off |
 | Offline logging, privacy, security | Meals and workout sets queue on the device, with two-device rules; tested; session revoke, rate limits and CSP verified on the live site; password reset by email (off until SMTP is set) | Solid for a student project |
-| Reliability | End-to-end browser tests in CI, request ids and crash reports in the server log, a weekly encrypted backup (off until its secrets are set), a [runbook](docs/RUNBOOK.md) | No paid monitoring or alerts: problems show up in the logs, not as a notification |
+| Reliability | End-to-end browser tests in CI (sign-up journey and the week plan), one structured log line per crash, 5xx or slow request with its request id, an uptime check every 3 hours, a weekly encrypted backup (off until its secrets are set), a [runbook](docs/RUNBOOK.md) | No paid monitoring: a failed uptime check emails the owner only if GitHub Actions notifications are on |
+| Sign-up funnel | Events for setup finished, first log, week-1 and week-4 return: one dated row per person and event, nothing about what was logged, demo accounts excluded; read with `GET /api/jobs/funnel` behind `JOB_TOKEN` | Ready for the pilot; no real users yet, so no numbers |
 
 **Biggest gaps, in order:** (1) no real users or contributed meals, so every accuracy number is from the
 developer's own meals or a simulator; (2) the food table is still thin on high-protein vegetarian *dishes* (the planner now leans on plain tofu, soya, hung curd and milk); (3) the
 free Render server sleeps, so the first request can take up to a minute (the app now says so while it waits); (4) the Ask AI test hasn't run. The
-[pilot study plan](docs/STUDY_PROTOCOL.md) is the next step for (1).
+[pilot study protocol](docs/STUDY_PROTOCOL.md) (10–20 adults, 4 weeks, pre-registered bars, university ethics
+approval first; not started) is the next step for (1). The sign-in token stays in localStorage behind a strict CSP
+for the pilot; [TOKEN_STORAGE.md](docs/TOKEN_STORAGE.md) explains why, and the move to an httpOnly cookie through a
+Vercel proxy before any wider release.
 
 ## Results
 
