@@ -1,0 +1,46 @@
+name: Dependency audit
+
+# Known vulnerabilities in what ships (docs/TOKEN_STORAGE.md, H5). A compromised or vulnerable package is the
+# likeliest way script gets into the app, since the code has no HTML sinks.
+#
+# - Frontend: `npm audit` over production dependencies in package-lock.json; high or critical fails the run.
+#   Dev-only packages (the test runner and its tools) never reach the browser, so they are left out here.
+# - Backend: `pip-audit` over requirements.txt. The requirements are lower bounds, so pip-audit resolves the newest
+#   versions, which is what a fresh Render build installs. Any known vulnerability fails the run.
+#
+# Weekly as well as on every push, because new advisories appear without any commit here. Dependabot alerts
+# (repository settings) cover the same ground without opening pull requests.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 3 * * 1' # Mondays 08:53 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm audit --omit=dev --audit-level=high
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pip-audit
+      - run: pip-audit -r backend/requirements.txt
