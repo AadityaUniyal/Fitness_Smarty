@@ -188,9 +188,22 @@ export interface Forecast {
   explanation: string[];
 }
 
+/** Today's share of the weekly target: more carbs on a training day, fewer on a rest day. */
+export interface DayTarget {
+  kind: 'training' | 'rest' | 'even';
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  delta_kcal: number;
+  note?: string | null;
+}
+
 export interface TodayView {
   date: string;
   target: Target;
+  /** Set when training-day carbs are on and today is a training or rest day. */
+  day_target?: DayTarget | null;
   day: Day;
   latest_weight: Weight | null;
   trend_kg: number | null;
@@ -371,6 +384,8 @@ export interface TrainingProfile {
   weekdays?: number[] | null;
   /** Only for split = custom: one entry per training day, in order. */
   custom_days?: CustomDay[] | null;
+  /** More carbs on training days, fewer on rest days, same weekly total. */
+  day_carbs?: boolean;
 }
 
 export type SplitStyle = 'auto' | 'full_body' | 'upper_lower' | 'ppl' | 'bro' | 'custom';

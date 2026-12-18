@@ -6,7 +6,20 @@ The food catalog is not a table: it is read-only reference data loaded into memo
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -220,6 +233,8 @@ class TrainingProfile(Base):
     weekdays: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)  # 0 = Monday; None = default spread
     # split == "custom": [{"name": str, "exercises": [exercise keys]}], one per training day, in order
     custom_days: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+    # More carbohydrate on training days and less on rest days, same weekly total (app.coach.day_split).
+    day_carbs: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 

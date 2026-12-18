@@ -483,7 +483,8 @@ function HowItWorks() {
     <Card title="How this plan is made" tone="cream">
       <ul className="list-disc space-y-1.5 pl-5 text-[15px]">
         <li>
-          The target is this week&apos;s calories, protein, carbs and fat from your coach. Each meal gets a share: a
+          The target is this week&apos;s calories, protein, carbs and fat from your coach, with more carbs on
+          training days and fewer on rest days if that is switched on in Train. Each meal gets a share: a
           quarter at breakfast, about a third at lunch and dinner, a tenth for the snack.
         </li>
         <li>

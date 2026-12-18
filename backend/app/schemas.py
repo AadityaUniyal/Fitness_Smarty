@@ -463,9 +463,22 @@ class HerVaultOut(BaseModel):
     updated_at: datetime
 
 
+class DayTargetOut(BaseModel):
+    """Today's share of the weekly target: more carbs on a training day, fewer on a rest day."""
+
+    kind: Literal["training", "rest", "even"]
+    calories: int
+    protein_g: int
+    carbs_g: int
+    fat_g: int
+    delta_kcal: int
+    note: str | None = None
+
+
 class TodayOut(BaseModel):
     date: date
     target: TargetOut
+    day_target: DayTargetOut | None = None
     day: DayOut
     latest_weight: WeightOut | None
     trend_kg: float | None
@@ -561,6 +574,7 @@ class TrainingProfileIn(BaseModel):
     split: Literal["auto", "full_body", "upper_lower", "ppl", "bro", "custom"] = "auto"
     weekdays: list[int] | None = Field(None, description="Training weekdays, 0 = Monday; one per day a week")
     custom_days: list[CustomDayIn] | None = Field(None, max_length=6, description="Only for split = custom")
+    day_carbs: bool = Field(True, description="More carbs on training days, less on rest days, same weekly total")
     sync_diet: bool = Field(False, description="Also set the eating goal that suits this training goal")
 
     @field_validator("weekdays")
@@ -603,6 +617,7 @@ class TrainingProfileOut(BaseModel):
     split: str = "auto"
     weekdays: list[int] | None = None
     custom_days: list[dict] | None = None
+    day_carbs: bool = True
 
 
 class SetIn(BaseModel):

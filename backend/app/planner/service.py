@@ -20,6 +20,7 @@ from app.nutrition.catalog import FoodRecord, get_catalog
 from app.planner.foods import ADDONS, KATORI, MEALS, PLANNABLE, SNACK, guess_role
 from app.planner.optimise import BASE_ROLES, MEAL_ROLES, Candidate, Problem, Targets, solve_planner, swap_dish
 from app.services.coach_service import target_for_week, week_start
+from app.training.service import day_target
 
 HISTORY_DAYS = 30
 MAX_HISTORY_FOODS = 8  # per meal, so a long history can't slow the search down
@@ -264,7 +265,11 @@ def make_plan(
     the day) and return the stored row. With ``menu`` (meal -> dish codes the mess served) it plans in mess mode.
     Returns None if no valid plan exists for these foods; raises MenuError for an unusable menu."""
     weekly = target_for_week(db, user, week_start(day))
-    targets = Targets(weekly.calories, weekly.protein_g, weekly.carbs_g, weekly.fat_g)
+    split = day_target(db, user, weekly, day)  # training days get more carbs, rest days fewer
+    if split:
+        targets = Targets(split["calories"], split["protein_g"], split["carbs_g"], split["fat_g"])
+    else:
+        targets = Targets(weekly.calories, weekly.protein_g, weekly.carbs_g, weekly.fat_g)
     problem = _problem(db, user, day, veg, targets, menu)
     plan = solve_planner(problem)
     if plan is None:

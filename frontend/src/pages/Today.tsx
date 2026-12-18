@@ -200,7 +200,9 @@ export function CheckInBanner({ coach, today }: { coach: Coach; today: string })
 }
 
 export function CaloriesCard({ data, program }: { data: TodayView; program: TrainingProgram | null }) {
-  const { target, day } = data;
+  const { day } = data;
+  // Today's calories and carbs: training days get more, rest days less, the week's total is unchanged.
+  const target = data.day_target ?? data.target;
   // Meals still waiting to sync count too: they were eaten, the server just doesn't know yet.
   const waiting = usePendingMeals().filter((p) => p.body.eaten_on === data.date && p.totals);
   const eaten = waiting.reduce(
@@ -285,6 +287,9 @@ export function CaloriesCard({ data, program }: { data: TodayView; program: Trai
           </div>
         ))}
       </dl>
+      {data.day_target?.note && (
+        <p className="mt-4 rounded-xl border border-line bg-surface px-3 py-2 text-sm">{data.day_target.note}</p>
+      )}
       {data.training_kcal ? (
         <p className="mt-4 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
           <Flame className="size-4 shrink-0 text-pink" aria-hidden />

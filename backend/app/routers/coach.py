@@ -9,9 +9,9 @@ from app.db import get_db
 from app.models import User, WeightEntry
 from app.routers.dates import client_today
 from app.routers.log import day_summary
-from app.schemas import CoachOut, PhaseFlagIn, TargetOut, TodayOut, WeightOut
+from app.schemas import CoachOut, DayTargetOut, PhaseFlagIn, TargetOut, TodayOut, WeightOut
 from app.services.coach_service import coach_summary, current_weight, reset_current_target, target_for_week, week_start
-from app.training.service import training_kcal_on
+from app.training.service import day_target, training_kcal_on
 
 router = APIRouter(prefix="/api", tags=["coach"])
 
@@ -38,9 +38,11 @@ def today_view(
         select(WeightEntry).where(WeightEntry.user_id == user.id).order_by(WeightEntry.measured_on.desc()).limit(1)
     ).first()
     trend = current_weight(db, user, today)
+    split = day_target(db, user, target, today)
     return TodayOut(
         date=today,
         target=TargetOut.model_validate(target, from_attributes=True),
+        day_target=DayTargetOut(**split) if split else None,
         day=day_summary(db, user, today),
         latest_weight=WeightOut.model_validate(latest) if latest else None,
         trend_kg=round(trend, 2) if trend is not None else None,

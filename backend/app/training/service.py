@@ -11,6 +11,7 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.coach.day_split import split_week
 from app.her import life_stage as stages
 from app.models import CardioSession, TrainingProfile, User, WeightEntry, WorkoutSet
 
@@ -192,6 +193,37 @@ def performance_forecasts(sets: dict[str, list[WorkoutSet]], high_rep: dict[str,
         low, mid, high = (math.exp(v) for v in model.forecast(key, today).quantiles(np.array([0.1, 0.5, 0.9])))
         out[key] = {"date": today, "e1rm": round(mid, 1), "low": round(low, 1), "high": round(high, 1)}
     return out
+
+
+def day_target(db: Session, user: User, weekly, day: date) -> dict | None:
+    """``day``'s calories and macros from the week's even target ``weekly`` (a WeeklyTarget row): more carbs on
+    training days, fewer on rest days, same weekly total. None when there is nothing to move: no training
+    program, the user switched it off, or pregnancy or breastfeeding (whose targets stay as set)."""
+    profile = db.get(TrainingProfile, user.id)
+    if profile is None or not profile.day_carbs or not user.sex:
+        return None
+    stage = stages.current(user, day)
+    if stage and stage.active:
+        return None
+    training = set(weekdays_for(profile.days_per_week, profile.weekdays))
+    t = split_week(weekly.calories, weekly.carbs_g, training, user.sex)[day.weekday()]
+    if t.kind == "even":
+        return None
+    grams = abs(t.delta_kcal) // 4
+    note = (
+        f"Training day: {grams} g more carbs ({t.delta_kcal:+d} kcal) to fuel and refill after your session."
+        if t.kind == "training"
+        else f"Rest day: {grams} g fewer carbs ({t.delta_kcal:+d} kcal). Your week's total stays the same."
+    )
+    return {
+        "kind": t.kind,
+        "calories": t.calories,
+        "protein_g": weekly.protein_g,
+        "carbs_g": t.carbs_g,
+        "fat_g": weekly.fat_g,
+        "delta_kcal": t.delta_kcal,
+        "note": note,
+    }
 
 
 def diet_link(user: User, profile: TrainingProfile, today: date) -> dict:

@@ -227,6 +227,7 @@ function SetupForm({
     setWeekdays((list) => (list.includes(w) ? list.filter((x) => x !== w) : [...list, w].sort((a, b) => a - b)));
   }
   const [syncDiet, setSyncDiet] = useState(!initial);
+  const [dayCarbs, setDayCarbs] = useState(initial?.day_carbs ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -253,6 +254,7 @@ function SetupForm({
         weekdays,
         custom_days: split === 'custom' ? customDays.map((d) => ({ ...d, name: d.name.trim() })) : null,
         avoid: initial?.avoid ?? [],
+        day_carbs: dayCarbs,
         sync_diet: syncDiet,
       });
       onDone();
@@ -374,6 +376,18 @@ function SetupForm({
             <strong>Match my eating goal to this.</strong> Sets your calorie target to suit the aim (a slow gain for
             muscle, about 0.5 kg a week loss for fat loss, maintenance otherwise). Skipped during pregnancy or
             breastfeeding.
+          </span>
+        </label>
+        <label className="mt-3 flex items-start gap-3 text-[15px]">
+          <input
+            type="checkbox"
+            className="mt-1 size-5 accent-ink"
+            checked={dayCarbs}
+            onChange={(e) => setDayCarbs(e.target.checked)}
+          />
+          <span>
+            <strong>More carbs on training days.</strong> Up to 10% more calories, all from carbs, on the days you
+            train, and a little less on rest days. Your week’s total stays the same.
           </span>
         </label>
       </Card>
