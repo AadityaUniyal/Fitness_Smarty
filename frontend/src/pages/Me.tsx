@@ -7,6 +7,7 @@ import { SessionsCard } from '@/components/SessionsCard';
 import { useSignOut } from '@/components/SignOut';
 import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
 import { canOpenSakhi } from '@/her/eligibility';
+import { discardActivity } from '@/lib/activityOutbox';
 import { api, messageOf, needsRecentSignIn } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
@@ -140,6 +141,7 @@ export function MePage() {
 
 function DataCard() {
   const { signOut } = useAuth();
+  const user = useUser();
   const navigate = useNavigate();
   const [confirmText, setConfirmText] = useState('');
   const [busy, setBusy] = useState<'export' | 'delete' | null>(null);
@@ -172,6 +174,7 @@ function DataCard() {
       await api.deleteAccount();
       await outbox.discardAll();
       await setsQueue.discardAll();
+      discardActivity(user.id);
       signOut(); // no question about unsent saves: they were just discarded
       navigate('/');
     } catch (err) {

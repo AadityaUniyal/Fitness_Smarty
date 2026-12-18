@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pendingActivity, submitCardio } from '@/lib/activityOutbox';
 import { ApiError } from '@/lib/api';
 import { outbox } from '@/lib/outbox';
 import { setsQueue } from '@/lib/setsQueue';
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   saveSets: vi.fn(),
   deleteAccount: vi.fn(),
   today: vi.fn(),
+  addCardio: vi.fn(),
 }));
 const signedIn = vi.hoisted(() => ({ user: null as unknown as User }));
 
@@ -39,6 +41,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
       saveSets: mocks.saveSets,
       deleteAccount: mocks.deleteAccount,
       today: mocks.today,
+      addCardio: mocks.addCardio,
     },
   };
 });
@@ -80,6 +83,12 @@ async function queueSets(userId: number, reps: number[]) {
   });
 }
 
+/** A cardio session saved while the server refused it, so it waits in the activity queue for that account. */
+async function queueCardio(userId: number) {
+  mocks.addCardio.mockRejectedValueOnce(REFUSED);
+  expect(await submitCardio(userId, { day: '2026-12-19', kind: 'walk', minutes: 25 })).toBe('queued');
+}
+
 function Harness({ after }: { after?: () => void }) {
   const { requestSignOut, signOutDialog } = useSignOut(after);
   return (
@@ -103,6 +112,7 @@ describe('sign-out with saves still waiting on the device', () => {
     mocks.addToLog.mockRejectedValue(REFUSED);
     mocks.saveSets.mockRejectedValue(REFUSED);
     mocks.today.mockReturnValue(new Promise(() => undefined));
+    localStorage.removeItem('smarty_activity_outbox_v1');
     for (const id of [7, 8]) {
       outbox.setUser(id);
       setsQueue.setUser(id);
@@ -139,10 +149,24 @@ describe('sign-out with saves still waiting on the device', () => {
     expect(mocks.signOut).not.toHaveBeenCalled();
   });
 
+  it('counts this account’s activity and cardio waiting too', async () => {
+    await queueCardio(8);
+    await queueMeals(7, 1);
+    await queueSets(7, [10, 8]);
+    await queueCardio(7);
+    render(<Harness />);
+
+    expect(await openDialog()).toHaveAccessibleDescription(
+      /^1 meal, 2 workout sets and 1 activity entry haven’t reached the server yet\./,
+    );
+  });
+
   it('Discard clears this account’s saves, keeps another account’s, then signs out', async () => {
     await queueMeals(8, 1);
+    await queueCardio(8);
     await queueMeals(7, 2);
     await queueSets(7, [10]);
+    await queueCardio(7);
     const after = vi.fn();
     render(<Harness after={after} />);
 
@@ -154,6 +178,8 @@ describe('sign-out with saves still waiting on the device', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(await outbox.pending()).toEqual([]);
     expect(await setsQueue.pending()).toEqual([]);
+    expect(pendingActivity(7)).toBe(0);
+    expect(pendingActivity(8)).toBe(1);
     outbox.setUser(8);
     expect(await outbox.pending()).toHaveLength(1);
   });
@@ -161,8 +187,10 @@ describe('sign-out with saves still waiting on the device', () => {
   it('Send now sends everything while still signed in, then signs out', async () => {
     await queueMeals(7, 2);
     await queueSets(7, [10, 8]);
+    await queueCardio(7);
     mocks.addToLog.mockResolvedValue([]);
     mocks.saveSets.mockResolvedValue({ saved: 2 });
+    mocks.addCardio.mockResolvedValue({});
     render(<Harness />);
 
     await openDialog();
@@ -173,7 +201,12 @@ describe('sign-out with saves still waiting on the device', () => {
     expect(await setsQueue.pending()).toEqual([]);
     const sets = [10, 8].map((reps) => ({ weight_kg: null, reps, rir: 2 }));
     expect(mocks.saveSets).toHaveBeenLastCalledWith('push_up', sets, '2026-12-19', '2026-12-19T10:00:00Z');
-    const lastSend = Math.max(...mocks.addToLog.mock.invocationCallOrder, ...mocks.saveSets.mock.invocationCallOrder);
+    expect(pendingActivity(7)).toBe(0);
+    const lastSend = Math.max(
+      ...mocks.addToLog.mock.invocationCallOrder,
+      ...mocks.saveSets.mock.invocationCallOrder,
+      ...mocks.addCardio.mock.invocationCallOrder,
+    );
     expect(lastSend).toBeLessThan(mocks.signOut.mock.invocationCallOrder[0]);
   });
 
@@ -274,6 +307,7 @@ describe('sign-out with saves still waiting on the device', () => {
       signedIn.user = person({ is_demo: true });
       mocks.deleteAccount.mockResolvedValue(undefined);
       await queueMeals(7, 1);
+      await queueCardio(7);
       render(
         <MemoryRouter>
           <MePage />
@@ -285,6 +319,7 @@ describe('sign-out with saves still waiting on the device', () => {
       await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(await outbox.pending()).toEqual([]);
+      expect(pendingActivity(7)).toBe(0);
       expect(mocks.navigate).toHaveBeenCalledWith('/');
     });
 

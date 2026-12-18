@@ -39,7 +39,10 @@ async function sendOp(op: ActivityOp): Promise<void> {
 
 export async function submitActivityDay(userId: number, body: DailyMetricIn): Promise<SubmitResult> {
   const op: ActivityOp = { id: newClientId(), user_id: userId, kind: 'day', body };
-  const queue = [...readQueue().filter((q) => !(q.user_id === userId && q.kind === 'day' && q.body.day === body.day)), op];
+  const queue = [
+    ...readQueue().filter((q) => !(q.user_id === userId && q.kind === 'day' && q.body.day === body.day)),
+    op,
+  ];
   writeQueue(queue);
   try {
     await sendOp(op);
@@ -68,23 +71,29 @@ export async function submitCardio(userId: number, body: Omit<CardioSessionIn, '
 }
 
 export async function flushActivityOutbox(userId: number): Promise<number> {
-  const all = readQueue();
   let flushed = 0;
-  const remaining: ActivityOp[] = [];
-  for (const op of all) {
-    if (op.user_id !== userId) {
-      remaining.push(op);
-      continue;
-    }
+  // Ids that are finished with: sent, or refused for good. Only those leave the queue, re-read at the end, so a
+  // save made while this runs (or by another flush) is never overwritten.
+  const done = new Set<string>();
+  for (const op of readQueue().filter((q) => q.user_id === userId)) {
     try {
       await sendOp(op);
       flushed += 1;
+      done.add(op.id);
     } catch (e) {
-      if (isRetryable(e) || (e instanceof ApiError && e.status === 401)) {
-        remaining.push(op);
-      }
+      if (!(isRetryable(e) || (e instanceof ApiError && e.status === 401))) done.add(op.id);
     }
   }
-  writeQueue(remaining);
+  if (done.size) writeQueue(readQueue().filter((q) => !done.has(q.id)));
   return flushed;
+}
+
+/** How many activity days and cardio sessions this account still has waiting on this device. */
+export function pendingActivity(userId: number): number {
+  return readQueue().filter((q) => q.user_id === userId).length;
+}
+
+/** Drops this account's queued activity; other accounts' saves on this device stay. */
+export function discardActivity(userId: number): void {
+  writeQueue(readQueue().filter((q) => q.user_id !== userId));
 }

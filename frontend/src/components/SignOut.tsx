@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useAuth } from '@/lib/auth';
+import { discardActivity, flushActivityOutbox, pendingActivity } from '@/lib/activityOutbox';
+import { useAuth, useUser } from '@/lib/auth';
 import { outbox } from '@/lib/outbox';
 import { setsQueue } from '@/lib/setsQueue';
 import { Button, Dialog, InlineError } from './ui';
@@ -9,22 +10,35 @@ export interface Unsent {
   meals: number;
   /** Workout sets, counted one by one (a queued save holds all the sets of one exercise). */
   sets: number;
+  /** Activity days (steps, sleep, water) and cardio sessions. */
+  activity: number;
 }
 
-const NOTHING: Unsent = { meals: 0, sets: 0 };
+const NOTHING: Unsent = { meals: 0, sets: 0, activity: 0 };
+const total = ({ meals, sets, activity }: Unsent) => meals + sets + activity;
 
-export async function countUnsent(): Promise<Unsent> {
+export async function countUnsent(userId: number): Promise<Unsent> {
   const [meals, saves] = await Promise.all([outbox.pending(), setsQueue.pending()]);
-  // At least one per save, so a save that clears an exercise (no sets) is never missed.
-  return { meals: meals.length, sets: saves.reduce((n, s) => n + Math.max(1, s.body.sets.length), 0) };
+  return {
+    meals: meals.length,
+    // At least one per save, so a save that clears an exercise (no sets) is never missed.
+    sets: saves.reduce((n, s) => n + Math.max(1, s.body.sets.length), 0),
+    activity: pendingActivity(userId),
+  };
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "2 meals and 3 workout sets", and whether that is a single thing ("it") or more ("them"). */
-function describeUnsent({ meals, sets }: Unsent) {
-  const parts = [meals > 0 && count(meals, 'meal', 'meals'), sets > 0 && count(sets, 'workout set', 'workout sets')];
-  return { what: parts.filter(Boolean).join(' and '), one: meals + sets === 1 };
+/** "2 meals, 3 workout sets and 1 activity entry", and whether that is a single thing ("it") or more ("them"). */
+function describeUnsent(unsent: Unsent) {
+  const { meals, sets, activity } = unsent;
+  const parts = [
+    meals > 0 && count(meals, 'meal', 'meals'),
+    sets > 0 && count(sets, 'workout set', 'workout sets'),
+    activity > 0 && count(activity, 'activity entry', 'activity entries'),
+  ].filter((p): p is string => Boolean(p));
+  const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join('');
+  return { what, one: total(unsent) === 1 };
 }
 
 /** Only the browser's own flag: a server that didn't answer a moment ago may answer now, so that is worth a try. */
@@ -51,6 +65,7 @@ function useBrowserOffline(): boolean {
  */
 export function useSignOut(after?: () => void): { requestSignOut: () => void; signOutDialog: ReactNode } {
   const { signOut } = useAuth();
+  const userId = useUser().id;
   const [unsent, setUnsent] = useState<Unsent | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState<'send' | 'discard' | null>(null);
@@ -74,11 +89,11 @@ export function useSignOut(after?: () => void): { requestSignOut: () => void; si
 
   function requestSignOut() {
     const at = round.current;
-    void countUnsent()
+    void countUnsent(userId)
       .catch(() => NOTHING) // the queues can't be read (storage blocked): sign out as before
       .then((n) => {
         if (round.current !== at) return;
-        if (n.meals + n.sets === 0) return finish();
+        if (total(n) === 0) return finish();
         setTried(false);
         setProblem(null);
         setUnsent(n);
@@ -96,11 +111,11 @@ export function useSignOut(after?: () => void): { requestSignOut: () => void; si
     setBusy('send');
     setProblem(null);
     // Each queue keeps whatever couldn't go; retryNow skips the wait between automatic retries.
-    await Promise.allSettled([outbox.retryNow(), setsQueue.flush()]);
-    const left = await countUnsent().catch(() => unsent);
+    await Promise.allSettled([outbox.retryNow(), setsQueue.flush(), flushActivityOutbox(userId)]);
+    const left = await countUnsent(userId).catch(() => unsent);
     if (round.current !== at) return;
     setBusy(null);
-    if (left && left.meals + left.sets === 0) return finish();
+    if (left && total(left) === 0) return finish();
     if (left) setUnsent(left);
     setTried(true);
   }
@@ -111,6 +126,7 @@ export function useSignOut(after?: () => void): { requestSignOut: () => void; si
     setProblem(null);
     try {
       await Promise.all([outbox.discardAll(), setsQueue.discardAll()]);
+      discardActivity(userId);
     } catch {
       if (round.current !== at) return;
       setBusy(null);
