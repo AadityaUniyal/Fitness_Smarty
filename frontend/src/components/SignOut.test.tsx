@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   deleteAccount: vi.fn(),
   today: vi.fn(),
   addCardio: vi.fn(),
+  goal: vi.fn(),
 }));
 const signedIn = vi.hoisted(() => ({ user: null as unknown as User }));
 
@@ -42,6 +43,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
       deleteAccount: mocks.deleteAccount,
       today: mocks.today,
       addCardio: mocks.addCardio,
+      goal: mocks.goal,
     },
   };
 });
@@ -112,6 +114,7 @@ describe('sign-out with saves still waiting on the device', () => {
     mocks.addToLog.mockRejectedValue(REFUSED);
     mocks.saveSets.mockRejectedValue(REFUSED);
     mocks.today.mockReturnValue(new Promise(() => undefined));
+    mocks.goal.mockReturnValue(new Promise(() => undefined));
     localStorage.removeItem('smarty_activity_outbox_v1');
     for (const id of [7, 8]) {
       outbox.setUser(id);

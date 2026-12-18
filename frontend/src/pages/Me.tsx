@@ -22,7 +22,9 @@ export function MePage() {
   const { setUser } = useAuth();
   const { requestSignOut, signOutDialog } = useSignOut();
   const today = useAsync(api.today);
+  const plan = useAsync(api.goal);
   const pending = usePendingMeals();
+  const roadmap = plan.data?.goal && plan.data.roadmap ? plan.data.roadmap : null;
   const last = today.data?.latest_weight ?? null;
   // Only today's weigh-in may be prefilled: the form saves this number as today's weight.
   const weighedToday = last !== null && last.measured_on === today.data?.date;
@@ -33,7 +35,7 @@ export function MePage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <Card title="Your details" tone="cream">
-            {today.data ? (
+            {today.data && plan.data ? (
               <>
                 <p className="mb-5 text-[15px] text-muted">
                   Changing these resets this week’s target. Your weight is saved as today’s weigh-in.
@@ -48,10 +50,23 @@ export function MePage() {
                   }
                   submitLabel="Save changes"
                   onSave={async (profile) => setUser(await api.saveProfile(profile))}
+                  roadmap={
+                    roadmap && {
+                      look: roadmap.look_label,
+                      phase: roadmap.this_week.label,
+                      rateKgPerWeek: roadmap.this_week.rate_kg_per_week,
+                    }
+                  }
                 />
               </>
-            ) : today.error ? (
-              <ErrorState message={today.error} onRetry={today.reload} />
+            ) : today.error || plan.error ? (
+              <ErrorState
+                message={(today.error ?? plan.error)!}
+                onRetry={() => {
+                  if (today.error) today.reload();
+                  if (plan.error) plan.reload();
+                }}
+              />
             ) : (
               <Spinner />
             )}

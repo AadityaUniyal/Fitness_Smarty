@@ -36,8 +36,9 @@ export interface ProfileIn {
   height_cm: number;
   weight_kg: number;
   activity: Activity;
-  goal_kind: GoalKind;
-  goal_rate_kg_per_week: number;
+  /** Leave both out to keep the current goal. Ignored by the server while a roadmap is active. */
+  goal_kind?: GoalKind;
+  goal_rate_kg_per_week?: number;
 }
 
 export interface Food {

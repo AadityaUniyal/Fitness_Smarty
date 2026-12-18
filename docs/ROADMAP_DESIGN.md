@@ -259,7 +259,9 @@ The UI offers both. It never relaxes the safety rules.
 * **Training goal:** set from the phase and look (table in section 3). The user's split, weekdays, kit and custom
   days stay theirs; only the goal-dependent rep ranges, sets and rest change.
 * **Legacy fields:** `users.goal_kind`, `goal_rate_kg_per_week` and `training_profiles.goal` are written from the
-  active phase, so every existing screen and test keeps working during the move.
+  active phase, so every existing screen and test keeps working during the move. While a roadmap is active, Me
+  shows this week's pace in place of the goal fields, and the profile save ignores a goal if one is sent: the pace
+  can pass the 1 kg a week allowed for a pace picked by hand, because the roadmap caps loss at 1% of body weight.
 
 ---
 

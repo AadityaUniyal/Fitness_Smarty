@@ -110,8 +110,10 @@ class ProfileIn(BaseModel):
     height_cm: float = Field(ge=120, le=230)
     weight_kg: float = Field(ge=30, le=300, description="Current weight; saved as today's weigh-in")
     activity: Activity
-    goal_kind: GoalKind
-    goal_rate_kg_per_week: float = Field(ge=0, le=1.0)
+    # Leave both out to keep the current goal. While a roadmap is active its weekly pace is used and these are
+    # ignored; the 1 kg cap is for a pace picked by hand (a roadmap caps loss at 1% of body weight a week).
+    goal_kind: GoalKind | None = None
+    goal_rate_kg_per_week: float | None = Field(default=None, ge=0, le=1.0)
 
 
 class UserOut(BaseModel):

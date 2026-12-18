@@ -47,6 +47,7 @@ from app.schemas import (
     WeightOut,
 )
 from app.services.coach_service import reset_current_target
+from app.services.roadmap_service import active_goal
 
 router = APIRouter(prefix="/api/me", tags=["account"])
 password_limit = rate_limit("password", capacity=5, per_seconds=300)
@@ -67,10 +68,20 @@ def update_profile(
     if not is_adult(body.birth_year, today):
         raise HTTPException(422, f"Smarty is for adults: born in {latest_adult_birth_year(today)} or earlier.")
     was_onboarded = user.onboarded
-    for field in ("name", "sex", "birth_year", "height_cm", "activity", "goal_kind", "goal_rate_kg_per_week"):
+    for field in ("name", "sex", "birth_year", "height_cm", "activity"):
         setattr(user, field, getattr(body, field))
-    if body.goal_kind == "maintain":
-        user.goal_rate_kg_per_week = 0.0
+    # With a roadmap the weekly pace comes from it and the goal fields follow it each week (roadmap_service), so a
+    # goal sent here would only show the wrong thing until then.
+    if active_goal(db, user) is None:
+        if body.goal_kind is None:
+            if user.goal_kind is None:
+                raise HTTPException(422, "Choose a goal: lose, keep or gain weight.")
+        elif body.goal_kind == "maintain":
+            user.goal_kind, user.goal_rate_kg_per_week = "maintain", 0.0
+        elif body.goal_rate_kg_per_week is None:
+            raise HTTPException(422, "Choose how fast.")
+        else:
+            user.goal_kind, user.goal_rate_kg_per_week = body.goal_kind, body.goal_rate_kg_per_week
     weight = db.scalar(select(WeightEntry).where(WeightEntry.user_id == user.id, WeightEntry.measured_on == today))
     if weight is None:
         db.add(WeightEntry(user_id=user.id, measured_on=today, weight_kg=body.weight_kg))
