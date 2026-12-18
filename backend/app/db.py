@@ -21,9 +21,11 @@ class Base(DeclarativeBase):
 
 
 def _make_engine(url: str):
+    # hide_parameters: a database error's message (and so a crash traceback in the logs) shows the SQL but not the
+    # values bound to it, which can be an email, a password hash or what someone ate.
     if url.startswith("sqlite"):
-        return create_engine(url, connect_args={"check_same_thread": False})
-    return create_engine(url, pool_pre_ping=True)
+        return create_engine(url, connect_args={"check_same_thread": False}, hide_parameters=True)
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
 
 engine = _make_engine(get_settings().database_url)

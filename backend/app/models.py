@@ -499,3 +499,15 @@ class ProductEvent(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     event: Mapped[str] = mapped_column(String(20))
     day: Mapped[date] = mapped_column(Date)
+
+
+class RevokedToken(Base):
+    """A signed-out session (POST /api/auth/logout). Every token of that session, renewals included, is refused
+    until ``expires_at``, after which none of them could work anyway and the nightly cleanup job removes the row.
+
+    Only the random session id (the token's ``sid`` claim) and that time: no user id, IP address or device."""
+
+    __tablename__ = "revoked_tokens"
+
+    sid: Mapped[str] = mapped_column(String(32), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

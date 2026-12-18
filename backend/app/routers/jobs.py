@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import events
+from app.auth import remove_expired_revoked_tokens
 from app.config import get_settings
 from app.db import get_db
 from app.models import Goal, JobRun, User
@@ -132,6 +133,7 @@ def run_job(name: str, db: Session = Depends(get_db)):
         else:
             remove_expired_demo_users(db)
             remove_idle_buckets(db)
+            remove_expired_revoked_tokens(db)
         run.status, run.finished_at = "done", datetime.now(UTC)
         db.commit()
     except Exception as exc:
