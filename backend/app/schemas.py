@@ -39,6 +39,28 @@ class AuthFeaturesOut(BaseModel):
     google_client_id: str | None = None
 
 
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=20, max_length=200)
+    auth: str = Field(min_length=8, max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(min_length=20, max_length=1000, pattern=r"^https://")
+    keys: PushKeys
+
+
+class ReminderPrefs(BaseModel):
+    weigh_in: bool = True
+    meals: bool = True
+    workout: bool = True
+
+
+class PushConfigOut(BaseModel):
+    public_key: str | None
+    devices: int
+    prefs: ReminderPrefs
+
+
 class GoogleSignInIn(BaseModel):
     credential: str = Field(min_length=20, max_length=4096)  # the ID token from Google Identity Services
 

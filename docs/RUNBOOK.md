@@ -28,6 +28,8 @@ All three are on free plans. Render's free server sleeps after about 15 minutes 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | email for password reset | no; "Forgot your password?" hides without them |
 | `APP_URL` | the site, for links in emails | no; defaults to the first non-local `CORS_ORIGINS` entry |
 | `GOOGLE_CLIENT_ID` | OAuth client id for "Sign in with Google" (public, not a secret) | no; the Google button hides without it |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | key pair for push reminders; the private key is a secret | no; the Reminders card hides without them |
+| `VAPID_SUBJECT` | contact for push services, `mailto:you@example.com` or the site URL | no; defaults to the site URL |
 | `JOB_TOKEN` | random string, 32+ characters; the same value as the GitHub secret `JOB_TOKEN` | no; `/api/jobs/*` answers 404 without it, and targets are still worked out on each user's first visit of the week |
 
 ## Rotate a secret
@@ -80,8 +82,8 @@ registered another person's address first. The owner can set a password again un
 
 ## Scheduled jobs
 
-`.github/workflows/jobs.yml` calls the API on a timer: `weekly-replan` at 00:30 IST every Monday, and
-`cleanup` (expired demo accounts, idle rate-limit rows) every night. Each run is recorded once per period in
+`.github/workflows/jobs.yml` calls the API on a timer: `weekly-replan` at 00:30 IST every Monday, `reminders` at
+08:00, 13:00 and 19:30 IST, and `cleanup` (expired demo accounts, idle rate-limit rows) every night. Each run is recorded once per period in
 `job_runs`, so a retry or a second run does nothing.
 
 1. Generate a token on your own machine:
@@ -96,6 +98,25 @@ registered another person's address first. The owner can set a password again un
 
 GitHub turns off scheduled workflows after 60 days without commits. The app stays correct without them,
 since each user's target is worked out on their first visit of the week; only the Monday run goes missing.
+
+## Turn on push reminders
+
+Free: browsers' push services charge nothing.
+
+1. On your own machine, generate a key pair (Node.js needed; nothing is uploaded):
+
+   ```powershell
+   npx web-push generate-vapid-keys
+   ```
+
+2. In Render, set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to the two values. Never paste the private key into
+   a chat, an issue or a commit. Save; Render redeploys.
+3. Reminders are sent by the scheduled jobs (`reminders` at 08:00, 13:00 and 19:30 IST), so `JOB_TOKEN` must be
+   set too (see Scheduled jobs).
+4. On the site, Me > Reminders > Turn on reminders, then Send a test. On iPhone this works only after adding
+   Smarty to the home screen.
+
+Changing the key pair invalidates every existing subscription: people turn reminders on again.
 
 ## Read the logs
 

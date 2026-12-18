@@ -33,6 +33,7 @@ from app.routers import (
     log,
     me,
     planner,
+    push,
     training,
     weights,
 )
@@ -154,6 +155,7 @@ for module in (
     activity,
     planner,
     jobs,
+    push,
     client_errors,
 ):
     app.include_router(module.router)

@@ -21,6 +21,8 @@ import type {
   ExerciseRating,
   TrainingProfile,
   TrainingProfileIn,
+  PushConfig,
+  ReminderPrefs,
   TrainingProgram,
   WorkoutLog,
   ExerciseInfo,
@@ -282,6 +284,13 @@ export const api = {
   changePassword: (body: { current_password: string; new_password: string }) =>
     request<TokenOut>('PUT', '/api/me/password', body),
   signOutEverywhere: () => request<TokenOut>('POST', '/api/me/sessions/revoke'),
+
+  pushConfig: () => request<PushConfig>('GET', '/api/push/config', undefined, { cache: false }),
+  pushSubscribe: (sub: PushSubscriptionJSON) => request<void>('PUT', '/api/push/subscription', sub),
+  pushUnsubscribe: (endpoint: string) =>
+    request<void>('DELETE', `/api/push/subscription?endpoint=${encodeURIComponent(endpoint)}`),
+  pushPrefs: (prefs: ReminderPrefs) => request<ReminderPrefs>('PUT', '/api/push/prefs', prefs),
+  pushTest: () => request<{ sent: number }>('POST', '/api/push/test'),
 
   today: () => request<TodayView>('GET', `/api/today?today=${localToday()}`),
   coach: () => request<Coach>('GET', `/api/coach?today=${localToday()}`),

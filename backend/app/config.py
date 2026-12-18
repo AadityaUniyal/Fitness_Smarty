@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     jwt_secret: str = DEV_SECRET
     # OAuth client id for "Sign in with Google" (public, not a secret). Empty hides the button.
     google_client_id: str = ""
+    # Web push reminders. Generate a key pair on your own machine (npx web-push generate-vapid-keys); the private
+    # key is a secret. Both empty turns reminders off. The subject defaults to the site's address.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""
     access_token_minutes: int = 60 * 24 * 7
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     foods_path: Path = BACKEND_DIR / "nutrition_data" / "generated" / "foods.json"

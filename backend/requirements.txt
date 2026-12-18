@@ -12,3 +12,4 @@ numpy>=2.0
 psycopg[binary]>=3.2
 google-auth>=2.35
 requests>=2.32
+pywebpush>=2.0

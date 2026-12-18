@@ -5,7 +5,7 @@
 //   other same-origin  stale-while-revalidate (icon, manifest)
 // API calls go to another origin and are never touched here: the app caches reads itself and queues
 // writes in an IndexedDB outbox. Bump VERSION to drop every old cache on the next activation.
-const VERSION = 'smarty-v4';
+const VERSION = 'smarty-v5';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg'];
 const MAX_ASSETS = 60;
 const NAV_TIMEOUT_MS = 4000;
@@ -95,4 +95,38 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(networkFirstPage(request));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request));
   else event.respondWith(staleWhileRevalidate(request));
+});
+
+// Push reminders (backend app/services/reminders.py). The payload is {title, body, url, tag}; a tag replaces an
+// older reminder of the same kind instead of stacking them.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Smarty', {
+      body: data.body || '',
+      tag: data.tag || 'smarty',
+      icon: '/favicon.svg',
+      badge: '/favicon.svg',
+      data: { url: data.url || '/' },
+    }),
+  );
+});
+
+// Open (or focus) Smarty at the reminder's page. Only same-origin paths are followed.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const path = String(event.notification.data?.url || '/');
+  const url = new URL(path.startsWith('/') ? path : '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const open = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) return open.focus().then((w) => w.navigate(url));
+      return self.clients.openWindow(url);
+    }),
+  );
 });

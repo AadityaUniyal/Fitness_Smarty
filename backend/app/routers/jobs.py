@@ -22,6 +22,7 @@ from app.models import Goal, JobRun, User
 from app.ratelimit import remove_idle_buckets
 from app.services.coach_service import target_for_week, week_start
 from app.services.demo_service import remove_expired_demo_users
+from app.services.reminders import push_enabled, run_slot
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 logger = logging.getLogger("smarty.jobs")
@@ -29,7 +30,7 @@ logger = logging.getLogger("smarty.jobs")
 # Most users are in India, so job periods follow IST; anyone elsewhere still gets their week on first request.
 JOB_TZ = ZoneInfo("Asia/Kolkata")
 STALE_AFTER = timedelta(minutes=30)
-JOBS = ("weekly-replan", "cleanup")
+JOBS = ("weekly-replan", "cleanup", "reminders")
 
 
 def _check_token(x_job_token: str | None = Header(default=None)) -> None:
@@ -44,8 +45,17 @@ def job_today() -> date:
     return datetime.now(JOB_TZ).date()
 
 
+def reminder_slot(hour: int) -> str:
+    """The reminder slot an IST hour belongs to: morning before 11, lunch before 16, evening after."""
+    return "morning" if hour < 11 else ("lunch" if hour < 16 else "evening")
+
+
 def _period(job: str, today: date) -> str:
-    return week_start(today).isoformat() if job == "weekly-replan" else today.isoformat()
+    if job == "weekly-replan":
+        return week_start(today).isoformat()
+    if job == "reminders":
+        return f"{today.isoformat()}-{reminder_slot(datetime.now(JOB_TZ).hour)}"
+    return today.isoformat()
 
 
 def _start(db: Session, job: str, period: str) -> JobRun | None:
@@ -98,6 +108,12 @@ def run_job(name: str, db: Session = Depends(get_db)):
         if name == "weekly-replan":
             done, failed = weekly_replan(db, today)
             run.processed, run.detail = done, f"{failed} failed" if failed else None
+        elif name == "reminders":
+            if not push_enabled():
+                run.detail = "push not configured"
+            else:
+                reminded, failed = run_slot(db, today, reminder_slot(datetime.now(JOB_TZ).hour))
+                run.processed, run.detail = reminded, f"{failed} failed" if failed else None
         else:
             remove_expired_demo_users(db)
             remove_idle_buckets(db)

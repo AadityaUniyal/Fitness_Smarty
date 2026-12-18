@@ -48,6 +48,16 @@ The previous version of this project (v1) is kept on the
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
   plain-English explanation and a confidence level.
+- **Diet and training adjust each other:** training days get up to 10% more calories as carbs and rest days give
+  it back, so the week's total is unchanged to the gram (switch it off in Train). **Live workout mode** walks through
+  a session set by set with a rest timer, keeps the screen on, adjusts the next set's load from how many reps you
+  had left, survives a reload or going offline, and ends with a summary and any new bests.
+- **Plateau check:** a change-point test on the last six weeks of weigh-ins says when weight loss has really
+  stalled rather than being hidden by water, how sure it is, and what to check. It never cuts calories on top of
+  the weekly re-plan. On 1,000 held-out simulated people it caught 30% of stalls within 3 weeks against 26% for a
+  fixed rule at about 10% false alarms: better, narrowly, and still slow, because water noise is large.
+- **Reminders (push notifications):** at most two a day, only for habits you already have (weighing in,
+  logging, training) and only while still undone. Off until the server has push keys.
 - **Works offline:** meals logged without a connection are queued on the device and synced exactly once when
   the connection returns; the app itself opens offline (service worker + web app manifest).
 - **Sakhi, a section for adult women:** its own look, behind a women-only 18+ check on the server. It shows
@@ -201,6 +211,23 @@ points for v3 against 3.87 for a BMI formula alone, and 0.73 for people who add 
 the gap to the weight-only re-planner (3 points) was not tested; and for muscular and fit looks v3 leans people out
 first, so their lean mass falls slightly (−0.6 kg) where the current coach gains some. Full results:
 [roadmap_eval_heldout.md](backend/eval/results/roadmap_eval_heldout.md).
+
+### Plateau detection (simulation, 1,000 fresh held-out people)
+
+Protocol written first ([PLATEAU_PROTOCOL.md](backend/eval/PLATEAU_PROTOCOL.md)). Half the simulated people keep
+losing (with a gradual slowdown), half stall from a random day; water noise, spikes and monthly water cycles are
+added, and people weigh in daily, three times a week or weekly. Each method's one threshold was set on development
+seeds for 10% false alarms, then the held-out seeds were run once.
+
+| Method | Stalls caught within 21 days | False alarms (steady losers) | Median delay |
+|---|---|---|---|
+| Fixed rule: trend weight fell less than a set amount in 14 days | 26.1% | 9.9% | 26 days |
+| **Change point: two-piece line, probability the recent slope is flat** | **30.2%** | 10.5% | 24 days |
+
+Difference +4.1 points (95% CI +0.2 to +8.0; McNemar p = 0.054), so it passed the pre-registered rule, narrowly.
+**Limits:** both are slow and miss most stalls within three weeks; the change point almost never decides for weekly
+weighers (4%), since it needs four readings after the bend. Full results:
+[plateau_eval_heldout.md](backend/eval/results/plateau_eval_heldout.md).
 
 ### Adaptive coach (simulation, 500 fresh held-out users)
 

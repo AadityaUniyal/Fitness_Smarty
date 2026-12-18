@@ -12,10 +12,13 @@ on:
   schedule:
     - cron: '0 19 * * 0' # Sundays 19:00 UTC = Monday 00:30 IST: weekly re-plan
     - cron: '30 21 * * *' # daily 21:30 UTC = 03:00 IST: cleanup
+    - cron: '30 2 * * *' # 02:30 UTC = 08:00 IST: morning reminders
+    - cron: '30 7 * * *' # 07:30 UTC = 13:00 IST: lunch reminders
+    - cron: '0 14 * * *' # 14:00 UTC = 19:30 IST: evening reminders
   workflow_dispatch:
     inputs:
       job:
-        description: 'weekly-replan or cleanup'
+        description: 'weekly-replan, cleanup or reminders'
         required: true
         default: weekly-replan
 
@@ -39,6 +42,8 @@ jobs:
             echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 19 * * 0" ]; then
             echo "job=weekly-replan" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" != "30 21 * * *" ]; then
+            echo "job=reminders" >> "$GITHUB_OUTPUT"
           else
             echo "job=cleanup" >> "$GITHUB_OUTPUT"
           fi

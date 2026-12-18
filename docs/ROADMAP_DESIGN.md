@@ -478,6 +478,10 @@ Each step is its own commit, tested, pushed, and checked on the live site.
 * **Plateau detection is for weight only.** Lighter-week suggestions would build on the same signals as the
   fatigue readout, which failed its own test, so they wait for a better simulator. The weight detector shipped by
   its protocol's rule, narrowly: `eval/results/plateau_eval_heldout.md`.
+* **Reminder times are the three fixed slots, not learned per person.** Instead of learning each person's hours,
+  a reminder is only sent for a habit the person already shows (weigh-ins on 3 of the last 14 days, logging on 3 of
+  the last 7, a session in the last 14) and only while it is still undone. Learning hours would need log
+  timestamps for weigh-ins, which Smarty doesn't store.
 
 ## 9. Risks
 

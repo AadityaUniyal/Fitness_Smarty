@@ -58,6 +58,10 @@ class User(Base):
     life_stage_date: Mapped[date | None] = mapped_column(Date)
     # Opt-in coarse weekly flag for water retention; never stores period dates.
     share_luteal_flag: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Which push reminders to send (app.services.reminders); each is only sent for a habit the person already has.
+    remind_weigh_in: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    remind_meals: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    remind_workout: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     late_luteal_week: Mapped[date | None] = mapped_column(Date)
 
     @property
@@ -406,3 +410,31 @@ class JobRun(Base):
     detail: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PushSubscription(Base):
+    """A browser's Web Push endpoint for one user (several devices = several rows)."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PushLog(Base):
+    """One reminder sent: at most one per (user, day, slot), and at most two a day."""
+
+    __tablename__ = "push_log"
+    __table_args__ = (UniqueConstraint("user_id", "day", "slot", name="uq_push_log_user_day_slot"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    slot: Mapped[str] = mapped_column(String(10))
+    kind: Mapped[str] = mapped_column(String(10))
+    sent: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -728,3 +728,16 @@ export interface Measurement extends Tape {
   measured_on: string;
   body_fat: number | null;
 }
+
+export interface ReminderPrefs {
+  weigh_in: boolean;
+  meals: boolean;
+  workout: boolean;
+}
+
+export interface PushConfig {
+  /** Null when the server has no VAPID keys: reminders are hidden. */
+  public_key: string | null;
+  devices: number;
+  prefs: ReminderPrefs;
+}
