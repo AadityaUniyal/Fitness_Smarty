@@ -7,6 +7,7 @@ import { ErrorBoundary } from './components/ui';
 import { WakeBanner } from './components/WakeBanner';
 import { AuthProvider } from './lib/auth';
 import { installErrorReporting } from './lib/report';
+import { serviceWorkerUrl } from './lib/trustedTypes';
 import './index.css';
 
 enableMotion();
@@ -14,7 +15,7 @@ installErrorReporting();
 
 if ('serviceWorker' in navigator) {
   if (import.meta.env.PROD) {
-    window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js'));
+    window.addEventListener('load', () => void navigator.serviceWorker.register(serviceWorkerUrl('/sw.js')));
   } else {
     // A worker left over from a production preview would serve stale modules to the dev server.
     void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
