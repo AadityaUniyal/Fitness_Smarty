@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, ButtonLink, Card, cx, ErrorState, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { localToday } from '@/lib/dates';
+import { setsQueue } from '@/lib/setsQueue';
 import type { TrainingProgram } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 import {
@@ -93,22 +94,41 @@ function Live({ initial }: { initial: LiveWorkout }) {
     if (!sets.length) return;
     setW((cur) => setSave(cur, ex, 'saving'));
     try {
-      await api.saveSets(x.key, sets);
-      setW((cur) => setSave(cur, ex, 'saved'));
+      // Kept on the device first; the save carries the workout's own day, so a late send still lands on it.
+      const body = {
+        performed_on: latest.current.date,
+        exercise_key: x.key,
+        sets,
+        recorded_at: new Date().toISOString(),
+      };
+      const result = await setsQueue.submit(body);
+      // A set finished while this was sending is not in it: leave the exercise to be saved again.
+      setW((cur) =>
+        setsToSave(cur.exercises[ex]).length === sets.length
+          ? setSave(cur, ex, result === 'queued' ? 'pending' : 'saved')
+          : cur,
+      );
     } catch {
-      setW((cur) => setSave(cur, ex, 'pending')); // offline or the server is asleep: retried below
+      setW((cur) => setSave(cur, ex, 'idle')); // the server refused these sets; they can be corrected and saved again
     }
   }, []);
 
-  // Send anything that failed when the connection comes back.
-  useEffect(() => {
-    const retry = () =>
-      latest.current.exercises.forEach((x, i) => {
-        if (x.save === 'pending') void save(i);
-      });
-    window.addEventListener('online', retry);
-    return () => window.removeEventListener('online', retry);
-  }, [save]);
+  // The queue sends waiting saves when the connection comes back; tick them off as they leave it.
+  useEffect(
+    () =>
+      setsQueue.onChange((pending) => {
+        const waiting = new Set(
+          pending.filter((p) => p.body.performed_on === latest.current.date).map((p) => p.body.exercise_key),
+        );
+        setW((cur) => ({
+          ...cur,
+          exercises: cur.exercises.map((e) =>
+            e.save === 'pending' && !waiting.has(e.key) ? { ...e, save: 'saved' } : e,
+          ),
+        }));
+      }),
+    [],
+  );
 
   // Rest over: buzz once and clear the timer.
   useEffect(() => {
@@ -136,7 +156,7 @@ function Live({ initial }: { initial: LiveWorkout }) {
     return (
       <SummaryView
         w={w}
-        onRetry={() => w.exercises.forEach((x, i) => x.save === 'pending' && void save(i))}
+        onRetry={() => void setsQueue.flush()}
         onClose={() => {
           saveLocal(null);
           navigate('/train');
@@ -268,7 +288,7 @@ function Live({ initial }: { initial: LiveWorkout }) {
                 >
                   <span className="font-semibold">{e.name}</span>
                   <span className="flex items-center gap-2 text-sm tabular-nums">
-                    {e.save === 'pending' && <Badge tone="sun">not saved yet</Badge>}
+                    {e.save === 'pending' && <Badge tone="sun">waiting to sync</Badge>}
                     {e.save === 'saved' && <Check className="size-4 text-lime" aria-label="saved" />}
                     {n}/{e.sets.length}
                   </span>
@@ -392,10 +412,10 @@ function SummaryView({
         </Card>
       )}
       {s.unsaved > 0 && (
-        <Card title="Not saved yet" tone="pink">
+        <Card title="Waiting to sync" tone="sun">
           <p className="text-[15px]">
-            {s.unsaved} exercise{s.unsaved === 1 ? '' : 's'} couldn’t be saved, probably because you are offline. They
-            are kept on this phone and sent when you are back online.
+            {s.unsaved} exercise{s.unsaved === 1 ? '' : 's'} couldn’t reach the server yet, probably because you are
+            offline. They are safe on this phone and go out by themselves the next time Smarty is open and online.
           </p>
           <Button size="sm" className="mt-3" onClick={onRetry} loading={saving}>
             Try again now
@@ -403,7 +423,7 @@ function SummaryView({
         </Card>
       )}
       <div className="flex flex-wrap gap-3">
-        <Button size="lg" onClick={onClose} disabled={s.unsaved > 0 || saving}>
+        <Button size="lg" onClick={onClose} disabled={saving}>
           Done
         </Button>
         <Button variant="secondary" size="lg" onClick={onResume}>

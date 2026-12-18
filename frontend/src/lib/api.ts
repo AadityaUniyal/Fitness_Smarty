@@ -315,7 +315,7 @@ export const api = {
   day: (date: string) => request<Day>('GET', `/api/log/day?date=${date}`),
   summary: (days: number) => request<DailyTotal[]>('GET', `/api/log/summary?days=${days}&today=${localToday()}`),
   updateEntry: (id: number, grams: number, portion_text?: string) =>
-    request<LogEntry>('PATCH', `/api/log/${id}`, { grams, portion_text }),
+    request<LogEntry>('PATCH', `/api/log/${id}`, { grams, portion_text, recorded_at: new Date().toISOString() }),
   deleteEntry: (id: number) => request<void>('DELETE', `/api/log/${id}`),
 
   saveWeight: (measured_on: string, weight_kg: number) =>
@@ -350,12 +350,13 @@ export const api = {
     request<TrainingProfile>('PUT', `/api/training/profile?today=${localToday()}`, body),
   deleteTraining: () => request<void>('DELETE', '/api/training/profile'),
   program: () => request<TrainingProgram>('GET', `/api/training/program?today=${localToday()}`),
-  saveSets: (exercise_key: string, sets: WorkoutSetIn[]) =>
-    request<{ saved: number }>('PUT', '/api/training/sets', {
-      performed_on: localToday(),
-      exercise_key,
-      sets,
-    }),
+  /** `recorded_at` orders saves from several devices: the server keeps the newest and refuses older ones (409). */
+  saveSets: (
+    exercise_key: string,
+    sets: WorkoutSetIn[],
+    performed_on: string = localToday(),
+    recorded_at: string = new Date().toISOString(),
+  ) => request<{ saved: number }>('PUT', '/api/training/sets', { performed_on, exercise_key, sets, recorded_at }),
   swapExercise: (slot: string, exercise_key: string | null) =>
     request<{ swaps: Record<string, string> }>('PUT', '/api/training/swap', {
       slot,

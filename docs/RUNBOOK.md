@@ -118,6 +118,23 @@ Free: browsers' push services charge nothing.
 
 Changing the key pair invalidates every existing subscription: people turn reminders on again.
 
+## Offline saves and two devices
+
+What happens when someone logs without a connection, or uses Smarty on two phones:
+
+| Write | Kept on the device in | Rule when it reaches the server |
+|---|---|---|
+| Add a meal | IndexedDB `smarty` / `outbox` | Never conflicts. Each meal has a client id; the server stores a (user, client id) pair once, so a retry cannot log it twice. |
+| Save an exercise's sets (live workout) | IndexedDB `smarty-sets` / `sets`, one per person, day and exercise | The save carries the workout's own day and when it was recorded. The newest recorded save wins, whatever order saves arrive in; an older one gets 409 with the stored sets and is dropped from the queue. Clearing an exercise counts as a save. |
+| Change an entry's amount | not queued (needs a connection) | Carries when it was made; an edit older than the entry's last change gets 409 with the stored entry. |
+| Delete an entry | not queued | A delete wins: a later edit of a deleted entry gets 404. |
+
+Times come from device clocks, which can be wrong. A time in the future counts as the server's now, so a phone
+set ahead cannot lock out later edits; a phone set far behind can lose to an older edit from a phone with the right
+time. Writes without a time count as made when they arrive. Code: `backend/app/versions.py`,
+`frontend/src/lib/outbox.ts`, `frontend/src/lib/setsQueue.ts`. Queued saves are sent when Smarty opens signed in,
+when the browser comes back online, and on a timer; deleting the account clears them.
+
 ## Read the logs
 
 Render > `smarty-api` > Logs. Useful searches:

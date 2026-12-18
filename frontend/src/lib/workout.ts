@@ -170,7 +170,8 @@ export function completeSet(
     note = `That felt easy: try ${reps} reps next.`;
     sets = sets.map((s) => (s.done ? s : { ...s, reps }));
   }
-  const updated: LiveExercise = { ...x, sets, note };
+  // A new set on an exercise saved earlier (resumed after Finish, or logged earlier today) must be saved again.
+  const updated: LiveExercise = { ...x, sets, note, save: 'idle' };
   const exercises = w.exercises.map((e, i) => (i === w.ex ? updated : e));
   const exerciseDone = sets.every((s) => s.done);
   const next = firstOpen(exercises, exerciseDone ? w.ex + 1 : w.ex);

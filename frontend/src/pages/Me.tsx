@@ -10,6 +10,7 @@ import { useAuth, useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
 import { kg } from '@/lib/format';
 import { outbox } from '@/lib/outbox';
+import { setsQueue } from '@/lib/setsQueue';
 import { usePendingMeals } from '@/lib/sync';
 import { useAsync } from '@/lib/useAsync';
 
@@ -158,6 +159,7 @@ function DataCard() {
     try {
       await api.deleteAccount();
       await outbox.discardAll();
+      await setsQueue.discardAll();
       signOut();
       navigate('/');
     } catch (err) {

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, clearCache, messageOf, setUnauthorizedHandler, tokenStore } from './api';
 import { outbox } from './outbox';
+import { setsQueue } from './setsQueue';
 import { clearRecents } from './recents';
 import type { User } from './types';
 
@@ -53,7 +54,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [signOut]);
 
   // Queued meals are only sent with the token of the person who logged them.
-  useEffect(() => outbox.setUser(status === 'signedIn' && user ? user.id : null), [status, user?.id]);
+  useEffect(() => {
+    const id = status === 'signedIn' && user ? user.id : null;
+    outbox.setUser(id);
+    setsQueue.setUser(id);
+  }, [status, user?.id]);
 
   useEffect(() => {
     setUnauthorizedHandler(signOut);

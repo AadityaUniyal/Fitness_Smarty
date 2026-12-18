@@ -8,6 +8,7 @@ import {
   loadLocal,
   nextLoad,
   saveLocal,
+  setSave,
   setsToSave,
   startWorkout,
   summarise,
@@ -109,6 +110,13 @@ describe('live workout', () => {
     w = addSet(w);
     expect(w.exercises[1].sets).toHaveLength(4);
     expect(w.set).toBe(3);
+  });
+
+  it('a set done after an exercise was saved makes it unsaved again', () => {
+    let w = startWorkout(session([exercise()]), '2026-12-18');
+    w = setSave(w, 0, 'saved');
+    w = completeSet(w, T0).workout;
+    expect(w.exercises[0].save).toBe('idle');
   });
 
   it('summarises volume, calories and new records', () => {

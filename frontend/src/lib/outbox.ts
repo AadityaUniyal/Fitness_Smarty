@@ -17,15 +17,15 @@ export interface PendingMeal {
   totals?: Nutrients;
 }
 
-/** Where queued meals live. IndexedDB in the browser; an in-memory map in tests. */
-export interface OutboxStore {
-  all(): Promise<PendingMeal[]>;
-  put(meal: PendingMeal): Promise<void>;
+/** Where queued writes live. IndexedDB in the browser; an in-memory map in tests. */
+export interface OutboxStore<T extends { client_id: string } = PendingMeal> {
+  all(): Promise<T[]>;
+  put(item: T): Promise<void>;
   remove(clientId: string): Promise<void>;
 }
 
-export function memoryStore(): OutboxStore {
-  const items = new Map<string, PendingMeal>();
+export function memoryStore<T extends { client_id: string } = PendingMeal>(): OutboxStore<T> {
+  const items = new Map<string, T>();
   return {
     all: async () => [...items.values()],
     put: async (meal) => void items.set(meal.client_id, meal),
@@ -33,7 +33,10 @@ export function memoryStore(): OutboxStore {
   };
 }
 
-export function indexedDbStore(name = 'smarty', storeName = 'outbox'): OutboxStore {
+export function indexedDbStore<T extends { client_id: string } = PendingMeal>(
+  name = 'smarty',
+  storeName = 'outbox',
+): OutboxStore<T> {
   let db: Promise<IDBDatabase> | null = null;
   const open = () =>
     (db ??= new Promise((resolve, reject) => {
@@ -52,7 +55,7 @@ export function indexedDbStore(name = 'smarty', storeName = 'outbox'): OutboxSto
         }),
     );
   return {
-    all: () => run<PendingMeal[]>('readonly', (s) => s.getAll() as IDBRequest<PendingMeal[]>),
+    all: () => run<T[]>('readonly', (s) => s.getAll() as IDBRequest<T[]>),
     put: (meal) => run('readwrite', (s) => s.put(meal)).then(() => undefined),
     remove: (id) => run('readwrite', (s) => s.delete(id)).then(() => undefined),
   };
@@ -68,11 +71,11 @@ export function newClientId(): string {
 }
 
 /** 0 = network unreachable; 408/429/5xx = the server may succeed later. */
-const isRetryable = (e: unknown) =>
+export const isRetryable = (e: unknown) =>
   e instanceof ApiError && (e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500);
 
 /** 401: the login expired. The meal is fine; keep it until this person signs in again. */
-const needsSignIn = (e: unknown) => e instanceof ApiError && e.status === 401;
+export const needsSignIn = (e: unknown) => e instanceof ApiError && e.status === 401;
 
 export type SubmitResult = 'synced' | 'queued';
 
