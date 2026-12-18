@@ -151,6 +151,7 @@ export function Onboarding() {
       <div className="mx-auto max-w-xl px-4 py-8">
         <div className="mb-6 flex items-center justify-between">
           <Logo />
+          {/* Plain sign-out: nothing can be waiting to send yet, as food and workouts open only after set-up. */}
           <button type="button" onClick={signOut} className="text-sm font-bold underline underline-offset-2">
             Sign out
           </button>

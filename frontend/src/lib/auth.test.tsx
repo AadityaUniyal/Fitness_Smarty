@@ -2,14 +2,19 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, tokenStore } from './api';
 
-const mocks = vi.hoisted(() => ({ me: vi.fn(), logout: vi.fn(), renew: vi.fn() }));
+const mocks = vi.hoisted(() => ({ me: vi.fn(), logout: vi.fn(), renew: vi.fn(), addToLog: vi.fn() }));
 
 vi.mock('./api', async (importOriginal) => {
   const real = await importOriginal<typeof import('./api')>();
-  return { ...real, api: { ...real.api, me: mocks.me, logout: mocks.logout }, renewSessionIfOld: mocks.renew };
+  return {
+    ...real,
+    api: { ...real.api, me: mocks.me, logout: mocks.logout, addToLog: mocks.addToLog },
+    renewSessionIfOld: mocks.renew,
+  };
 });
 
 const { AuthProvider, useAuth } = await import('./auth');
+const { outbox } = await import('./outbox');
 
 function Probe() {
   const { status, signOut } = useAuth();
@@ -86,5 +91,25 @@ describe('AuthProvider', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(mocks.renew).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps meals waiting on the device when the session has expired, without asking about them', async () => {
+    const expired = new ApiError(401, 'Session expired, please sign in again');
+    mocks.addToLog.mockRejectedValue(expired);
+    outbox.setUser(7);
+    await outbox.submit({ eaten_on: '2026-12-19', meal: 'lunch', items: [{ food_code: 'T1', grams: 80 }] }, 'Lunch');
+    outbox.setUser(null);
+    mocks.me.mockRejectedValue(expired);
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    );
+
+    await screen.findByText('status: signedOut');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    outbox.setUser(7); // the same person signs in again: the meal is still there to send
+    expect(await outbox.pending()).toHaveLength(1);
+    await outbox.discardAll();
   });
 });

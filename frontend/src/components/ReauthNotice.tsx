@@ -29,6 +29,8 @@ export function ReauthNotice({ message }: { message: string }) {
   const { pathname } = useLocation();
 
   function signInAgain() {
+    // No question about unsent saves: the same person comes straight back, and the saves wait for them (they are
+    // kept for their account and sent once they are signed in again).
     signOut();
     const state: ReauthState = { returnTo: pathname, reauth: true };
     navigate('/login', { state });

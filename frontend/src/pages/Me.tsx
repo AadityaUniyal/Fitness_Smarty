@@ -4,6 +4,7 @@ import { ProfileForm } from '@/components/ProfileForm';
 import { ReauthNotice } from '@/components/ReauthNotice';
 import { RemindersCard } from '@/components/RemindersCard';
 import { SessionsCard } from '@/components/SessionsCard';
+import { useSignOut } from '@/components/SignOut';
 import { Button, ButtonLink, Card, ErrorState, InlineError, Input, PageHeader, Spinner } from '@/components/ui';
 import { canOpenSakhi } from '@/her/eligibility';
 import { api, messageOf, needsRecentSignIn } from '@/lib/api';
@@ -17,7 +18,8 @@ import { useAsync } from '@/lib/useAsync';
 
 export function MePage() {
   const user = useUser();
-  const { setUser, signOut } = useAuth();
+  const { setUser } = useAuth();
+  const { requestSignOut, signOutDialog } = useSignOut();
   const today = useAsync(api.today);
   const pending = usePendingMeals();
   const last = today.data?.latest_weight ?? null;
@@ -82,14 +84,15 @@ export function MePage() {
             <p className="text-[15px] text-fg">{user.is_demo ? 'Demo account (deleted after 24 hours)' : user.email}</p>
             {pending.length > 0 && (
               <p className="mt-3 rounded-xl border border-line bg-sun-soft px-3 py-2 text-sm font-semibold">
-                {pending.length === 1 ? '1 meal hasn’t' : `${pending.length} meals haven’t`} reached the server yet. If
-                you sign out now, {pending.length === 1 ? 'it stays' : 'they stay'} on this device and will be sent the
-                next time you sign in here.
+                {pending.length === 1 ? '1 meal hasn’t' : `${pending.length} meals haven’t`} reached the server yet.
+                When you sign out, you can send {pending.length === 1 ? 'it' : 'them'} first or discard{' '}
+                {pending.length === 1 ? 'it' : 'them'}.
               </p>
             )}
-            <Button variant="secondary" className="mt-4" onClick={signOut}>
+            <Button variant="secondary" className="mt-4" onClick={requestSignOut}>
               Sign out
             </Button>
+            {signOutDialog}
             {!user.is_demo && (
               <p className="mt-2 text-sm text-muted">
                 Signing out ends this session on the server too. If you are offline, this device is signed out at once
@@ -169,7 +172,7 @@ function DataCard() {
       await api.deleteAccount();
       await outbox.discardAll();
       await setsQueue.discardAll();
-      signOut();
+      signOut(); // no question about unsent saves: they were just discarded
       navigate('/');
     } catch (err) {
       if (needsRecentSignIn(err)) setReauth(messageOf(err));
