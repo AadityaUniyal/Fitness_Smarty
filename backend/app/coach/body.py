@@ -271,12 +271,15 @@ class BodyFilter:
         weight: float | None = None,
         body_fat: float | None = None,
         training: float = 0.0,
+        intake_sd: float | None = None,
     ) -> None:
-        """Move the state through ``self.day`` (eating ``intake`` by the log), then use that day's observations."""
+        """Move the state through ``self.day`` (eating ``intake`` by the log), then use that day's observations.
+        ``intake_sd`` is the logged day's own spread in kcal; without it the day counts as accurate to
+        LOGGED_INTAKE_REL_SD."""
         if intake is not None:
             self.logged_days += 1
             self._recent_intake.append((self.day, intake))
-            energy_sd = LOGGED_INTAKE_REL_SD * intake
+            energy_sd = LOGGED_INTAKE_REL_SD * intake if intake_sd is None else intake_sd
             eaten = intake
         else:
             cutoff = self.day - timedelta(days=IMPUTE_WINDOW_DAYS)
@@ -384,13 +387,15 @@ def estimate_body(
     start_body_fat: float | None = None,
     start_body_fat_sd: float = START_BF_SD,
     experience: str = "beginner",
+    intake_sds: Mapping[date, float] | None = None,
 ) -> BodyEstimate:
     """Run the filter from ``start`` through ``as_of`` (inclusive) over a person's logs."""
     f = BodyFilter(profile, start, start_weight, start_body_fat, start_body_fat_sd, experience)
     readings = body_fat_readings or {}
     training = training or {}
+    sds = intake_sds or {}
     day = start
     while day <= as_of:
-        f.advance(intakes.get(day), weights.get(day), readings.get(day), training.get(day, 0.0))
+        f.advance(intakes.get(day), weights.get(day), readings.get(day), training.get(day, 0.0), sds.get(day))
         day += timedelta(days=1)
     return f.estimate()
