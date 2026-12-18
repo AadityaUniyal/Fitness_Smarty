@@ -747,6 +747,13 @@ class MealPlanIn(BaseModel):
         return v or None
 
 
+class WeekPlanIn(BaseModel):
+    veg: bool = False
+    budget: int | None = Field(default=None, ge=100, le=50_000, description="Rupees for the whole week")
+    # Mess mode: a menu per weekday (0 = Monday), as remembered on the device; days without one plan freely.
+    menus: dict[Annotated[int, Field(ge=0, le=6)], MealPlanIn] | None = None
+
+
 class PlanSwapIn(BaseModel):
     meal: Meal
     code: str = Field(min_length=1, max_length=40)
@@ -765,6 +772,7 @@ class PlanItemOut(BaseModel):
     fat_g: float
     familiar: bool
     addon: bool = False
+    price: float = 0.0  # rupees, from the developer's price estimates (app/planner/prices.py)
 
 
 class PlanTargetsOut(BaseModel):
@@ -784,6 +792,16 @@ class MealPlanOut(BaseModel):
     items: list[PlanItemOut]
     meets_target: bool
     notes: list[str]
+    cost: float = 0.0
+
+
+class WeekPlanOut(BaseModel):
+    start: date
+    method: str
+    days: list[MealPlanOut]
+    cost: float
+    budget: int | None = None
+    distinct_foods: int
 
 
 class AdherenceDayOut(BaseModel):

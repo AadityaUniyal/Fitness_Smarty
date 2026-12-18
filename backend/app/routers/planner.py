@@ -1,6 +1,6 @@
 """Daily meal planner: propose a day of meals for the coach's target, and measure how closely it was followed."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -11,9 +11,9 @@ from app.db import get_db
 from app.models import MealPlan, User
 from app.nutrition.catalog import get_catalog
 from app.planner.optimise import Targets, meets_target
-from app.planner.service import MenuError, adherence, make_plan, swap_in_plan
+from app.planner.service import MenuError, adherence, make_plan, make_week, record_swap, swap_in_plan
 from app.routers.dates import client_today
-from app.schemas import AdherenceOut, MealPlanIn, MealPlanOut, PlanSwapIn
+from app.schemas import AdherenceOut, MealPlanIn, MealPlanOut, PlanSwapIn, WeekPlanIn, WeekPlanOut
 
 router = APIRouter(prefix="/api/plan", tags=["planner"])
 
@@ -78,6 +78,7 @@ def plan_out(row: MealPlan) -> dict:
         "items": row.items,
         "meets_target": ok,
         "notes": notes,
+        "cost": round(sum(i.get("price", 0.0) for i in row.items)),
     }
 
 
@@ -122,7 +123,67 @@ def swap_dish(
     swapped = swap_in_plan(db, user, row, body.meal, body.code)
     if swapped is None:
         raise HTTPException(422, "Nothing else fits this meal")
+    if not user.is_demo:
+        record_swap(db, user, body.code)  # the planner learns which dishes this person drops
+        db.commit()
     return plan_out(swapped)
+
+
+def week_out(rows: list[MealPlan], budget: int | None = None) -> dict:
+    days = [plan_out(r) for r in rows]
+    varied = {i["code"] for r in rows for i in r.items}
+    return {
+        "start": rows[0].day,
+        "method": rows[0].method,
+        "days": days,
+        "cost": round(sum(d["cost"] for d in days)),
+        "budget": budget,
+        "distinct_foods": len(varied),
+    }
+
+
+@router.post("/week", response_model=WeekPlanOut)
+def create_week(
+    body: WeekPlanIn,
+    start: date = Query(..., description="First day of the week: today or tomorrow"),
+    today: date = Depends(client_today),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Plan 7 days at once, with variety across the week and an optional budget in rupees. Replaces plans for
+    those days. Can take several seconds on the free server."""
+    _require_onboarded(user)
+    _check_day(start, today)
+    menus = {wd: m.menu for wd, m in (body.menus or {}).items() if m.menu}
+    if menus:
+        catalog = get_catalog()
+        unknown = [c for menu in menus.values() for codes in menu.values() for c in codes if catalog.get(c) is None]
+        if unknown:
+            raise HTTPException(422, f"Unknown food code: {unknown[0]}")
+    try:
+        rows = make_week(db, user, start, body.veg, body.budget, menus or None, today)
+    except MenuError as e:
+        raise HTTPException(422, str(e)) from e
+    if rows is None:
+        raise HTTPException(422, "No plan fits these foods")
+    return week_out(rows, body.budget)
+
+
+@router.get("/week", response_model=WeekPlanOut)
+def get_week(
+    start: date = Query(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The stored plans for the 7 days from ``start`` (404 if none of them is planned)."""
+    rows = db.scalars(
+        select(MealPlan)
+        .where(MealPlan.user_id == user.id, MealPlan.day >= start, MealPlan.day < start + timedelta(days=7))
+        .order_by(MealPlan.day)
+    ).all()
+    if not rows:
+        raise HTTPException(404, "No plans for this week")
+    return week_out(list(rows))
 
 
 @router.get("", response_model=MealPlanOut)

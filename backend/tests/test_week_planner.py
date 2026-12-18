@@ -68,3 +68,65 @@ def test_warm_start_never_makes_a_day_worse():
 def test_no_valid_day_means_no_week():
     empty = Problem(PROBLEM.targets, {**PROBLEM.candidates, LUNCH: (CURD,)})
     assert solve_week([empty] * 7, budget=None) is None
+
+
+def test_week_api_flow_week(client, onboarded, request, monkeypatch):
+    _week_flow(client, onboarded, request, monkeypatch, "week")
+
+
+def test_week_api_flow_day(client, onboarded, request, monkeypatch):
+    _week_flow(client, onboarded, request, monkeypatch, "day")
+
+
+def _week_flow(client, onboarded, request, monkeypatch, method):
+    from app.planner import service
+
+    monkeypatch.setattr(service, "WEEK_METHOD", method)
+    from datetime import date, timedelta
+
+    from app.db import SessionLocal
+    from app.models import FoodPreference, MealPlan, User
+    from tests.test_planner import _history
+
+    today = date.today()
+    _history(client, onboarded, today)
+    r = client.post(f"/api/plan/week?start={today}&today={today}", headers=onboarded, json={"veg": True, "budget": 900})
+    assert r.status_code == 200, r.text
+    week = r.json()
+    assert [d["day"] for d in week["days"]] == [(today + timedelta(days=i)).isoformat() for i in range(7)]
+    assert week["method"] == method
+    assert week["budget"] == 900 and week["cost"] == sum(d["cost"] for d in week["days"])
+    assert all(i["price"] >= 0 for d in week["days"] for i in d["items"])
+    assert client.get(f"/api/plan/week?start={today}", headers=onboarded).json()["days"] == week["days"]
+
+    first = next(i for i in week["days"][1]["items"] if i["meal"] == "lunch" and i["code"])
+    day = week["days"][1]["day"]
+    swap = client.post(f"/api/plan/swap?day={day}", headers=onboarded, json={"meal": "lunch", "code": first["code"]})
+    assert swap.status_code in (200, 422)
+    email = f"{request.node.name[:40]}@example.com"
+    with SessionLocal() as db:
+        uid = db.query(User).filter_by(email=email).one().id
+        if swap.status_code == 200:
+            pref = db.query(FoodPreference).filter_by(user_id=uid, code=first["code"]).one()
+            assert pref.swapped == 1
+        # Planning again a day later counts yesterday's dishes as kept, once.
+        rows_before = db.query(MealPlan).filter_by(user_id=uid, day=today).count()
+        assert rows_before >= 1
+    later = today + timedelta(days=1)
+    again = client.post(f"/api/plan/week?start={later}&today={later}", headers=onboarded, json={"veg": True})
+    assert again.status_code == 200
+    with SessionLocal() as db:
+        today_plan = db.query(MealPlan).filter_by(user_id=uid, day=today).all()
+        assert all(p.learned for p in today_plan)
+        kept = db.query(FoodPreference).filter(FoodPreference.user_id == uid, FoodPreference.kept > 0).count()
+        assert kept >= 1
+
+
+def test_week_api_rejects_far_starts_and_bad_menus(client, onboarded):
+    from datetime import date, timedelta
+
+    today = date.today()
+    far = today + timedelta(days=5)
+    assert client.post(f"/api/plan/week?start={far}&today={today}", headers=onboarded, json={}).status_code == 422
+    bad = {"menus": {"0": {"menu": {"lunch": ["NOPE"]}}}}
+    assert client.post(f"/api/plan/week?start={today}&today={today}", headers=onboarded, json=bad).status_code == 422

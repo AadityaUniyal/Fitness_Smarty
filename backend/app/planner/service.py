@@ -7,19 +7,32 @@ the last 30 days (up to MAX_HISTORY_FOODS per meal, most frequent first, at thei
 
 from __future__ import annotations
 
+import random
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import LogEntry, MealPlan, User
+from app.models import FoodPreference, LogEntry, MealPlan, User
 from app.nutrition.catalog import FoodRecord, get_catalog
 from app.planner.foods import ADDONS, KATORI, MEALS, PLANNABLE, SNACK, guess_role
-from app.planner.optimise import BASE_ROLES, MEAL_ROLES, Candidate, Problem, Targets, solve_planner, swap_dish
+from app.planner.optimise import (
+    BASE_ROLES,
+    MEAL_ROLES,
+    W_REPEAT,
+    Candidate,
+    Problem,
+    Targets,
+    solve_planner,
+    swap_dish,
+)
+from app.planner.prefs import penalties
 from app.planner.prices import price_of
+from app.planner.week import WeekSettings, day_keys, solve_week
 from app.services.coach_service import target_for_week, week_start
 from app.training.service import day_target
 
@@ -243,6 +256,7 @@ def _item(meal: str, c: Candidate, level: float) -> dict:
         "fat_g": round(c.fat * level, 1),
         "familiar": c.familiar,
         "addon": c.addon,
+        "price": round(c.price * level, 1),
     }
 
 
@@ -267,28 +281,146 @@ def make_plan(
     """Plan ``day`` for ``user`` against that week's coach target, store it (replacing any earlier plan for
     the day) and return the stored row. With ``menu`` (meal -> dish codes the mess served) it plans in mess mode.
     Returns None if no valid plan exists for these foods; raises MenuError for an unusable menu."""
-    weekly = target_for_week(db, user, week_start(day))
-    split = day_target(db, user, weekly, day)  # training days get more carbs, rest days fewer
-    if split:
-        targets = Targets(split["calories"], split["protein_g"], split["carbs_g"], split["fat_g"])
-    else:
-        targets = Targets(weekly.calories, weekly.protein_g, weekly.carbs_g, weekly.fat_g)
+    targets = _targets_for(db, user, day)
     problem = _problem(db, user, day, veg, targets, menu)
     plan = solve_planner(problem)
     if plan is None:
         return None
+    row = _store(db, user, day, veg, menu, targets, plan, METHOD)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _targets_for(db: Session, user: User, day: date) -> Targets:
+    weekly = target_for_week(db, user, week_start(day))
+    split = day_target(db, user, weekly, day)  # training days get more carbs, rest days fewer
+    if split:
+        return Targets(split["calories"], split["protein_g"], split["carbs_g"], split["fat_g"])
+    return Targets(weekly.calories, weekly.protein_g, weekly.carbs_g, weekly.fat_g)
+
+
+def _store(db: Session, user: User, day: date, veg: bool, menu, targets: Targets, plan, method: str) -> MealPlan:
     row = db.scalar(select(MealPlan).where(MealPlan.user_id == user.id, MealPlan.day == day))
     if row is None:
         row = MealPlan(user_id=user.id, day=day)
         db.add(row)
     row.veg = veg
-    row.method = METHOD
+    row.method = method
     row.menu = menu or None
+    row.learned = False
     row.targets = {"kcal": targets.kcal, "protein": targets.protein, "carbs": targets.carbs, "fat": targets.fat}
     row.items = _plan_items(plan)
-    db.commit()
-    db.refresh(row)
     return row
+
+
+# ---------------------------------------------------------------------------------------------------------
+# A week at once (eval/WEEK_PLAN_PROTOCOL.md)
+
+WEEK_METHOD = "day"  # until eval/results/week_eval_heldout.md passes the ship rule; "day" chains the daily planner
+WEEK_SETTINGS = WeekSettings(w_var=3.0, w_budget=2.0)  # frozen on dev seeds: eval/results/week_eval_frozen.json
+PREF_METHOD = "none"  # pending eval/results/swap_eval_heldout.md
+W_PREF = 0.0
+
+
+def record_swap(db: Session, user: User, code: str) -> None:
+    pref = _preference(db, user, code)
+    pref.swapped += 1
+
+
+def learn_from_past(db: Session, user: User, today: date) -> int:
+    """Count each dish of every past planned day as kept (swapped dishes are no longer in the plan). Returns the
+    number of days counted. Demo accounts are skipped, like match feedback."""
+    if user.is_demo:
+        return 0
+    rows = db.scalars(
+        select(MealPlan).where(MealPlan.user_id == user.id, MealPlan.day < today, MealPlan.learned.is_(False))
+    ).all()
+    for row in rows:
+        for code in {i["code"] for i in row.items}:
+            _preference(db, user, code).kept += 1
+        row.learned = True
+    return len(rows)
+
+
+def _preference(db: Session, user: User, code: str) -> FoodPreference:
+    pref = db.scalar(select(FoodPreference).where(FoodPreference.user_id == user.id, FoodPreference.code == code))
+    if pref is None:
+        pref = FoodPreference(user_id=user.id, code=code, kept=0, swapped=0)
+        db.add(pref)
+        db.flush()
+    return pref
+
+
+def _pref_penalties(db: Session, user: User, keys: set[str]) -> dict[str, float]:
+    if PREF_METHOD == "none" or W_PREF == 0:
+        return {}
+    counts = {
+        p.code: (p.kept, p.swapped)
+        for p in db.scalars(select(FoodPreference).where(FoodPreference.user_id == user.id)).all()
+    }
+    return penalties(keys, counts, PREF_METHOD, W_PREF, random.Random())
+
+
+def make_week(
+    db: Session,
+    user: User,
+    start: date,
+    veg: bool,
+    budget: float | None = None,
+    menus: dict[int, dict[str, list[str]]] | None = None,
+    today: date | None = None,
+) -> list[MealPlan] | None:
+    """Plan 7 days from ``start`` and store them (replacing earlier plans for those days). ``menus`` maps a
+    weekday (0 = Monday) to that day's mess menu. None if a day has no valid plan; MenuError for a bad menu."""
+    learn_from_past(db, user, today or start)
+    history = _history(db, user, start)
+    foods = get_catalog().foods
+    days = [start + timedelta(days=d) for d in range(7)]
+    problems: list[Problem] = []
+    shared: dict[tuple, Problem] = {}
+    for day in days:
+        targets = _targets_for(db, user, day)
+        menu = (menus or {}).get(day.weekday()) or None
+        key = (targets, repr(sorted((menu or {}).items())))
+        if key not in shared:
+            if menu:
+                try:
+                    shared[key] = build_mess_problem(targets, menu, veg, foods, history)[0]
+                except MenuError as e:
+                    raise MenuError(f"{day.strftime('%A')}: {e}") from e
+            else:
+                shared[key] = build_problem(targets, history, veg, set(), foods)
+        problems.append(shared[key])
+    keys = {c.key for p in shared.values() for cands in p.candidates.values() for c in cands}
+    pref = _pref_penalties(db, user, keys)
+    if WEEK_METHOD == "week":
+        week = solve_week(problems, budget, WEEK_SETTINGS, pref)
+        plans = None if week is None else week.days
+    else:
+        plans, prev = [], set()
+        for p in problems:
+            extra = {
+                m: np.array([pref.get(c.key, 0.0) + (W_REPEAT if c.key in prev else 0.0) for c in p.candidates[m]])
+                for m in MEALS
+            }
+            plan = solve_planner(p, extra=extra)
+            if plan is None:
+                plans = None
+                break
+            plans.append(plan)
+            prev = day_keys(plan)
+    if plans is None:
+        db.rollback()
+        return None
+    rows = [
+        _store(db, user, day, veg, (menus or {}).get(day.weekday()) or None, p.targets, plan, WEEK_METHOD)
+        for day, p, plan in zip(days, problems, plans, strict=True)
+    ]
+    db.commit()
+    for row in rows:
+        db.refresh(row)
+    return rows
 
 
 def swap_in_plan(db: Session, user: User, row: MealPlan, meal: str, code: str) -> MealPlan | None:

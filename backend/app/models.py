@@ -18,6 +18,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -85,6 +86,7 @@ class User(Base):
     set_versions: Mapped[list["WorkoutSetVersion"]] = relationship(cascade="all, delete-orphan")
     push_subscriptions: Mapped[list["PushSubscription"]] = relationship(cascade="all, delete-orphan")
     push_log: Mapped[list["PushLog"]] = relationship(cascade="all, delete-orphan")
+    food_preferences: Mapped[list["FoodPreference"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def onboarded(self) -> bool:
@@ -346,7 +348,22 @@ class MealPlan(Base):
     targets: Mapped[dict] = mapped_column(JSON)  # kcal, protein, carbs, fat the plan aimed for
     items: Mapped[list] = mapped_column(JSON)  # one dict per food: meal, code, name, portion, level, grams, macros
     menu: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # mess mode: meal -> dish codes served
+    # Set once this past day's unswapped dishes have been counted as kept (app/planner/prefs.py).
+    learned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class FoodPreference(Base):
+    """How often a planned food was kept or swapped out, for learning which foods to plan (app/planner/prefs.py)."""
+
+    __tablename__ = "food_preferences"
+    __table_args__ = (UniqueConstraint("user_id", "code", name="uq_food_preferences_user_code"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code: Mapped[str] = mapped_column(String(40))
+    kept: Mapped[int] = mapped_column(Integer, default=0)
+    swapped: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class PasswordReset(Base):
