@@ -11,7 +11,11 @@ import {
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
+  useEffect,
+  useId,
+  useRef,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, type LinkProps } from 'react-router-dom';
 import { reportError } from '@/lib/report';
 
@@ -362,6 +366,98 @@ export function ProgressBar({
         style={{ width: `${share * 100}%` }}
       />
     </div>
+  );
+}
+
+// ── Dialog ─────────────────────────────────────────────────────────────────
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * A modal dialog over the page (WAI-ARIA dialog pattern). When it opens, focus moves to the control marked
+ * `data-autofocus`, or else the first one; Tab stays inside; Escape calls onClose; on close, focus goes back to
+ * where it was. `alert` makes it an alertdialog: one that interrupts to ask about something with consequences,
+ * such as losing data.
+ */
+export function Dialog({
+  title,
+  description,
+  children,
+  onClose,
+  alert = false,
+}: {
+  title: string;
+  /** Read out with the title when the dialog opens. */
+  description?: ReactNode;
+  children: ReactNode;
+  onClose: () => void;
+  alert?: boolean;
+}) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = panel.current;
+    const first =
+      root?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
+      root?.querySelector<HTMLElement>(FOCUSABLE);
+    (first ?? root)?.focus();
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    function onKey(e: globalThis.KeyboardEvent) {
+      const root = panel.current;
+      if (!root) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'Tab') {
+        const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+        const at = document.activeElement;
+        if (!items.length) {
+          e.preventDefault();
+          root.focus();
+        } else if (!root.contains(at) || at === (e.shiftKey ? items[0] : items[items.length - 1])) {
+          e.preventDefault();
+          (e.shiftKey ? items[items.length - 1] : items[0]).focus();
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return createPortal(
+    // A click on the backdrop keeps focus inside instead of dropping it on the page underneath.
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-night/70 p-4 backdrop-blur-sm sm:items-center"
+      onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}
+    >
+      <div
+        ref={panel}
+        role={alert ? 'alertdialog' : 'dialog'}
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={description ? `${id}-desc` : undefined}
+        tabIndex={-1}
+        className="animate-pop-in w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-lift focus:outline-none sm:p-6"
+      >
+        <h2 id={`${id}-title`} className="text-xl font-extrabold">
+          {title}
+        </h2>
+        {description && (
+          <div id={`${id}-desc`} className="mt-2 text-[15px] leading-relaxed">
+            {description}
+          </div>
+        )}
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

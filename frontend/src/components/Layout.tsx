@@ -12,9 +12,10 @@ import {
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
-import { useAuth, useUser } from '@/lib/auth';
+import { useUser } from '@/lib/auth';
 import { outbox } from '@/lib/outbox';
 import { useOnline, usePendingMeals } from '@/lib/sync';
+import { useSignOut } from './SignOut';
 import { cx, ErrorBoundary, Spinner } from './ui';
 
 const NAV = [
@@ -71,8 +72,8 @@ export function Logo({ size = 30 }: { size?: number }) {
 }
 
 function DemoBanner() {
-  const { signOut } = useAuth();
   const navigate = useNavigate();
+  const { requestSignOut, signOutDialog } = useSignOut(() => navigate('/register'));
   return (
     <div className="bg-sun px-4 py-2 text-sm text-night">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
@@ -80,17 +81,11 @@ function DemoBanner() {
           <strong className="font-extrabold">Demo account.</strong> The 8 weeks of logs and weigh-ins are simulated and
           deleted after 24 hours.
         </p>
-        <button
-          type="button"
-          className="font-bold underline underline-offset-2"
-          onClick={() => {
-            signOut();
-            navigate('/register');
-          }}
-        >
+        <button type="button" className="font-bold underline underline-offset-2" onClick={requestSignOut}>
           Create a real account
         </button>
       </div>
+      {signOutDialog}
     </div>
   );
 }
