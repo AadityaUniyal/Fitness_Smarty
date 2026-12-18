@@ -500,6 +500,16 @@ Each step is its own commit, tested, pushed, and checked on the live site.
 * **Entry edits are not queued offline**; only meal adds and workout sets are. Edits and deletes need a connection,
   and their conflict rules are in `docs/RUNBOOK.md` ("Offline saves and two devices").
 
+### 8.4 What was built differently from this plan (Phase 4)
+
+* **The week-level optimiser was built and tested, and does not ship.** It plans the seven days together with a
+  variety cost and a rupee budget (`app/planner/week.py`). On 500 held-out simulated people it raised "good weeks"
+  from 0% to 54%, but cost 0.24 days on target a week (95% CI −0.32 to −0.17), and the pre-registered margin was
+  −0.3 (`eval/WEEK_PLAN_PROTOCOL.md`, `eval/results/week_eval_heldout.md`). So the week view is seven daily
+  plans, each avoiding the day before, with estimated costs and no budget box, as the protocol said for this case.
+* **Prices are the developer's estimates** per portion (`app/planner/prices.py`), not a survey of shops or messes.
+* **The mess week is planned but not evaluated:** each day uses the menu remembered for its weekday.
+
 ## 9. Risks
 
 | Risk | Effect | Mitigation |

@@ -44,6 +44,9 @@ The previous version of this project (v1) is kept on the
   food can't reach your protein, each at one meal and in a sensible amount. On 1,000 simulated students it met
   the targets 52% of the time, against 2% for a normal plate of everything scaled to your calories. When it
   can't, it says protein is short rather than piling on curd. The menus were simulated, not surveyed.
+- **This week:** seven daily plans from today in one tap, each day's mess menu taken from that weekday, with a
+  rough rupee cost per day and for the week (the developer's price estimates). A planner that handles the whole
+  week, with variety and a budget, was tested and did not pass its own rule, so it is not used (see Results).
 - **A target that adapts to you:** the first week's target comes from a standard formula, which can be off
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
@@ -116,6 +119,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
+| Weekly plan | Planning the 7 days together gave 54% "good weeks" (on target, within budget, varied) vs 0% day by day, but 0.24 fewer days on target (CI lower end −0.32, past the pre-registered −0.3 margin) | Did not ship: This week shows seven daily plans with estimated costs and no budget |
 | Mess mode | 52% of simulated students meet the targets from their mess menu plus sensible add-ons, vs 2% for a scaled thali; most misses are protein | Useful portion guidance; mess food often can't reach 1.6 g/kg protein. Menus are assumed: needs real students and menus |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
 | Trainer | Program builder uses cited defaults; next-load rule chosen by a pre-registered test | Reasonable; the program uses a fixed exercise ranking |
@@ -421,6 +425,32 @@ and banana, peanuts, sprouts or hung curd at the snack. Rules written before the
   real mess menus, and measured adherence.
 
 Full report: [mess_eval.md](backend/eval/results/mess_eval.md).
+
+### Weekly meal plan: the week together vs day by day (simulation, 500 fresh held-out people)
+
+The Plan page's **This week** view makes seven days at once. The question was whether planning the week as one
+problem beats chaining the daily planner. It adds a cost for using a non-staple dish on several days, and a
+rupee budget for the week (budget = the day-by-day week's cost × a random factor from 0.7 to 1.2). Prices are the
+developer's estimates per portion, not a survey. Rules, written before any run:
+[WEEK_PLAN_PROTOCOL.md](backend/eval/WEEK_PLAN_PROTOCOL.md). A "good week" has the target met on at least 6 of 7
+days, stays within budget, and has no non-staple dish on more than 3 days.
+
+| 500 people (held out) | Good week | Within budget | No dish on 4+ days | Days on target | Different dishes |
+|---|---|---|---|---|---|
+| Day by day (B0) | 0.0% | 41.6% | 0.0% | 7.00 | 12.2 |
+| Week planner (W, w_var 3, w_budget 2, tuned on 200 dev people) | 54.0% | 95.4% | 59.0% | 6.76 | 26.3 |
+
+- W minus B0, good week: +54.0 points (95% CI +49.6 to +58.4). Days on target: −0.24 (95% CI −0.32 to −0.17).
+  Week planning time p95 1.16 s on the laptop; 12 s for a real request on the free Render server.
+- **W did not ship.** The pre-registered rule also required the days-on-target interval to stay above −0.3. Its
+  lower end is −0.32, so the rule fails, narrowly. As the protocol says for that case, **This week** shows seven
+  daily plans (each avoiding the day before) with their estimated cost, and has no budget box. The tuning grid
+  showed the trade-off directly: more variety bought more good weeks and cost days on target.
+- Limits: simulated people, assumed prices, and "good week" is the protocol's own definition. The mess week was
+  not evaluated.
+
+Full reports: [week_eval_heldout.md](backend/eval/results/week_eval_heldout.md),
+[week_eval_dev.md](backend/eval/results/week_eval_dev.md).
 
 ### Sakhi food suggestions: exact optimiser vs greedy (simulation, 600 fresh people)
 
