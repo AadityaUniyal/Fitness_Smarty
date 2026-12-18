@@ -116,7 +116,7 @@ export function PrivacyPage() {
               Your sign-in token, recent foods, copies of pages so the app opens offline, and meals waiting to be sent
               when you are offline.
             </li>
-            <li>Signing out removes the token and the saved pages.</li>
+            <li>Signing out removes the token and the saved pages, and ends the session on the server.</li>
           </List>
         </Card>
 
@@ -131,7 +131,8 @@ export function PrivacyPage() {
             </li>
             <li>
               <b>Sessions:</b> changing your password, or “Sign out everywhere else” on the Me page, signs out every
-              other device.
+              other device. That, deleting your account and setting a first password need a sign-in from the last 10
+              minutes. A sign-in lasts 3 days, renewed while you use Smarty, and at most 7 days.
             </li>
             <li>Demo accounts and everything in them are deleted automatically after 24 hours.</li>
           </List>

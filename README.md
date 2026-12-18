@@ -47,6 +47,9 @@ The previous version of this project (v1) is kept on the
 - **This week:** seven daily plans from today in one tap, each day's mess menu taken from that weekday, with a
   rough rupee cost per day and for the week (the developer's price estimates). A planner that handles the whole
   week, with variety and a budget, was tested and did not pass its own rule, so it is not used (see Results).
+- **Plans learn what you swap:** each swapped dish counts against it and each planned day you didn't change counts
+  for its dishes, so dishes you keep dropping come up less. In simulation this raised the share of planned dishes
+  kept from 65.5% to 74.4% without missing the target more often.
 - **A target that adapts to you:** the first week's target comes from a standard formula, which can be off
   by several hundred calories for one person. Each Monday the coach compares how your weight trend moved with
   what you logged, estimates what you actually burn, and resets the target. Every number comes with a
@@ -119,6 +122,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Adaptive coach | Beats fixed formulas in simulation; a simpler weight-only controller beats the coach | Usable, but its extra complexity isn't justified by the evidence yet |
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
+| Learning from swaps | Greedy kept 74.4% of planned dishes in weeks 5–8 vs 65.5% with no learning (CI of the gap +8.3 to +9.4) and beat Thompson sampling, with no loss of days on target | Ships for daily and weekly plans; the simulated likes are invented, so the real gain is unknown |
 | Weekly plan | Planning the 7 days together gave 54% "good weeks" (on target, within budget, varied) vs 0% day by day, but 0.24 fewer days on target (CI lower end −0.32, past the pre-registered −0.3 margin) | Did not ship: This week shows seven daily plans with estimated costs and no budget |
 | Mess mode | 52% of simulated students meet the targets from their mess menu plus sensible add-ons, vs 2% for a scaled thali; most misses are protein | Useful portion guidance; mess food often can't reach 1.6 g/kg protein. Menus are assumed: needs real students and menus |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
@@ -456,6 +460,32 @@ days, stays within budget, and has no non-staple dish on more than 3 days.
 Full reports: [week_eval_heldout.md](backend/eval/results/week_eval_heldout.md),
 [week_eval_dev.md](backend/eval/results/week_eval_dev.md).
 
+### Learning from swaps (simulation, 300 fresh held-out people over 8 weeks)
+
+Each swap counts against a dish and each planned day that passes counts for its dishes (a Beta(1 + kept,
+1 + swapped) per dish). The planner then adds `w_pref × (0.5 − θ)` to each dish, where θ is a dish's estimated
+keep rate: greedy uses the posterior mean, Thompson sampling one random draw per dish per week. Simulated people
+have hidden likes (familiar dishes liked more) and keep or swap each planned dish by chance. Rules, written before
+any run: part B of [WEEK_PLAN_PROTOCOL.md](backend/eval/WEEK_PLAN_PROTOCOL.md), including one recorded deviation
+(the penalty is centred so "no learning" leaves plans unchanged).
+
+| 300 people (held out), w_pref 4 (tuned on 100 dev people) | Dishes kept, weeks 5–8 | Days on target per week |
+|---|---|---|
+| No learning | 65.5% | 7.00 |
+| Thompson sampling | 72.5% | 7.00 |
+| **Greedy (ships)** | **74.4%** | **7.00** |
+
+- Greedy minus no learning: +8.9 points (95% CI +8.3 to +9.4); Thompson minus no learning: +7.0 (+6.4 to +7.6);
+  greedy minus Thompson: +1.9 (+1.5 to +2.3). By the protocol's rule greedy ships: it beat Thompson, and both
+  beat no learning without costing days on target.
+- Why greedy won: Thompson keeps trying dishes it is unsure about, which costs swaps in early weeks, and a person's
+  likes don't change in this simulator, so that exploration doesn't pay off within 8 weeks.
+- w_pref 4 was the largest value in the pre-registered grid (1, 2, 4), so a larger one might do better; it was
+  not tried. The likes and keep/swap behaviour are invented, so the size of the gain on real people is unknown.
+
+Full reports: [swap_eval_heldout.md](backend/eval/results/swap_eval_heldout.md),
+[swap_eval_dev.md](backend/eval/results/swap_eval_dev.md).
+
 ### Sakhi food suggestions: exact optimiser vs greedy (simulation, 600 fresh people)
 
 Choosing whole portions of a few foods to close three nutrient gaps within a calorie budget is a small integer
@@ -612,6 +642,20 @@ Full report: [backend/eval/results/performance_eval.md](backend/eval/results/per
   `/api/foods/search` **p50 6.75 ms / p95 9.08 ms** (130.3 rps); `/api/foods/parse` **p50 7.51 ms / p95 10.1 ms**
   (124.1 rps); `/api/log` **p50 15.36 ms / p95 21.3 ms** (61.4 rps). Live route and model-inference p50/p95
   metrics are exposed at `GET /metrics`.
+- **Live load test** ([load_test.py](backend/eval/load_test.py), 19 December 2026, commit `999238e`, free Render
+  instance with 0.1 CPU, measured from the developer's laptop so the network is included): 40 requests per step of a
+  read-mostly mix (day log, coach, plan, food search, health), 0 errors in 120.
+
+  | At once | p50 | p95 | Throughput |
+  |---|---|---|---|
+  | 1 | 124 ms | 208 ms | 6.9 req/s |
+  | 5 | 291 ms | 824 ms | 13.7 req/s |
+  | 10 | 700 ms | 1,561 ms | 11.0 req/s |
+
+  Throughput stops growing at about 11–14 requests a second and latency rises with concurrency, as expected on
+  a tenth of a CPU; the coach endpoint is the slowest (p95 1.7 s at 10 at once). One small run from one place,
+  with a warm server: a cold start adds up to a minute. Full report:
+  [load_live-2026-12-19.md](backend/eval/results/load_live-2026-12-19.md).
 
 ## Food data
 

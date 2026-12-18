@@ -509,6 +509,31 @@ Each step is its own commit, tested, pushed, and checked on the live site.
   plans, each avoiding the day before, with estimated costs and no budget box, as the protocol said for this case.
 * **Prices are the developer's estimates** per portion (`app/planner/prices.py`), not a survey of shops or messes.
 * **The mess week is planned but not evaluated:** each day uses the menu remembered for its weekday.
+* **Preference learning ships as greedy, not Thompson sampling.** On 300 held-out simulated people over 8 weeks,
+  greedy kept 74.4% of planned dishes in weeks 5–8, Thompson 72.5% and no learning 65.5%; greedy beat Thompson by
+  +1.9 points (95% CI +1.5 to +2.3) with no change in days on target, and the protocol says greedy ships in that case
+  (`eval/results/swap_eval_heldout.md`). It applies to the daily plans and the week view. The penalty was centred,
+  `w_pref × (0.5 − θ)`, a deviation recorded before any part B run.
+
+### 8.5 What was built differently from this plan (Phase 5)
+
+* **The load test is small on purpose:** at most 10 requests at once and about 2 minutes (`eval/load_test.py`), so
+  it can't hurt the free service. The live run (19 December 2026, `eval/results/load_live-2026-12-19.md`) gave p95
+  208 ms with one request at a time and 1.56 s with ten, 0 errors in 120, topping out near 11–14 requests a second
+  on 0.1 CPU.
+* **Uptime check every 3 hours, not continuous.** Each check can wake the free Render instance (about 16 minutes)
+  and Neon; every 3 hours costs at most about 65 of 750 Render hours a month. A failed run emails the owner only if
+  GitHub Actions notifications are on.
+* **Product events are dated rows,** one per person and event (`product_events`), with no time of day or content.
+  Returns come from `users.last_seen_on`, written at most once a day in the auth check. "Setup finished" is the
+  first complete profile, not picking a look, because the look is optional (8.1). Days are IST. No backfill.
+  The funnel is a JSON endpoint behind `JOB_TOKEN`, not a page.
+* **Token storage stays in localStorage for the pilot** (`docs/TOKEN_STORAGE.md`). Three server-side gaps were
+  closed first instead: a 10-minute recent sign-in for deletion, a first password on a Google-only account and
+  "sign out everywhere"; server-side sign-out through a revoked-session table; and 3-day tokens renewed up to 7 days
+  after sign-in. The httpOnly cookie through a Vercel proxy is planned before opening beyond the pilot.
+* **The study runs 4 weeks, not 3–4,** because both bars are measured in week 4, and "within the roadmap band" is
+  defined on weight (`docs/STUDY_PROTOCOL.md`). It needs the university's ethics approval first and has not started.
 
 ## 9. Risks
 

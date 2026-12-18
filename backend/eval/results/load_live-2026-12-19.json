@@ -1,0 +1,1117 @@
+{
+  "label": "live-2026-12-19",
+  "date_utc": "2026-12-18T18:45:14+00:00",
+  "target": "https://smarty-api.onrender.com",
+  "client": "developer laptop, Windows 11, residential connection (Windows 11 AMD64, Python 3.13.3, 16 logical CPUs)",
+  "server_commit": "999238e",
+  "server_foods": 1054,
+  "wake_s": 0.3,
+  "wake_attempts": 1,
+  "plan_setup_status": 200,
+  "requests_per_step": 40,
+  "mix": {
+    "log_day": 0.3,
+    "coach": 0.2,
+    "plan": 0.15,
+    "food_search": 0.25,
+    "health": 0.1
+  },
+  "caps": {
+    "max_concurrency": 10,
+    "max_requests_per_step": 100,
+    "load_budget_s": 120.0,
+    "pause_s": 10.0,
+    "request_timeout_s": 20.0
+  },
+  "load_s": 32.4,
+  "steps": [
+    {
+      "concurrency": 1,
+      "planned": 40,
+      "sent": 40,
+      "truncated": false,
+      "wall_s": 5.8,
+      "throughput_rps": 6.89,
+      "all": {
+        "n": 40,
+        "errors": 0,
+        "error_rate": 0.0,
+        "p50_ms": 124.0,
+        "p95_ms": 208.1,
+        "p99_ms": 370.3,
+        "max_ms": 370.3,
+        "statuses": {
+          "200": 40
+        }
+      },
+      "endpoints": {
+        "log_day": {
+          "n": 12,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 123.1,
+          "p95_ms": 131.1,
+          "p99_ms": 131.1,
+          "max_ms": 131.1,
+          "statuses": {
+            "200": 12
+          }
+        },
+        "coach": {
+          "n": 8,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 194.1,
+          "p95_ms": 210.1,
+          "p99_ms": 210.1,
+          "max_ms": 210.1,
+          "statuses": {
+            "200": 8
+          }
+        },
+        "plan": {
+          "n": 6,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 124.8,
+          "p95_ms": 181.5,
+          "p99_ms": 181.5,
+          "max_ms": 181.5,
+          "statuses": {
+            "200": 6
+          }
+        },
+        "food_search": {
+          "n": 10,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 122.5,
+          "p95_ms": 370.3,
+          "p99_ms": 370.3,
+          "max_ms": 370.3,
+          "statuses": {
+            "200": 10
+          }
+        },
+        "health": {
+          "n": 4,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 113.7,
+          "p95_ms": 116.0,
+          "p99_ms": 116.0,
+          "max_ms": 116.0,
+          "statuses": {
+            "200": 4
+          }
+        }
+      }
+    },
+    {
+      "concurrency": 5,
+      "planned": 40,
+      "sent": 40,
+      "truncated": false,
+      "wall_s": 2.93,
+      "throughput_rps": 13.65,
+      "all": {
+        "n": 40,
+        "errors": 0,
+        "error_rate": 0.0,
+        "p50_ms": 290.9,
+        "p95_ms": 824.2,
+        "p99_ms": 993.3,
+        "max_ms": 993.3,
+        "statuses": {
+          "200": 40
+        }
+      },
+      "endpoints": {
+        "log_day": {
+          "n": 12,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 226.5,
+          "p95_ms": 514.8,
+          "p99_ms": 514.8,
+          "max_ms": 514.8,
+          "statuses": {
+            "200": 12
+          }
+        },
+        "coach": {
+          "n": 8,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 688.0,
+          "p95_ms": 993.3,
+          "p99_ms": 993.3,
+          "max_ms": 993.3,
+          "statuses": {
+            "200": 8
+          }
+        },
+        "plan": {
+          "n": 6,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 291.7,
+          "p95_ms": 562.8,
+          "p99_ms": 562.8,
+          "max_ms": 562.8,
+          "statuses": {
+            "200": 6
+          }
+        },
+        "food_search": {
+          "n": 10,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 262.0,
+          "p95_ms": 499.2,
+          "p99_ms": 499.2,
+          "max_ms": 499.2,
+          "statuses": {
+            "200": 10
+          }
+        },
+        "health": {
+          "n": 4,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 172.4,
+          "p95_ms": 200.6,
+          "p99_ms": 200.6,
+          "max_ms": 200.6,
+          "statuses": {
+            "200": 4
+          }
+        }
+      }
+    },
+    {
+      "concurrency": 10,
+      "planned": 40,
+      "sent": 40,
+      "truncated": false,
+      "wall_s": 3.64,
+      "throughput_rps": 10.99,
+      "all": {
+        "n": 40,
+        "errors": 0,
+        "error_rate": 0.0,
+        "p50_ms": 700.5,
+        "p95_ms": 1560.7,
+        "p99_ms": 1707.1,
+        "max_ms": 1707.1,
+        "statuses": {
+          "200": 40
+        }
+      },
+      "endpoints": {
+        "log_day": {
+          "n": 12,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 678.5,
+          "p95_ms": 837.1,
+          "p99_ms": 837.1,
+          "max_ms": 837.1,
+          "statuses": {
+            "200": 12
+          }
+        },
+        "coach": {
+          "n": 8,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 1389.2,
+          "p95_ms": 1707.1,
+          "p99_ms": 1707.1,
+          "max_ms": 1707.1,
+          "statuses": {
+            "200": 8
+          }
+        },
+        "plan": {
+          "n": 6,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 588.6,
+          "p95_ms": 1209.7,
+          "p99_ms": 1209.7,
+          "max_ms": 1209.7,
+          "statuses": {
+            "200": 6
+          }
+        },
+        "food_search": {
+          "n": 10,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 690.8,
+          "p95_ms": 1478.1,
+          "p99_ms": 1478.1,
+          "max_ms": 1478.1,
+          "statuses": {
+            "200": 10
+          }
+        },
+        "health": {
+          "n": 4,
+          "errors": 0,
+          "error_rate": 0.0,
+          "p50_ms": 210.5,
+          "p95_ms": 432.8,
+          "p99_ms": 432.8,
+          "max_ms": 432.8,
+          "statuses": {
+            "200": 4
+          }
+        }
+      }
+    }
+  ],
+  "samples": [
+    {
+      "step": 1,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 116.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 126.2,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 124.5,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 127.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 122.5,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 131.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 121.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 113.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 208.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 201.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 128.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 124.4,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 180.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 124.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 370.3,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 114.4,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 118.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 120.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 207.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 121.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 121.2,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 124.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 152.2,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 181.5,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 175.8,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 120.5,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 122.5,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 194.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 123.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 181.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 113.7,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 115.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 127.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 124.0,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 123.7,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 124.9,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 122.4,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 123.5,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 210.1,
+      "error": null
+    },
+    {
+      "step": 1,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 120.3,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 226.5,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 244.8,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 275.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 372.4,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 134.2,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 499.2,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 346.4,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 294.5,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 200.6,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 688.0,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 794.8,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 993.3,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 896.6,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 514.8,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 299.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 204.2,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 824.2,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 291.7,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 209.7,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 172.4,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 508.8,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 290.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 205.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 211.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 200.0,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 300.8,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 194.2,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 133.4,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 138.5,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 123.6,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 423.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 251.7,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 262.0,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 397.1,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 199.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 371.3,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 301.9,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 296.7,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 562.8,
+      "error": null
+    },
+    {
+      "step": 5,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 253.1,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 432.8,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 718.8,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 747.4,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 824.2,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 837.1,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 1460.8,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 1463.9,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 1471.6,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 1469.5,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 1478.1,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 797.8,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 797.8,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 806.4,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 1209.7,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 290.2,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 305.1,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 401.0,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 501.2,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 678.5,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 588.6,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 800.9,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 1707.1,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 210.5,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 690.8,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 603.4,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 590.6,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 1389.2,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "plan",
+      "status": 200,
+      "ms": 805.7,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 596.7,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 1560.7,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 598.4,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 700.5,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 602.9,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "health",
+      "status": 200,
+      "ms": 204.0,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 597.3,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 1600.5,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "log_day",
+      "status": 200,
+      "ms": 497.9,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "food_search",
+      "status": 200,
+      "ms": 405.2,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 1108.0,
+      "error": null
+    },
+    {
+      "step": 10,
+      "endpoint": "coach",
+      "status": 200,
+      "ms": 599.2,
+      "error": null
+    }
+  ]
+}
