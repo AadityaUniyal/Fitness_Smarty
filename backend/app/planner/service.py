@@ -276,14 +276,24 @@ def _problem(db: Session, user: User, day: date, veg: bool, targets: Targets, me
 
 
 def make_plan(
-    db: Session, user: User, day: date, veg: bool, menu: dict[str, list[str]] | None = None
+    db: Session,
+    user: User,
+    day: date,
+    veg: bool,
+    menu: dict[str, list[str]] | None = None,
+    today: date | None = None,
 ) -> MealPlan | None:
     """Plan ``day`` for ``user`` against that week's coach target, store it (replacing any earlier plan for
     the day) and return the stored row. With ``menu`` (meal -> dish codes the mess served) it plans in mess mode.
+    Dishes this person tends to swap away weigh against a food, ones they keep weigh for it (``PREF_METHOD``).
     Returns None if no valid plan exists for these foods; raises MenuError for an unusable menu."""
+    learn_from_past(db, user, today or day)
     targets = _targets_for(db, user, day)
     problem = _problem(db, user, day, veg, targets, menu)
-    plan = solve_planner(problem)
+    keys = {c.key for cands in problem.candidates.values() for c in cands}
+    pref = _pref_penalties(db, user, keys)
+    extra = {m: np.array([pref.get(c.key, 0.0) for c in problem.candidates[m]]) for m in MEALS} if pref else None
+    plan = solve_planner(problem, extra=extra)
     if plan is None:
         return None
     row = _store(db, user, day, veg, menu, targets, plan, METHOD)
@@ -319,8 +329,10 @@ def _store(db: Session, user: User, day: date, veg: bool, menu, targets: Targets
 
 WEEK_METHOD = "day"  # eval/results/week_eval_heldout.md: W missed the days-on-target margin, so it does not ship
 WEEK_SETTINGS = WeekSettings(w_var=3.0, w_budget=2.0)  # frozen on dev seeds: eval/results/week_eval_frozen.json
-PREF_METHOD = "none"  # pending eval/results/swap_eval_heldout.md
-W_PREF = 0.0
+# eval/results/swap_eval_heldout.md: greedy beat Thompson and no learning on kept dishes, with days on target
+# unchanged, so it ships with the w_pref frozen on dev seeds (eval/results/swap_eval_frozen.json).
+PREF_METHOD = "greedy"
+W_PREF = 4.0
 
 
 def record_swap(db: Session, user: User, code: str) -> None:

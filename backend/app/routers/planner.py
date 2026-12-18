@@ -99,7 +99,7 @@ def create_plan(
         if unknown:
             raise HTTPException(422, f"Unknown food code: {unknown[0]}")
     try:
-        row = make_plan(db, user, day, body.veg, body.menu)
+        row = make_plan(db, user, day, body.veg, body.menu, today)
     except MenuError as e:
         raise HTTPException(422, str(e)) from e
     if row is None:

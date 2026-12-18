@@ -1,5 +1,7 @@
 from collections import Counter
 
+import pytest
+
 from app.planner.foods import BREAKFAST, DINNER, LUNCH, SNACK
 from app.planner.optimise import Candidate, Problem, Targets, meets_target, solve_planner, totals
 from app.planner.prices import PRICE_PER_PORTION, price_of
@@ -130,3 +132,38 @@ def test_week_api_rejects_far_starts_and_bad_menus(client, onboarded):
     assert client.post(f"/api/plan/week?start={far}&today={today}", headers=onboarded, json={}).status_code == 422
     bad = {"menus": {"0": {"menu": {"lunch": ["NOPE"]}}}}
     assert client.post(f"/api/plan/week?start={today}&today={today}", headers=onboarded, json=bad).status_code == 422
+
+
+def test_daily_plan_weighs_swapped_and_kept_dishes(client, onboarded, request, monkeypatch):
+    from datetime import date
+
+    from app.db import SessionLocal
+    from app.models import User
+    from app.planner import optimise, service
+    from tests.test_planner import _history
+
+    today = date.today()
+    _history(client, onboarded, today)
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=f"{request.node.name[:40]}@example.com").one()
+        for _ in range(5):
+            service.record_swap(db, user, "USDA170438")  # dropped five times
+        service._preference(db, user, "USDA174924").kept += 5  # kept five times
+        db.commit()
+
+    seen = {}
+    real = optimise.solve_planner
+
+    def spy(problem, *args, **kwargs):
+        extra = kwargs.get("extra")
+        for meal, cands in problem.candidates.items():
+            for i, c in enumerate(cands):
+                seen[c.key] = float(extra[meal][i]) if extra is not None else 0.0
+        return real(problem, *args, **kwargs)
+
+    monkeypatch.setattr(service, "solve_planner", spy)
+    r = client.post(f"/api/plan?day={today}&today={today}", headers=onboarded, json={"veg": True})
+    assert r.status_code == 200, r.text
+    assert service.PREF_METHOD == "greedy" and service.W_PREF == 4.0
+    assert seen["USDA170438"] == pytest.approx(4.0 * (0.5 - 1 / 7))  # posterior mean 1/7: a cost
+    assert seen["USDA174924"] == pytest.approx(4.0 * (0.5 - 6 / 7))  # posterior mean 6/7: a bonus
