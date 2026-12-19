@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import bisect
 import math
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from datetime import date, timedelta
 
 import numpy as np
@@ -177,12 +177,32 @@ FORECAST_MIN_SESSIONS = 5
 
 def performance_forecasts(sets: dict[str, list[WorkoutSet]], high_rep: dict[str, bool], today: date) -> dict[str, dict]:
     """Today's forecast of each known lift's one-rep max (median and 80% range, kg) from sessions before today."""
-    lifts = [
+    lifts = tuple(
         performance.Lift(r.performed_on, r.exercise_key, r.weight_kg, r.reps, r.rir)
         for rows in sets.values()
         for r in rows
         if r.performed_on < today
-    ]
+    )
+    key = (today, tuple(sorted(high_rep.items())), lifts)
+    cached = _FORECAST_CACHE.get(key)
+    if cached is not None:
+        _FORECAST_CACHE.move_to_end(key)
+    else:
+        cached = _fit_forecasts(list(lifts), high_rep, today)
+        _FORECAST_CACHE[key] = cached
+        if len(_FORECAST_CACHE) > _FORECAST_CACHE_SIZE:
+            _FORECAST_CACHE.popitem(last=False)
+    return {k: dict(v) for k, v in cached.items()}
+
+
+# Fitting the model is the slowest part of the program view: ~0.1 s on a laptop, over a second on a small shared
+# CPU. It depends only on today's date and the sets logged before today, which change at most once a day per lift,
+# so the fit is kept in memory under exactly those inputs. Any edit to past sets changes the key and refits.
+_FORECAST_CACHE: OrderedDict[tuple, dict[str, dict]] = OrderedDict()
+_FORECAST_CACHE_SIZE = 256
+
+
+def _fit_forecasts(lifts: list[performance.Lift], high_rep: dict[str, bool], today: date) -> dict[str, dict]:
     model = performance.fit(lifts, high_rep)
     if model.sessions < FORECAST_MIN_SESSIONS:
         return {}

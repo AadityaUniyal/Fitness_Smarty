@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Dumbbell, Flame, LineChart, Moon, Play, Repeat2, Settings2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Badge,
@@ -128,6 +128,15 @@ const axisTick = { fontSize: 13, fill: '#a3a3aa', fontWeight: 600 };
 export function TrainPage() {
   const [editing, setEditing] = useState(false);
   const profile = useAsync(() => api.trainingProfile().catch(notFoundAsNull));
+  // Ask for the week's plan at the same time as the profile instead of after it. The plan view takes this once, on
+  // its first load; anything later (a reload, a changed plan) fetches afresh.
+  const prefetched = useRef<Promise<TrainingProgram | undefined> | undefined>(undefined);
+  if (prefetched.current === undefined) prefetched.current = api.program().catch(() => undefined);
+  const takePrefetched = () => {
+    const p = prefetched.current;
+    prefetched.current = Promise.resolve(undefined);
+    return p;
+  };
   if (profile.loading && profile.data === undefined) return <Spinner />;
   if (profile.error) return <ErrorState message={profile.error} onRetry={profile.reload} />;
 
@@ -141,6 +150,7 @@ export function TrainPage() {
         <SetupForm
           initial={profile.data ?? undefined}
           onDone={() => {
+            takePrefetched();
             setEditing(false);
             profile.reload();
           }}
@@ -149,10 +159,18 @@ export function TrainPage() {
       </div>
     );
   }
-  return <PlanOrHistory profile={profile.data} onEdit={() => setEditing(true)} />;
+  return <PlanOrHistory profile={profile.data} onEdit={() => setEditing(true)} takePrefetched={takePrefetched} />;
 }
 
-function PlanOrHistory({ profile, onEdit }: { profile: TrainingProfile; onEdit: () => void }) {
+function PlanOrHistory({
+  profile,
+  onEdit,
+  takePrefetched,
+}: {
+  profile: TrainingProfile;
+  onEdit: () => void;
+  takePrefetched: () => Promise<TrainingProgram | undefined> | undefined;
+}) {
   const [tab, setTab] = useState<'plan' | 'history'>('plan');
   return (
     <div className="space-y-5">
@@ -178,7 +196,7 @@ function PlanOrHistory({ profile, onEdit }: { profile: TrainingProfile; onEdit: 
           { value: 'history', label: 'History' },
         ]}
       />
-      {tab === 'plan' ? <Plan profile={profile} /> : <WorkoutHistory />}
+      {tab === 'plan' ? <Plan profile={profile} takePrefetched={takePrefetched} /> : <WorkoutHistory />}
     </div>
   );
 }
@@ -446,8 +464,14 @@ function SetupForm({
   );
 }
 
-function Plan({ profile }: { profile: TrainingProfile }) {
-  const program = useAsync(api.program);
+function Plan({
+  profile,
+  takePrefetched,
+}: {
+  profile: TrainingProfile;
+  takePrefetched: () => Promise<TrainingProgram | undefined> | undefined;
+}) {
+  const program = useAsync(async () => (await takePrefetched()) ?? api.program());
   const [day, setDay] = useState<number | null>(null);
   const [chartFor, setChartFor] = useState<PlannedExercise | null>(null);
   if (!program.data)
