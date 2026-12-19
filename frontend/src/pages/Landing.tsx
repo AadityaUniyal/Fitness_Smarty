@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, Moon, Sparkles, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DayStory } from '@/components/DayStory';
 import { SplitShowcase, Spotlight, StreakWall } from '@/components/LandingExtras';
@@ -9,8 +9,9 @@ import { Button, ButtonLink } from '@/components/ui';
 import { messageOf, warmUpServer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { CLAIMS, ENGINEERING, type Stat } from '@/lib/claims';
+import { lazyRetry } from '@/lib/lazyRetry';
 
-const Hero3D = lazy(() => import('@/components/Hero3D'));
+const Hero3D = lazyRetry(() => import('@/components/Hero3D'));
 
 // Each phrase was run through the parser and comes back with the right foods.
 const PHRASES = ['poha with curd and chai', '1 plate rajma chawal', 'ek glass doodh', 'do paratha aur dahi', '3 idli sambar', 'chole bhature', 'masala dosa'];

@@ -14,6 +14,7 @@ import {
 import { api, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
+import { num } from '@/lib/format';
 import type { GoalInfo, Look, Measurement, RoadmapData, RoadmapPhase } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 import { Badge, Button, ButtonLink, Card, cx, EmptyState, Field, InlineError, Input } from './ui';
@@ -119,7 +120,7 @@ export function RoadmapChart({ roadmap, height = 240 }: { roadmap: RoadmapData; 
       aria-label={`Body fat from about ${pct(roadmap.path[0].body_fat)} now to about ${pct(roadmap.path[roadmap.path.length - 1].body_fat)} at week ${roadmap.weeks}.`}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
+        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.06)" />
           {band && (
             <ReferenceArea
@@ -187,7 +188,7 @@ export function RoadmapSummary({ goal, roadmap }: { goal: GoalInfo; roadmap: Roa
       title={`${roadmap.look_label} roadmap`}
       tone="white"
       action={
-        <ButtonLink to="/progress" variant="ghost" size="sm">
+        <ButtonLink to="/progress" variant="ghost" size="sm" className="ml-auto">
           Full roadmap <ArrowRight className="size-4" aria-hidden />
         </ButtonLink>
       }
@@ -210,7 +211,7 @@ export function RoadmapSummary({ goal, roadmap }: { goal: GoalInfo; roadmap: Roa
             {week.weeks_left_in_phase === 1 ? '' : 's'} in this phase
           </p>
         </div>
-        <div className="text-right">
+        <div className="sm:text-right">
           <p className="text-xs font-bold tracking-[0.18em] text-muted uppercase">Body fat now</p>
           <p className="text-3xl font-extrabold tabular-nums">~{pct(e.body_fat)}</p>
           <p className="text-sm text-muted">
@@ -305,7 +306,7 @@ export function RoadmapPanel() {
             <Stat label="Fat" value={`${e.fat_kg.toFixed(1)} kg`} />
             <Stat label="Lean mass" value={`${e.lean_kg.toFixed(1)} kg`} />
             <Stat label="Body fat" value={`${pct(e.body_fat)} ± ${Math.round(e.body_fat_sd * 100)}`} />
-            <Stat label="Daily burn" value={`${Math.round(e.tdee / 10) * 10} kcal`} />
+            <Stat label="Daily burn" value={`${num(e.tdee)} kcal`} />
           </dl>
           <p className="mt-4 text-xs">
             Estimates with honest ranges. Weigh in most mornings and add waist and neck once a week to narrow them. The

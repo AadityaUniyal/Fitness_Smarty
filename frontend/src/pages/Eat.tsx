@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Segmented, Spinner } from '@/components/ui';
 import { TodayPage } from './Today';
+import { lazyRetry } from '@/lib/lazyRetry';
 
-const PlanPage = lazy(() => import('./Plan').then((m) => ({ default: m.PlanPage })));
+const PlanPage = lazyRetry(() => import('./Plan').then((m) => ({ default: m.PlanPage })));
 
 type View = 'today' | 'plan';
 

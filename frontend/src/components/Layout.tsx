@@ -179,7 +179,8 @@ export function AppLayout() {
               className={({ isActive }) =>
                 cx(
                   'press ml-3 flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold tracking-wide uppercase',
-                  isActive ? 'bg-fg text-night' : 'bg-lime text-night hover:shadow-glow',
+                  'bg-lime text-night hover:shadow-glow',
+                  isActive && 'ring-2 ring-fg/70 ring-offset-2 ring-offset-night',
                 )
               }
             >
@@ -231,7 +232,8 @@ export function AppLayout() {
                     <span
                       className={cx(
                         'press -mt-6 flex size-14 items-center justify-center rounded-full shadow-glow',
-                        isActive ? 'bg-fg text-night' : 'bg-lime text-night',
+                        'bg-lime text-night',
+                        isActive && 'ring-2 ring-fg/70 ring-offset-2 ring-offset-night',
                       )}
                     >
                       <Icon className="size-7" strokeWidth={3} aria-hidden />

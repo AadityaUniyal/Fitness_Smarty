@@ -85,7 +85,7 @@ export function CoachPage() {
           options={[
             { value: 'roadmap', label: 'Roadmap' },
             { value: 'week', label: 'This week' },
-            { value: 'progress', label: 'Progress' },
+            { value: 'progress', label: 'Weight & food' },
             { value: 'history', label: `Check-ins (${data.history.length})` },
           ]}
         />
@@ -286,7 +286,7 @@ function HistoryCard({ data }: { data: Coach }) {
         aria-label="Weekly calorie target and estimated burn, with its uncertainty range"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="week" tick={axisTick} tickLine={false} axisLine={false} />
             <YAxis
@@ -379,7 +379,7 @@ function Progress({ coach }: { coach: Coach }) {
   useReloadOnSync(reload);
 
   return (
-    <section aria-label="Progress" className="space-y-5">
+    <section aria-label="Weight and food" className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-[15px] text-muted">Your weight trend and what you logged.</p>
         <Segmented
@@ -437,7 +437,7 @@ function WeightChart({ trend }: { trend: TrendPoint[] }) {
     >
       <div className="h-64" role="img" aria-label="Daily weigh-ins as dots and the smoothed weight trend as a line">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={28} />
             <YAxis
@@ -503,7 +503,7 @@ function ForecastCard({ forecast }: { forecast: Forecast | null }) {
         aria-label="Forecast weight for each of the next 8 weeks, with the range 8 in 10 weigh-ins should fall in"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={20} />
             <YAxis
@@ -584,7 +584,7 @@ function IntakeChart({ days, coach }: { days: DailyTotal[]; coach: Coach }) {
     >
       <div className="h-56" role="img" aria-label="Calories logged each day as bars, with the weekly target as a line">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <ComposedChart data={chart} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} minTickGap={28} />
             <YAxis tick={axisTick} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => num(v)} />

@@ -180,15 +180,24 @@ function WeeklySets({ log }: { log: WorkoutLog }) {
     <Card title="Sets per week">
       <div className="h-52" role="img" aria-label="Bar chart of working sets logged each week.">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
+          <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.06)" />
-            <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#a3a3aa' }} interval={2} tickLine={false} axisLine={false} />
+            <XAxis
+              dataKey="week"
+              tick={{ fontSize: 11, fill: '#a3a3aa' }}
+              interval={2}
+              tickLine={false}
+              axisLine={false}
+            />
             <YAxis tick={{ fontSize: 11, fill: '#a3a3aa' }} allowDecimals={false} tickLine={false} axisLine={false} />
             <Tooltip
               cursor={{ fill: 'rgb(255 255 255 / 0.05)' }}
               contentStyle={tooltipStyle}
               itemStyle={{ color: '#f3f3ef', fontWeight: 700 }}
-              formatter={(v, _n, item) => [`${v} sets, ${item.payload.sessions} sessions`, `Week of ${item.payload.week}`]}
+              formatter={(v, _n, item) => [
+                `${v} sets, ${item.payload.sessions} sessions`,
+                `Week of ${item.payload.week}`,
+              ]}
               labelFormatter={() => ''}
             />
             <Bar dataKey="sets" radius={[6, 6, 2, 2]} animationDuration={900}>
@@ -255,9 +264,7 @@ function Sessions({ days }: { days: WorkoutLogDay[] }) {
         {days.slice(0, shown).map((d) => (
           <li key={d.date} className="rounded-2xl border border-line bg-surface p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-extrabold">
-                {relativeDay(d.date)}
-              </p>
+              <p className="font-extrabold">{relativeDay(d.date)}</p>
               <p className="flex flex-wrap gap-3 text-sm font-semibold text-muted tabular-nums">
                 <span>{d.sets} sets</span>
                 {d.volume_kg > 0 && <span>{d.volume_kg.toLocaleString('en-IN')} kg moved</span>}
@@ -273,8 +280,7 @@ function Sessions({ days }: { days: WorkoutLogDay[] }) {
                 <li key={x.key} className="flex justify-between gap-3">
                   <span className="truncate">{x.name}</span>
                   <span className="shrink-0 font-bold tabular-nums">
-                    {x.sets} ×{' '}
-                    {x.best.weight_kg ? `${x.best.weight_kg} kg × ${x.best.reps}` : `${x.best.reps} reps`}
+                    {x.sets} × {x.best.weight_kg ? `${x.best.weight_kg} kg × ${x.best.reps}` : `${x.best.reps} reps`}
                   </span>
                 </li>
               ))}

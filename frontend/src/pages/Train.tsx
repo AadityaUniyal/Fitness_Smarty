@@ -1,4 +1,4 @@
-import { Check, Dumbbell, Flame, LineChart, Moon, Play, Repeat2, Settings2 } from 'lucide-react';
+import { Check, ChevronDown, Dumbbell, Flame, LineChart, Moon, Play, Repeat2, Settings2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
@@ -321,11 +321,15 @@ function SetupForm({
               }))}
             />
           </div>
-          <Field label="Minutes per session" htmlFor="mins" hint={
+          <Field
+            label="Minutes per session"
+            htmlFor="mins"
+            hint={
               split === 'custom'
                 ? "Your own days aren't trimmed; Smarty says if one runs long."
                 : 'Exercises are trimmed to fit, warm-up included.'
-            }>
+            }
+          >
             <Input
               id="mins"
               type="number"
@@ -452,9 +456,7 @@ function Plan({ profile }: { profile: TrainingProfile }) {
   const today = todayWeekday();
   const byWeekday = new Map(p.sessions.map((s, i) => [s.weekday ?? i, s]));
   // On a rest day, the next planned session this week (or next week).
-  const upcoming = p.today_day
-    ? null
-    : [1, 2, 3, 4, 5, 6, 7].map((n) => byWeekday.get((today + n) % 7)).find(Boolean);
+  const upcoming = p.today_day ? null : [1, 2, 3, 4, 5, 6, 7].map((n) => byWeekday.get((today + n) % 7)).find(Boolean);
   const shown = day ?? p.today_day ?? upcoming?.day ?? p.next_day;
   const session = p.sessions.find((s) => s.day === shown) ?? p.sessions[0];
 
@@ -658,7 +660,9 @@ function ExerciseCard({
   const [swapping, setSwapping] = useState(false);
   const [rating, setRating] = useState<ExerciseRating | null>(null);
   const [feedbackNote, setFeedbackNote] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   const done = Boolean(x.logged_today);
+  const detailsId = `exercise-${x.slot}-${x.key}`;
   const burned =
     done && x.kcal_per_set ? Math.round(x.logged_today!.sets.filter((r) => r.reps > 0).length * x.kcal_per_set) : 0;
 
@@ -744,148 +748,170 @@ function ExerciseCard({
         </strong>
         {x.prescription.reason}
       </p>
-      {x.forecast && (
-        <p className="mt-2 text-sm text-muted">
-          <span className="font-semibold text-blue">Forecast today:</span> about {x.forecast.e1rm} kg 1RM, 8 in 10
-          sessions land between {x.forecast.low} and {x.forecast.high} kg. From your past sessions on every lift.
-        </p>
-      )}
-      <p className="mt-2 text-sm text-muted">Form: {x.cue}</p>
-
-      <table className="mt-3 text-[15px]">
-        <thead>
-          <tr className="text-left text-sm text-muted">
-            <th className="w-8 pr-2 font-bold">Set</th>
-            {x.loaded && <th className="font-bold">kg</th>}
-            <th className="font-bold">Reps</th>
-            <th className="font-bold">
-              <abbr title="Reps in reserve: how many more you could have done">Left</abbr>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              <td className="py-1 font-bold">{i + 1}</td>
-              {x.loaded && (
-                <td className="py-1 pr-2">
-                  <Input
-                    aria-label={`Set ${i + 1} weight in kg`}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step={0.5}
-                    className="w-20 px-2"
-                    value={r.weight_kg ?? ''}
-                    onChange={(e) =>
-                      update(i, {
-                        weight_kg: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                  />
-                </td>
-              )}
-              <td className="py-1 pr-2">
-                <Input
-                  aria-label={`Set ${i + 1} reps`}
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={100}
-                  className="w-16 px-2"
-                  value={r.reps}
-                  onChange={(e) => update(i, { reps: Number(e.target.value) })}
-                />
-              </td>
-              <td className="py-1">
-                <Select
-                  aria-label={`Set ${i + 1} reps left`}
-                  className="w-[4.75rem] pl-2"
-                  value={r.rir}
-                  onChange={(e) => update(i, { rir: Number(e.target.value) })}
-                >
-                  {[0, 1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n === 5 ? '5+' : n}
-                    </option>
-                  ))}
-                </Select>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={done ? 'secondary' : 'lime'} loading={saving} onClick={save}>
-          {done ? 'Update today' : 'Log sets'}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setRows((r) => [...r, { ...(r[r.length - 1] ?? initialRows(x)[0]) }])}
-          disabled={rows.length >= 12}
-        >
-          Add set
-        </Button>
-        {rows.length > 1 && (
-          <Button size="sm" variant="ghost" onClick={() => setRows((r) => r.slice(0, -1))}>
-            Remove set
-          </Button>
-        )}
-        {x.alternatives.length > 0 && (
-          <label className="ml-auto flex items-center gap-2 text-sm font-bold">
-            <Repeat2 className="size-4" aria-hidden />
-            <span className="sr-only">Swap {x.name} for</span>
-            <Select
-              aria-label={`Swap ${x.name} for another exercise`}
-              className="w-48"
-              value=""
-              disabled={swapping}
-              onChange={(e) => e.target.value && swap(e.target.value)}
-            >
-              <option value="">Swap exercise…</option>
-              {x.alternatives.map((a) => (
-                <option key={a.key} value={a.key}>
-                  {a.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-      </div>
       {x.last && !done && (
         <p className="mt-2 text-sm text-muted">
           Last time ({formatShort(x.last.date)}):{' '}
           {x.last.sets.map((s) => (s.weight_kg ? `${s.weight_kg}×${s.reps}` : `${s.reps}`)).join(', ')}
         </p>
       )}
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((o) => !o)}
+        className="mt-2 inline-flex items-center gap-1 text-sm font-bold text-lime hover:underline"
+      >
+        {open ? 'Hide' : done ? 'Edit sets' : 'Log sets here'}
+        <ChevronDown className={cx('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
       <InlineError message={error} />
-      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/15 pt-2.5 text-xs">
-        <span className="mr-1 font-bold text-muted">How was it?</span>
-        {(
-          [
-            ['good', 'Good'],
-            ['disliked', "Didn't like"],
-            ['skipped', 'Skipped'],
-            ['pain', 'Pain'],
-          ] as [ExerciseRating, string][]
-        ).map(([val, label]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => rate(val)}
-            aria-pressed={rating === val}
-            className={cx(
-              'rounded-lg border border-line px-2.5 py-1 font-bold transition-colors',
-              rating === val ? (val === 'pain' ? 'bg-pink text-night' : 'bg-lime text-night') : 'bg-surface hover:bg-raised',
+      {open && (
+        <div id={detailsId}>
+          {x.forecast && (
+            <p className="mt-2 text-sm text-muted">
+              <span className="font-semibold text-blue">Forecast today:</span> about {x.forecast.e1rm} kg 1RM, 8 in 10
+              sessions land between {x.forecast.low} and {x.forecast.high} kg. From your past sessions on every lift.
+            </p>
+          )}
+          <p className="mt-2 text-sm text-muted">Form: {x.cue}</p>
+
+          <table className="mt-3 text-[15px]">
+            <thead>
+              <tr className="text-left text-sm text-muted">
+                <th className="w-8 pr-2 font-bold">Set</th>
+                {x.loaded && <th className="font-bold">kg</th>}
+                <th className="font-bold">Reps</th>
+                <th className="font-bold">
+                  <abbr title="Reps in reserve: how many more you could have done">Left</abbr>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td className="py-1 font-bold">{i + 1}</td>
+                  {x.loaded && (
+                    <td className="py-1 pr-2">
+                      <Input
+                        aria-label={`Set ${i + 1} weight in kg`}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step={0.5}
+                        className="w-20 px-2"
+                        value={r.weight_kg ?? ''}
+                        onChange={(e) =>
+                          update(i, {
+                            weight_kg: e.target.value ? Number(e.target.value) : null,
+                          })
+                        }
+                      />
+                    </td>
+                  )}
+                  <td className="py-1 pr-2">
+                    <Input
+                      aria-label={`Set ${i + 1} reps`}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={100}
+                      className="w-16 px-2"
+                      value={r.reps}
+                      onChange={(e) => update(i, { reps: Number(e.target.value) })}
+                    />
+                  </td>
+                  <td className="py-1">
+                    <Select
+                      aria-label={`Set ${i + 1} reps left`}
+                      className="w-[4.75rem] pl-2"
+                      value={r.rir}
+                      onChange={(e) => update(i, { rir: Number(e.target.value) })}
+                    >
+                      {[0, 1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>
+                          {n === 5 ? '5+' : n}
+                        </option>
+                      ))}
+                    </Select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" variant={done ? 'secondary' : 'lime'} loading={saving} onClick={save}>
+              {done ? 'Update today' : 'Log sets'}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setRows((r) => [...r, { ...(r[r.length - 1] ?? initialRows(x)[0]) }])}
+              disabled={rows.length >= 12}
+            >
+              Add set
+            </Button>
+            {rows.length > 1 && (
+              <Button size="sm" variant="ghost" onClick={() => setRows((r) => r.slice(0, -1))}>
+                Remove set
+              </Button>
             )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {feedbackNote && <p className="mt-2 rounded-lg border border-line bg-pink/30 px-3 py-1.5 text-xs font-bold">{feedbackNote}</p>}
+            {x.alternatives.length > 0 && (
+              <label className="ml-auto flex items-center gap-2 text-sm font-bold">
+                <Repeat2 className="size-4" aria-hidden />
+                <span className="sr-only">Swap {x.name} for</span>
+                <Select
+                  aria-label={`Swap ${x.name} for another exercise`}
+                  className="w-48"
+                  value=""
+                  disabled={swapping}
+                  onChange={(e) => e.target.value && swap(e.target.value)}
+                >
+                  <option value="">Swap exercise…</option>
+                  {x.alternatives.map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {a.name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line/15 pt-2.5 text-xs">
+            <span className="mr-1 font-bold text-muted">How was it?</span>
+            {(
+              [
+                ['good', 'Good'],
+                ['disliked', "Didn't like"],
+                ['skipped', 'Skipped'],
+                ['pain', 'Pain'],
+              ] as [ExerciseRating, string][]
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => rate(val)}
+                aria-pressed={rating === val}
+                className={cx(
+                  'rounded-lg border border-line px-2.5 py-1 font-bold transition-colors',
+                  rating === val
+                    ? val === 'pain'
+                      ? 'bg-pink text-night'
+                      : 'bg-lime text-night'
+                    : 'bg-surface hover:bg-raised',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {feedbackNote && (
+            <p className="mt-2 rounded-lg border border-line bg-pink/30 px-3 py-1.5 text-xs font-bold">
+              {feedbackNote}
+            </p>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -924,7 +950,7 @@ function StrengthChart({ exercise, onClose }: { exercise: PlannedExercise; onClo
           <>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+                <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid stroke="#ffffff14" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={formatShort} tick={axisTick} />
                   <YAxis tick={axisTick} domain={yDomain} allowDecimals={false} unit=" kg" width={72} />

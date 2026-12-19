@@ -31,9 +31,9 @@ export function PatternsPage() {
         <h2 className="font-semibold">Why there are no targets here</h2>
         <p className="mt-2 text-sm leading-relaxed">
           The 2023 international evidence-based guideline on PCOS (Teede et al., Human Reproduction 38:1655) found no
-          evidence that any one diet composition is better than another, and advises flexible, sustainable healthy eating
-          that suits you rather than restrictive diets. So Sakhi shows your patterns and doesn't prescribe a PCOS diet. It
-          doesn't diagnose or treat PCOS; talk to your doctor about symptoms.
+          evidence that any one diet composition is better than another, and advises flexible, sustainable healthy
+          eating that suits you rather than restrictive diets. So Sakhi shows your patterns and doesn't prescribe a PCOS
+          diet. It doesn't diagnose or treat PCOS; talk to your doctor about symptoms.
         </p>
       </SoftCard>
     </div>
@@ -74,8 +74,8 @@ function Body({ data }: { data: HerMealPatterns }) {
           </p>
           {data.fibre_coverage !== null && data.fibre_coverage < 0.9 && (
             <p className="mt-1 text-xs text-plum-soft">
-              Fibre is known for {Math.round(data.fibre_coverage * 100)}% of your calories (custom foods have none), so this
-              is an underestimate.
+              Fibre is known for {Math.round(data.fibre_coverage * 100)}% of your calories (custom foods have none), so
+              this is an underestimate.
             </p>
           )}
         </SoftCard>
@@ -119,12 +119,21 @@ function Body({ data }: { data: HerMealPatterns }) {
             <tbody>
               {[...data.by_day].reverse().map((day) => (
                 <tr key={day.date} className="border-t border-plum/10">
-                  <td className="py-2 pr-3 font-semibold whitespace-nowrap">{formatShort(day.date)}</td>
+                  <td className="py-2 pr-3 align-top font-semibold whitespace-nowrap">{formatShort(day.date)}</td>
                   {MEALS.map((m) => {
                     const meal = day.meals.find((x) => x.meal === m);
                     return (
-                      <td key={m} className={cx('py-2 pr-3 whitespace-nowrap', !meal && 'text-plum-soft/60')}>
-                        {meal ? `${Math.round(meal.kcal)} kcal · ${meal.protein_g} g protein · ${meal.fibre_g} g fibre` : '—'}
+                      <td key={m} className={cx('py-2 pr-3 align-top', !meal && 'text-plum-soft/60')}>
+                        {meal ? (
+                          <>
+                            <span className="block font-semibold whitespace-nowrap">{Math.round(meal.kcal)} kcal</span>
+                            <span className="block text-xs whitespace-nowrap text-plum-soft">
+                              {meal.protein_g} g protein · {meal.fibre_g} g fibre
+                            </span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                     );
                   })}

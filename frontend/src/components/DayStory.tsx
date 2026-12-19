@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityRings } from '@/components/ActivityRings';
 import { CountUp, prefersReducedMotion, usePinnedProgress } from '@/components/motion';
 import { cx } from '@/components/ui';
+import { num } from '@/lib/format';
 
 /** "A day with Smarty": the section pins while you scroll, a clock runs down the rail, and the phone's screen
  * changes with each moment of the day. With reduced motion it is a plain list. Screens are illustrations. */
@@ -91,7 +92,11 @@ function PinnedStory() {
                 aria-hidden={i !== active}
                 className={cx(
                   'absolute inset-0 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                  i === active ? 'translate-y-0 opacity-100' : i < active ? '-translate-y-8 opacity-0' : 'translate-y-8 opacity-0',
+                  i === active
+                    ? 'translate-y-0 opacity-100'
+                    : i < active
+                      ? '-translate-y-8 opacity-0'
+                      : 'translate-y-8 opacity-0',
                 )}
               >
                 <p className="text-xs font-bold tracking-[0.3em] text-lime uppercase">
@@ -109,7 +114,11 @@ function PinnedStory() {
                 aria-hidden={i !== active}
                 className={cx(
                   'absolute inset-0 p-4 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                  i === active ? 'scale-100 opacity-100' : i < active ? 'scale-95 opacity-0 -translate-x-6' : 'scale-95 opacity-0 translate-x-6',
+                  i === active
+                    ? 'scale-100 opacity-100'
+                    : i < active
+                      ? 'scale-95 opacity-0 -translate-x-6'
+                      : 'scale-95 opacity-0 translate-x-6',
                 )}
               >
                 {b.screen(i === active)}
@@ -220,7 +229,11 @@ function WeekScreen({ active }: { active: boolean }) {
             key={day}
             className={cx(
               'flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl border text-center transition-all duration-500',
-              i === 0 ? 'border-lime bg-lime text-night' : name ? 'border-line bg-surface' : 'border-line/40 text-muted',
+              i === 0
+                ? 'border-lime bg-lime text-night'
+                : name
+                  ? 'border-line bg-surface'
+                  : 'border-line/40 text-muted',
               active ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0',
             )}
             style={{ transitionDelay: active ? `${150 + i * 70}ms` : '0ms' }}
@@ -239,18 +252,22 @@ function WeekScreen({ active }: { active: boolean }) {
           <Dumbbell className="size-4 text-lime" aria-hidden /> Chest
         </p>
         <ul className="mt-2 space-y-1.5 text-[11px]">
-          {['Barbell bench press', 'Incline barbell bench press', 'Cable fly', 'Dumbbell bench press', 'Cable triceps pushdown'].map(
-            (x, i) => (
-              <li
-                key={x}
-                className={cx('flex justify-between transition-all duration-500', active ? 'opacity-100' : 'opacity-0')}
-                style={{ transitionDelay: active ? `${600 + i * 90}ms` : '0ms' }}
-              >
-                <span className="font-semibold">{x}</span>
-                <span className="text-muted">3 × 8-12</span>
-              </li>
-            ),
-          )}
+          {[
+            'Barbell bench press',
+            'Incline barbell bench press',
+            'Cable fly',
+            'Dumbbell bench press',
+            'Cable triceps pushdown',
+          ].map((x, i) => (
+            <li
+              key={x}
+              className={cx('flex justify-between transition-all duration-500', active ? 'opacity-100' : 'opacity-0')}
+              style={{ transitionDelay: active ? `${600 + i * 90}ms` : '0ms' }}
+            >
+              <span className="font-semibold">{x}</span>
+              <span className="text-muted">3 × 8-12</span>
+            </li>
+          ))}
         </ul>
         <p className="mt-3 flex gap-1.5 text-[10px] font-bold">
           <span className="rounded-full bg-sun px-2 py-0.5 text-night">about 55 min</span>
@@ -313,7 +330,7 @@ function PhotoScreen({ active }: { active: boolean }) {
             <span>
               <span className="font-bold">{t.name}</span> <span className="text-muted">· {t.amount}</span>
             </span>
-            <span className="font-bold tabular-nums">{t.kcal} kcal</span>
+            <span className="font-bold tabular-nums">{num(t.kcal)} kcal</span>
           </li>
         ))}
       </ul>
@@ -344,7 +361,10 @@ function LiftScreen({ active }: { active: boolean }) {
             <span className="font-bold text-muted">Set {i + 1}</span>
             <span className="font-bold">{s}</span>
             <Check
-              className={cx('size-4 text-lime transition-all duration-300', active ? 'scale-100 opacity-100' : 'scale-0 opacity-0')}
+              className={cx(
+                'size-4 text-lime transition-all duration-300',
+                active ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
+              )}
               style={{ transitionDelay: active ? `${650 + i * 450}ms` : '0ms' }}
               aria-hidden
             />

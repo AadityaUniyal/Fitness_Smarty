@@ -1,5 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/Layout';
 import { Button, Spinner } from './components/ui';
@@ -12,20 +12,21 @@ import { Onboarding } from './pages/Onboarding';
 import { PrivacyPage, PublicPrivacyPage } from './pages/Privacy';
 import { EatPage } from './pages/Eat';
 import { HomePage } from './pages/Home';
+import { lazyRetry } from './lib/lazyRetry';
 
 // The coach page pulls in recharts (~110 kB gzipped); load it only when opened.
-const CoachPage = lazy(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
-const TrainPage = lazy(() => import('./pages/Train').then((m) => ({ default: m.TrainPage })));
-const WorkoutPage = lazy(() => import('./pages/Workout').then((m) => ({ default: m.WorkoutPage })));
-const GoalPage = lazy(() => import('./pages/Goal').then((m) => ({ default: m.GoalPage })));
-const LabelPage = lazy(() => import('./pages/Label').then((m) => ({ default: m.LabelPage })));
+const CoachPage = lazyRetry(() => import('./pages/Coach').then((m) => ({ default: m.CoachPage })));
+const TrainPage = lazyRetry(() => import('./pages/Train').then((m) => ({ default: m.TrainPage })));
+const WorkoutPage = lazyRetry(() => import('./pages/Workout').then((m) => ({ default: m.WorkoutPage })));
+const GoalPage = lazyRetry(() => import('./pages/Goal').then((m) => ({ default: m.GoalPage })));
+const LabelPage = lazyRetry(() => import('./pages/Label').then((m) => ({ default: m.LabelPage })));
 // Sakhi, the women's section, has its own fonts and styles; none of it loads until someone opens it.
-const SakhiLayout = lazy(() => import('./her/SakhiLayout').then((m) => ({ default: m.SakhiLayout })));
-const SakhiHomePage = lazy(() => import('./her/SakhiHome').then((m) => ({ default: m.SakhiHomePage })));
-const NourishPage = lazy(() => import('./her/Nourish').then((m) => ({ default: m.NourishPage })));
-const CyclePage = lazy(() => import('./her/Cycle').then((m) => ({ default: m.CyclePage })));
-const MotherPage = lazy(() => import('./her/Mother').then((m) => ({ default: m.MotherPage })));
-const PatternsPage = lazy(() => import('./her/Patterns').then((m) => ({ default: m.PatternsPage })));
+const SakhiLayout = lazyRetry(() => import('./her/SakhiLayout').then((m) => ({ default: m.SakhiLayout })));
+const SakhiHomePage = lazyRetry(() => import('./her/SakhiHome').then((m) => ({ default: m.SakhiHomePage })));
+const NourishPage = lazyRetry(() => import('./her/Nourish').then((m) => ({ default: m.NourishPage })));
+const CyclePage = lazyRetry(() => import('./her/Cycle').then((m) => ({ default: m.CyclePage })));
+const MotherPage = lazyRetry(() => import('./her/Mother').then((m) => ({ default: m.MotherPage })));
+const PatternsPage = lazyRetry(() => import('./her/Patterns').then((m) => ({ default: m.PatternsPage })));
 
 export function App() {
   const { status, user, error, retry } = useAuth();

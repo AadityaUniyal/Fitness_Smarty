@@ -176,12 +176,17 @@ export function GoalPage() {
                 aria-checked={bodyType === b.value}
                 onClick={() => setBodyType(b.value)}
                 className={cx(
-                  'press rounded-2xl border p-4 text-left',
-                  bodyType === b.value ? 'border-lime bg-lime-soft' : 'border-line bg-surface hover:border-fg/30',
+                  'press rounded-3xl border p-5 text-left transition-colors',
+                  bodyType === b.value ? 'border-lime bg-lime text-night' : 'border-line bg-surface hover:border-fg/30',
                 )}
               >
-                <span className="block font-extrabold">{b.label}</span>
-                <span className="mt-0.5 block text-sm text-muted">{b.hint}</span>
+                <span className="flex items-center justify-between text-xl font-extrabold">
+                  {b.label}
+                  {bodyType === b.value && <Check className="size-5" aria-hidden />}
+                </span>
+                <span className={cx('mt-1 block text-sm', bodyType === b.value ? 'text-night/75' : 'text-muted')}>
+                  {b.hint}
+                </span>
               </button>
             ))}
           </div>
