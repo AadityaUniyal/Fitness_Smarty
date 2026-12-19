@@ -6,16 +6,17 @@ import {
   Button,
   ButtonLink,
   Card,
+  cx,
   EmptyState,
   ErrorState,
   Field,
   InlineError,
   Input,
   PageHeader,
+  PageSkeleton,
   Segmented,
   Select,
   Spinner,
-  cx,
 } from '@/components/ui';
 import { ApiError, api, messageOf } from '@/lib/api';
 import { formatShort } from '@/lib/dates';
@@ -137,7 +138,7 @@ export function TrainPage() {
     prefetched.current = Promise.resolve(undefined);
     return p;
   };
-  if (profile.loading && profile.data === undefined) return <Spinner />;
+  if (profile.loading && profile.data === undefined) return <PageSkeleton />;
   if (profile.error) return <ErrorState message={profile.error} onRetry={profile.reload} />;
 
   if (!profile.data || editing) {

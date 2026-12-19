@@ -1,7 +1,7 @@
 import { Check, ChevronLeft, Minus, Plus, Timer, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Badge, Button, ButtonLink, Card, cx, ErrorState, Spinner } from '@/components/ui';
+import { Badge, Button, ButtonLink, Card, cx, ErrorState, PageSkeleton } from '@/components/ui';
 import { api } from '@/lib/api';
 import { localToday } from '@/lib/dates';
 import { setsQueue } from '@/lib/setsQueue';
@@ -69,7 +69,7 @@ export function WorkoutPage() {
   const dayParam = params.get('day');
   const program = useAsync(api.program);
   if (!program.data)
-    return program.error ? <ErrorState message={program.error} onRetry={program.reload} /> : <Spinner />;
+    return program.error ? <ErrorState message={program.error} onRetry={program.reload} /> : <PageSkeleton />;
   const session = pickSession(program.data, dayParam ? Number(dayParam) : null);
   if (!session) return <ErrorState message="No session to start. Set up your training first." />;
   return (

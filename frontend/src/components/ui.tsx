@@ -125,7 +125,9 @@ export function Card({
   tone?: CardTone;
 }) {
   return (
-    <section className={cx('rounded-3xl border border-line p-5 shadow-lift sm:p-6', CARD_TONES[tone], className)}>
+    <section
+      className={cx('card-sheen rounded-3xl border border-line p-5 shadow-lift sm:p-6', CARD_TONES[tone], className)}
+    >
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {title && <h2 className="text-sm font-bold tracking-[0.14em] text-muted uppercase">{title}</h2>}
@@ -267,6 +269,25 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
   );
 }
 
+/** A page-shaped placeholder while a page's data loads: a title and a few cards with a light sweeping across. */
+export function PageSkeleton({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div role="status" className="space-y-6" aria-busy="true">
+      <span className="sr-only">{label}…</span>
+      <div aria-hidden className="space-y-3">
+        <div className="skeleton h-3 w-32 rounded-full" />
+        <div className="skeleton h-12 w-2/3 max-w-md rounded-2xl" />
+        <div className="skeleton h-4 w-1/2 max-w-sm rounded-full" />
+      </div>
+      <div aria-hidden className="skeleton h-40 rounded-3xl" />
+      <div aria-hidden className="grid gap-6 md:grid-cols-[3fr_2fr]">
+        <div className="skeleton h-64 rounded-3xl" />
+        <div className="skeleton h-64 rounded-3xl" />
+      </div>
+    </div>
+  );
+}
+
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex items-center gap-4 rounded-2xl border border-line bg-tomato-soft p-5 shadow-lift">
@@ -351,7 +372,9 @@ export function ProgressBar({
 }) {
   const share = max > 0 ? Math.min(value / max, 1) : 0;
   const over = overIsBad && value > max;
-  const fill = over ? 'bg-tomato text-night' : { lime: 'bg-lime text-night', pink: 'bg-pink text-night', blue: 'bg-blue', sun: 'bg-sun text-night' }[tone];
+  const fill = over
+    ? 'bg-tomato text-night'
+    : { lime: 'bg-lime text-night', pink: 'bg-pink text-night', blue: 'bg-blue', sun: 'bg-sun text-night' }[tone];
   return (
     <div
       role="progressbar"
@@ -362,7 +385,7 @@ export function ProgressBar({
       className="h-2 overflow-hidden rounded-full bg-fg/10"
     >
       <div
-        className={cx('h-full rounded-full transition-[width] duration-700', fill)}
+        className={cx('bar-fill h-full rounded-full transition-[width] duration-700', fill)}
         style={{ width: `${share * 100}%` }}
       />
     </div>

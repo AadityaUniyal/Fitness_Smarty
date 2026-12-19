@@ -13,10 +13,11 @@ import {
   ErrorState,
   InlineError,
   Input,
+  inputClass,
+  PageSkeleton,
   ProgressBar,
   Segmented,
   Spinner,
-  inputClass,
 } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { addDays, formatLong, formatShort, localToday } from '@/lib/dates';
@@ -58,7 +59,7 @@ export function CoachPage() {
   const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'roadmap';
   const coach = useAsync(api.coach);
   useReloadOnSync(coach.reload);
-  if (!coach.data) return coach.error ? <ErrorState message={coach.error} onRetry={coach.reload} /> : <Spinner />;
+  if (!coach.data) return coach.error ? <ErrorState message={coach.error} onRetry={coach.reload} /> : <PageSkeleton />;
   const data = coach.data;
   const t = data.target;
 

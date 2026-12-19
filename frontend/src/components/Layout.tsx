@@ -9,14 +9,14 @@ import {
   RefreshCw,
   UtensilsCrossed,
 } from 'lucide-react';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
 import { useUser } from '@/lib/auth';
 import { outbox } from '@/lib/outbox';
 import { useOnline, usePendingMeals } from '@/lib/sync';
 import { useSignOut } from './SignOut';
-import { cx, ErrorBoundary, Spinner } from './ui';
+import { cx, ErrorBoundary, PageSkeleton } from './ui';
 
 const NAV = [
   { to: '/', label: 'Home', icon: House, end: true },
@@ -142,24 +142,56 @@ function SyncStatus() {
 
 const navItem = (isActive: boolean) =>
   cx(
-    'relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide uppercase transition-colors',
-    isActive ? 'bg-fg/10 text-fg' : 'text-muted hover:text-fg',
+    'relative z-10 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide uppercase transition-colors',
+    isActive ? 'text-fg' : 'text-muted hover:text-fg',
   );
+
+/** The pill behind the active desktop tab, which slides to the new tab instead of jumping. */
+function useNavPill(pathname: string) {
+  const navRef = useRef<HTMLElement | null>(null);
+  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const active = navRef.current?.querySelector<HTMLElement>('[data-tab][aria-current="page"]');
+      setPill(active ? { left: active.offsetLeft, width: active.offsetWidth } : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [pathname]);
+  return { navRef, pill };
+}
 
 export function AppLayout() {
   const user = useUser();
   const { pathname } = useLocation();
+  const { navRef, pill } = useNavPill(pathname);
   return (
-    <div className="min-h-dvh">
+    <div className="app-glow min-h-dvh">
       {user.is_demo && <DemoBanner />}
-      <header className="sticky top-0 z-20 border-b border-line bg-bg/75 backdrop-blur-xl">
+      <header className="vt-header sticky top-0 z-20 border-b border-line bg-bg/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link to="/" viewTransition aria-label="Smarty, home">
             <Logo />
           </Link>
-          <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+          <nav ref={navRef} aria-label="Main" className="relative hidden items-center gap-1 md:flex">
+            <span
+              aria-hidden
+              className={cx(
+                'absolute top-1/2 h-8 -translate-y-1/2 rounded-full bg-fg/10 transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                pill ? 'opacity-100' : 'opacity-0',
+              )}
+              style={pill ? { left: pill.left, width: pill.width } : undefined}
+            />
             {DESKTOP_NAV.map(({ to, label, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} viewTransition className={({ isActive }) => navItem(isActive)}>
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                viewTransition
+                data-tab
+                className={({ isActive }) => navItem(isActive)}
+              >
                 <Icon className="size-4" aria-hidden />
                 {label}
               </NavLink>
@@ -207,15 +239,17 @@ export function AppLayout() {
 
       <main className="mx-auto max-w-5xl px-4 pt-6 pb-32 sm:px-6 md:pb-16">
         <ErrorBoundary resetKey={pathname}>
-          <Suspense fallback={<Spinner />}>
-            <Outlet />
+          <Suspense fallback={<PageSkeleton />}>
+            <div className="page-in">
+              <Outlet />
+            </div>
           </Suspense>
         </ErrorBoundary>
       </main>
 
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-3 z-20 grid grid-cols-5 items-end rounded-[1.75rem] border border-line bg-surface/85 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lift backdrop-blur-xl md:hidden"
+        className="vt-tabbar fixed inset-x-3 bottom-3 z-20 grid grid-cols-5 items-end rounded-[1.75rem] border border-line bg-surface/85 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lift backdrop-blur-xl md:hidden"
       >
         {[NAV[0], NAV[1], { to: '/log', label: 'Log', icon: Plus, end: false }, NAV[2], NAV[3]].map(
           ({ to, label, icon: Icon, end }) =>
@@ -255,9 +289,12 @@ export function AppLayout() {
                 {({ isActive }) => (
                   <>
                     <span
-                      className={cx('rounded-full px-3 py-0.5 transition-colors', isActive && 'bg-fg/12 text-lime')}
+                      className={cx(
+                        'rounded-full px-3 py-0.5 transition-all duration-300',
+                        isActive ? 'scale-105 bg-fg/12 text-lime' : 'scale-100',
+                      )}
                     >
-                      <Icon className="size-5" aria-hidden />
+                      <Icon className="size-5" strokeWidth={isActive ? 2.5 : 2} aria-hidden />
                     </span>
                     {label}
                   </>

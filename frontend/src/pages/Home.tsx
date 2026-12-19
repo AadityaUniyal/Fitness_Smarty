@@ -2,7 +2,7 @@ import { Dumbbell, Moon } from 'lucide-react';
 import { Reveal } from '@/components/motion';
 import { PlateauCard } from '@/components/Plateau';
 import { PickLookCard, RoadmapSummary } from '@/components/Roadmap';
-import { ButtonLink, Card, ErrorState, InlineError, Spinner } from '@/components/ui';
+import { ButtonLink, Card, ErrorState, InlineError, PageSkeleton } from '@/components/ui';
 import { canOpenSakhi } from '@/her/eligibility';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
@@ -33,7 +33,7 @@ export function HomePage() {
 
   if (!data) {
     if (error) return <ErrorState message={error} onRetry={reload} />;
-    return <Spinner />;
+    return <PageSkeleton />;
   }
   const { today, goal, program, coach } = data;
   const { line } = todayStatus(today);

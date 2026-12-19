@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ConfidenceBadge } from '@/components/coach';
 import { ActivityCard } from '@/components/ActivityCard';
 import { ActivityRings, type RingSpec } from '@/components/ActivityRings';
-import { Reveal } from '@/components/motion';
+import { CountUp, Reveal } from '@/components/motion';
 import {
   Badge,
   Button,
@@ -14,8 +14,8 @@ import {
   ErrorState,
   InlineError,
   Input,
+  PageSkeleton,
   ProgressBar,
-  Spinner,
 } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { addDays, defaultMeal, formatLong, formatShort, localToday } from '@/lib/dates';
@@ -46,7 +46,7 @@ export function TodayPage() {
 
   if (!data) {
     if (error) return <ErrorState message={error} onRetry={reload} />;
-    return <Spinner />;
+    return <PageSkeleton />;
   }
   const { today, yesterday, program, plan } = data;
   const { line } = todayStatus(today);
@@ -262,7 +262,9 @@ export function CaloriesCard({ data, program }: { data: TodayView; program: Trai
   return (
     <Card tone="lime">
       <ActivityRings rings={rings}>
-        <span className="text-2xl font-extrabold tabular-nums">{num(Math.abs(left))}</span>
+        <span className="text-2xl font-extrabold tabular-nums">
+          <CountUp value={Math.round(Math.abs(left))} duration={900} />
+        </span>
         <span className="text-xs font-bold tracking-wide uppercase opacity-80">
           {left >= 0 ? 'kcal left' : 'kcal over'}
         </span>

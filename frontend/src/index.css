@@ -198,6 +198,74 @@ body {
   from { opacity: 0; transform: translateY(18px); filter: blur(8px); }
 }
 
+/* The app's header and tab bar stay put while the page under them changes (they get their own transition groups). */
+.vt-header {
+  view-transition-name: app-header;
+}
+.vt-tabbar {
+  view-transition-name: app-tabbar;
+}
+::view-transition-old(app-header),
+::view-transition-new(app-header),
+::view-transition-old(app-tabbar),
+::view-transition-new(app-tabbar) {
+  animation: none;
+}
+
+/* Each page's sections rise in one after another when it opens. */
+.page-in > * > * {
+  animation: section-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.page-in > * > :nth-child(2) { animation-delay: 60ms; }
+.page-in > * > :nth-child(3) { animation-delay: 120ms; }
+.page-in > * > :nth-child(4) { animation-delay: 180ms; }
+.page-in > * > :nth-child(5) { animation-delay: 240ms; }
+.page-in > * > :nth-child(n + 6) { animation-delay: 300ms; }
+@keyframes section-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+/* A faint lime and blue glow at the top of every app page. */
+.app-glow {
+  background:
+    radial-gradient(60rem 22rem at 80% -6rem, rgb(212 255 58 / 0.06), transparent 70%),
+    radial-gradient(50rem 22rem at 0% -4rem, rgb(91 132 255 / 0.07), transparent 70%),
+    var(--color-bg);
+  background-repeat: no-repeat;
+}
+
+/* Cards: a hairline of light along the top edge. */
+.card-sheen {
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.035), transparent 5rem);
+}
+
+/* Loading placeholders: grey blocks with a light sweeping across. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.06);
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+/* Progress bars and rings fill from empty when they first appear. */
+.bar-fill {
+  animation: bar-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transform-origin: left;
+}
+@keyframes bar-fill {
+  from { transform: scaleX(0); }
+}
+
 /* Landing: glows, outlined chapter numbers and the staggered hero entrance. */
 .hero-glow {
   background:
@@ -327,6 +395,9 @@ input[type='number'] {
   }
   ::view-transition-old(root),
   ::view-transition-new(root) {
+    animation: none;
+  }
+  .skeleton::after {
     animation: none;
   }
 }
