@@ -42,7 +42,9 @@ export function HomePage() {
     <div aria-busy={loading} className="space-y-5">
       <header className="pt-2">
         <p className="text-xs font-bold tracking-[0.2em] text-lime uppercase">{formatLong(today.date)}</p>
-        <h1 className="font-display mt-2 text-6xl sm:text-7xl">Namaste, {user.name.split(' ')[0]}</h1>
+        <h1 className="font-display mt-2 text-6xl sm:text-7xl">
+          Namaste, <span className="text-lime">{user.name.split(' ')[0]}</span>
+        </h1>
         <p className="mt-3 text-[15px] text-muted">{line}</p>
       </header>
       {error && <InlineError message={`Couldn’t refresh, so this may be out of date. ${error}`} />}
@@ -109,6 +111,7 @@ function WorkoutCard({ program }: { program: TrainingProgram | null }) {
     <Card
       title={todays ? "Today's workout" : 'Rest day'}
       tone="blue"
+      className="relative overflow-hidden"
       action={
         program.week_sessions_planned ? (
           <span className="text-sm font-bold">
@@ -117,8 +120,23 @@ function WorkoutCard({ program }: { program: TrainingProgram | null }) {
         ) : undefined
       }
     >
+      <Dumbbell
+        className="pointer-events-none absolute -right-6 -bottom-8 size-40 -rotate-12 text-blue opacity-10"
+        aria-hidden
+      />
       {session ? (
         <>
+          {!!program.week_sessions_planned && (
+            <div className="mb-4 flex gap-1.5" aria-hidden>
+              {Array.from({ length: program.week_sessions_planned }, (_, i) => (
+                <span
+                  key={i}
+                  className={`bar-fill h-1.5 flex-1 rounded-full ${i < (program.week_sessions_done ?? 0) ? 'bg-blue' : 'bg-fg/15'}`}
+                  style={{ animationDelay: `${i * 90}ms` }}
+                />
+              ))}
+            </div>
+          )}
           <p className="flex items-center gap-2 text-2xl font-extrabold">
             <Dumbbell className="size-5" aria-hidden />
             {todays ? session.name : `Next: ${session.name}`}

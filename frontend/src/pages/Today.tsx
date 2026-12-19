@@ -1,4 +1,4 @@
-import { ArrowRight, Flame, Repeat2, Send, Sparkles } from 'lucide-react';
+import { ArrowRight, Dumbbell, Flame, Repeat2, Send, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ConfidenceBadge } from '@/components/coach';
@@ -125,16 +125,34 @@ function PlanCard({ data, plan }: { data: TodayView; plan: MealPlan | null }) {
 export function NextActionBanner({ today, program }: { today: TodayView; program: TrainingProgram | null }) {
   const proteinLeft = Math.max(0, Math.round(today.target.protein_g - today.day.totals.protein_g));
   const nextSession = program?.sessions.find((s) => s.day === program.next_day) ?? program?.sessions[0];
+  const tile =
+    'press group flex items-center gap-3 rounded-2xl border border-line px-4 py-3 shadow-lift hover:border-fg/25';
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-lime-soft px-4 py-3 text-sm font-semibold shadow-lift">
-      <span>
-        {proteinLeft > 0 ? `${proteinLeft} g protein left for today’s target.` : 'Protein target hit today.'}{' '}
-        {nextSession
-          ? `Next workout: Day ${nextSession.day} · ${nextSession.name} (~${nextSession.minutes} min).`
-          : 'No training plan set yet.'}
-      </span>
-      <Link to={nextSession ? '/train' : '/log'} className="font-extrabold underline underline-offset-2">
-        {nextSession ? 'Open trainer →' : 'Log food →'}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Link to="/log" viewTransition className={`${tile} tone-pink bg-pink-soft`}>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-pink text-night">
+          <Flame className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-bold tracking-[0.14em] text-muted uppercase">Protein</span>
+          <span className="block font-extrabold tabular-nums">
+            {proteinLeft > 0 ? `${proteinLeft} g left for today’s target` : 'Target hit today'}
+          </span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-1" aria-hidden />
+      </Link>
+      <Link to="/train" viewTransition className={`${tile} tone-blue bg-blue-soft`}>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue text-night">
+          <Dumbbell className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-bold tracking-[0.14em] text-muted uppercase">Next workout</span>
+          <span className="block truncate font-extrabold">
+            {nextSession ? `Day ${nextSession.day} · ${nextSession.name}` : 'Set up your trainer'}
+          </span>
+          {nextSession && <span className="block text-sm text-muted">about {nextSession.minutes} min</span>}
+        </span>
+        <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-1" aria-hidden />
       </Link>
     </div>
   );

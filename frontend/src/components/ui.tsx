@@ -25,9 +25,9 @@ export const cx = (...classes: (string | false | null | undefined)[]) => classes
 type Variant = 'primary' | 'secondary' | 'lime' | 'ghost' | 'danger';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-lime text-night press hover:shadow-glow',
+  primary: 'shine bg-lime text-night press hover:shadow-glow',
   secondary: 'bg-raised text-fg border border-line press hover:border-fg/25',
-  lime: 'bg-lime text-night press hover:shadow-glow',
+  lime: 'shine bg-lime text-night press hover:shadow-glow',
   danger: 'bg-tomato text-night press',
   ghost: 'text-fg hover:bg-fg/8 border border-transparent',
 };
@@ -103,12 +103,12 @@ export function PageHeader({
 
 type CardTone = 'white' | 'pink' | 'lime' | 'blue' | 'sun' | 'cream';
 const CARD_TONES: Record<CardTone, string> = {
-  white: 'bg-surface',
-  pink: 'bg-pink-soft',
-  lime: 'bg-lime-soft',
-  blue: 'bg-blue-soft',
-  sun: 'bg-sun-soft',
-  cream: 'bg-raised',
+  white: 'card-sheen bg-surface',
+  pink: 'tone-pink bg-pink-soft',
+  lime: 'tone-lime bg-lime-soft',
+  blue: 'tone-blue bg-blue-soft',
+  sun: 'tone-sun bg-sun-soft',
+  cream: 'card-sheen bg-raised',
 };
 
 export function Card({
@@ -125,9 +125,7 @@ export function Card({
   tone?: CardTone;
 }) {
   return (
-    <section
-      className={cx('card-sheen rounded-3xl border border-line p-5 shadow-lift sm:p-6', CARD_TONES[tone], className)}
-    >
+    <section className={cx('rounded-3xl border border-line p-5 shadow-lift sm:p-6', CARD_TONES[tone], className)}>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {title && <h2 className="text-sm font-bold tracking-[0.14em] text-muted uppercase">{title}</h2>}
