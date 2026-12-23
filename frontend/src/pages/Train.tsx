@@ -1,3 +1,4 @@
+import { LightDayCard } from '@/components/LightDay';
 import { Check, ChevronDown, Dumbbell, Flame, LineChart, Moon, Play, Repeat2, Settings2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -501,6 +502,8 @@ function Plan({
           </span>
         </p>
       ) : null}
+
+      <LightDayCard program={p} onChanged={program.reload} />
 
       <nav aria-label="This week" className="grid grid-cols-7 gap-1.5 sm:gap-2">
         {WEEKDAYS.map((label, w) => {

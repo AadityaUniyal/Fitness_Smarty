@@ -386,6 +386,9 @@ export const api = {
     request<TrainingProfile>('PUT', `/api/training/profile?today=${localToday()}`, body),
   deleteTraining: () => request<void>('DELETE', '/api/training/profile'),
   program: () => request<TrainingProgram>('GET', `/api/training/program?today=${localToday()}`),
+  /** Make today a lighter training day (eased plan, sets kept out of progression), or go back to the full plan. */
+  lightDay: (on: boolean) =>
+    request<{ day: string; light: boolean }>(on ? 'PUT' : 'DELETE', `/api/training/light-day?today=${localToday()}`),
   /** `recorded_at` orders saves from several devices: the server keeps the newest and refuses older ones (409). */
   saveSets: (
     exercise_key: string,

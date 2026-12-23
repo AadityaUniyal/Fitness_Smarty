@@ -482,7 +482,7 @@ export interface Prescription {
   weight_kg: number | null;
   reps: number;
   rir: number;
-  basis: 'first_time' | 'rir_rule' | 'reps';
+  basis: 'first_time' | 'rir_rule' | 'reps' | 'light_day';
   reason: string;
 }
 
@@ -532,6 +532,8 @@ export interface TrainingProgram {
   /** The session planned for today's weekday, or null on a rest day. */
   today_day?: number | null;
   kcal_today?: number | null;
+  /** Today is a lighter day: every exercise is eased and today's sets stay out of progression. */
+  light_today?: boolean;
   split?: SplitStyle;
   split_label?: string;
   trained_days_total: number;

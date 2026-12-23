@@ -22,6 +22,7 @@ from app.models import (
     ExerciseFeedback,
     HerVault,
     LabelledMeal,
+    LightDay,
     LogEntry,
     MatchFeedback,
     MealPlan,
@@ -174,6 +175,11 @@ def export_data(user: User = Depends(get_current_user), db: Session = Depends(ge
                 "rating": f.rating,
             }
             for f in ex_feedback
+        ],
+        # Days marked as lighter training days (dates only; no reason is ever stored).
+        "light_days": [
+            d.isoformat()
+            for d in db.scalars(select(LightDay.day).where(LightDay.user_id == user.id).order_by(LightDay.day))
         ],
         "daily_metrics": [DailyMetricOut.model_validate(m).model_dump(mode="json") for m in daily_metrics],
         "cardio_sessions": [CardioSessionOut.model_validate(c).model_dump(mode="json") for c in cardio_sessions],

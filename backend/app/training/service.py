@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.coach.day_split import split_week
 from app.her import life_stage as stages
-from app.models import CardioSession, TrainingProfile, User, WeightEntry, WorkoutSet
+from app.models import CardioSession, LightDay, TrainingProfile, User, WeightEntry, WorkoutSet
 
 from . import performance
 from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
@@ -27,7 +27,7 @@ from .program import (
     build_program,
     weekdays_for,
 )
-from .strength import SetLog, autoregulate, track
+from .strength import SetLog, autoregulate, round_to, track
 
 # Rep target inside each goal's range: the reps the load is prescribed for.
 TARGET_REPS = {"strength": 5, "muscle": 10, "fat_loss": 12, "fitness": 10}
@@ -87,6 +87,43 @@ def _sets_by_exercise(db: Session, user: User) -> dict[str, list[WorkoutSet]]:
     for r in rows:
         out[r.exercise_key].append(r)
     return out
+
+
+def light_days(db: Session, user: User) -> set[date]:
+    return set(db.scalars(select(LightDay.day).where(LightDay.user_id == user.id)))
+
+
+def without_light_days(rows: list[WorkoutSet], light: set[date]) -> list[WorkoutSet]:
+    """The sets progression reads: everything except days marked lighter."""
+    return [r for r in rows if r.performed_on not in light] if light else rows
+
+
+# A lighter day: about a tenth off the load, one set fewer and two more reps in reserve. Enough to feel easier on a
+# low day without turning the session into nothing; the sets logged are kept out of progression.
+LIGHT_LOAD = 0.9
+LIGHT_EXTRA_RIR = 2
+MAX_RIR = 5
+
+
+def lighter(item: dict) -> dict:
+    """The same exercise, eased for a lighter day."""
+    item = dict(item)
+    item["sets"] = max(1, item["sets"] - 1)
+    item["rir"] = min(item["rir"] + LIGHT_EXTRA_RIR, MAX_RIR)
+    p = dict(item["prescription"])
+    p["rir"] = min(p["rir"] + LIGHT_EXTRA_RIR, MAX_RIR)
+    if p.get("weight_kg"):
+        p["weight_kg"] = round_to(p["weight_kg"] * LIGHT_LOAD, item["increment_kg"] or 1.0)
+        change = "about 10% less weight, "
+    else:
+        change = ""
+    p["basis"] = "light_day"
+    p["reason"] = (
+        f"Lighter day: {change}one set fewer and {LIGHT_EXTRA_RIR} more reps in reserve. "
+        "Today's sets won't change your next loads."
+    )
+    item["prescription"] = p
+    return item
 
 
 def _sessions(rows: list[WorkoutSet]) -> list[dict]:
@@ -293,6 +330,10 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
             profile.split if profile.split in SPLIT_STYLES else "auto",
         )
     sets = _sets_by_exercise(db, user)
+    light = light_days(db, user)
+    # Progression, trends and forecasts read every set except those from lighter days.
+    progress_sets = {k: without_light_days(rows, light) for k, rows in sets.items()}
+    light_today = today in light
     kg = body_weight(db, user, today)
     weekdays = weekdays_for(profile.days_per_week, profile.weekdays)
     logged_days = sorted({r.performed_on for rows in sets.values() for r in rows})
@@ -305,48 +346,48 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         for p in s.exercises
         if p.exercise.loaded
     }
-    forecasts = performance_forecasts(sets, high_rep, today)
+    forecasts = performance_forecasts(progress_sets, high_rep, today)
     sessions = []
     for s in program.sessions:
         items = []
         for slot, p in zip(s.slots, s.exercises, strict=True):
             ex = p.exercise
             rows = sets.get(ex.key, [])
+            progress_rows = progress_sets.get(ex.key, [])
             history = _sessions(rows)
-            trend = strength_trend(rows) if ex.loaded else []
-            items.append(
-                {
-                    "slot": slot,
-                    "key": ex.key,
-                    "name": ex.name,
-                    "primary": ex.primary,
-                    "secondary": list(ex.secondary),
-                    "equipment": ex.equipment,
-                    "loaded": ex.loaded,
-                    "increment_kg": ex.increment_kg,
-                    "cue": ex.cue,
-                    "sets": p.sets,
-                    "reps_low": p.reps_low,
-                    "reps_high": p.reps_high,
-                    "rir": p.rir,
-                    "rest_s": p.rest_s,
-                    "prescription": prescription(ex.key, rows, profile.goal, today, p.rir),
-                    "last": history[-1] if history else None,
-                    "logged_today": next((h for h in history if h["date"] == today), None),
-                    "kcal_per_set": round(set_kcal(kg, p.rest_s), 1) if kg else None,
-                    "e1rm": trend[-1] if trend else None,
-                    "forecast": forecasts.get(ex.key),
-                    "alternatives": [
-                        {"key": e.key, "name": e.name}
-                        for e in EXERCISES
-                        if e.pattern == ex.pattern
-                        and e.key != ex.key
-                        and e.equipment in kit
-                        and e.level <= LEVEL[profile.experience]
-                        and e.key not in (profile.avoid or [])
-                    ],
-                }
-            )
+            trend = strength_trend(progress_rows) if ex.loaded else []
+            item = {
+                "slot": slot,
+                "key": ex.key,
+                "name": ex.name,
+                "primary": ex.primary,
+                "secondary": list(ex.secondary),
+                "equipment": ex.equipment,
+                "loaded": ex.loaded,
+                "increment_kg": ex.increment_kg,
+                "cue": ex.cue,
+                "sets": p.sets,
+                "reps_low": p.reps_low,
+                "reps_high": p.reps_high,
+                "rir": p.rir,
+                "rest_s": p.rest_s,
+                "prescription": prescription(ex.key, progress_rows, profile.goal, today, p.rir),
+                "last": history[-1] if history else None,
+                "logged_today": next((h for h in history if h["date"] == today), None),
+                "kcal_per_set": round(set_kcal(kg, p.rest_s), 1) if kg else None,
+                "e1rm": trend[-1] if trend else None,
+                "forecast": forecasts.get(ex.key),
+                "alternatives": [
+                    {"key": e.key, "name": e.name}
+                    for e in EXERCISES
+                    if e.pattern == ex.pattern
+                    and e.key != ex.key
+                    and e.equipment in kit
+                    and e.level <= LEVEL[profile.experience]
+                    and e.key not in (profile.avoid or [])
+                ],
+            }
+            items.append(lighter(item) if light_today else item)
         kcal = round(sum(p.sets * set_kcal(kg, p.rest_s) for p in s.exercises)) if kg else None
         sessions.append(
             {
@@ -387,6 +428,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         # The session planned for today's weekday, or null on a rest day.
         "today_day": next((s["day"] for s in sessions if s["weekday"] == today.weekday()), None),
         "kcal_today": training_kcal_on(db, user, today),
+        "light_today": light_today,
     }
 
 

@@ -7,7 +7,7 @@ import pytest
 
 from app.training.exercises import BY_KEY, EXERCISES
 from app.training.program import SPLITS, build_program
-from app.training.strength import SetLog, autoregulate, epley, load_for, prescribe, track
+from app.training.strength import SetLog, autoregulate, epley, load_for, prescribe, round_to, track
 
 
 def test_library_is_consistent():
@@ -228,3 +228,59 @@ def test_performance_forecast_appears_after_five_sessions(client, onboarded):
     f = x["forecast"]
     assert f["low"] < f["e1rm"] < f["high"]
     assert f["e1rm"] == pytest.approx(epley(70, 12), rel=0.1)
+
+
+def test_light_day_eases_today_and_stays_out_of_progression(client, onboarded):
+    _setup(client, onboarded)
+    program = client.get("/api/training/program", headers=onboarded).json()
+    first = next(x for x in program["sessions"][0]["exercises"] if x["loaded"])
+    increment = BY_KEY[first["key"]].increment_kg
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    sets = [{"weight_kg": 60, "reps": 10, "rir": 2}, {"weight_kg": 60, "reps": 10, "rir": 2}]
+    client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": yesterday, "exercise_key": first["key"], "sets": sets},
+    )
+    normal = next(
+        x
+        for x in client.get("/api/training/program", headers=onboarded).json()["sessions"][0]["exercises"]
+        if x["key"] == first["key"]
+    )
+    assert normal["prescription"]["weight_kg"] == 60
+
+    assert client.put("/api/training/light-day", headers=onboarded).json()["light"] is True
+    client.put("/api/training/light-day", headers=onboarded)  # marking twice is harmless
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert program["light_today"] is True
+    eased = next(x for x in program["sessions"][0]["exercises"] if x["key"] == first["key"])
+    assert eased["sets"] == max(1, normal["sets"] - 1)
+    assert eased["rir"] == min(normal["rir"] + 2, 5)
+    assert eased["prescription"]["basis"] == "light_day"
+    assert eased["prescription"]["weight_kg"] == pytest.approx(round_to(54, increment))
+    assert "won't change your next loads" in eased["prescription"]["reason"]
+
+    # Today's easy sets (lots in reserve) would normally push the next load up; on a light day they don't count.
+    today = date.today().isoformat()
+    easy = [{"weight_kg": 54, "reps": 10, "rir": 5}]
+    client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": today, "exercise_key": first["key"], "sets": easy},
+    )
+    hist = client.get(f"/api/training/history?exercise={first['key']}", headers=onboarded).json()
+    assert len(hist["sessions"]) == 2 and len(hist["trend"]) == 1
+    export = client.get("/api/me/export", headers=onboarded).json()
+    assert export["light_days"] == [today]
+
+    assert client.delete("/api/training/light-day", headers=onboarded).json()["light"] is False
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert program["light_today"] is False
+    back = next(x for x in program["sessions"][0]["exercises"] if x["key"] == first["key"])
+    assert back["prescription"]["basis"] == "rir_rule" and back["sets"] == normal["sets"]
+    hist = client.get(f"/api/training/history?exercise={first['key']}", headers=onboarded).json()
+    assert len(hist["trend"]) == 2
+
+
+def test_light_day_needs_a_training_setup(client, onboarded):
+    assert client.put("/api/training/light-day", headers=onboarded).status_code == 404

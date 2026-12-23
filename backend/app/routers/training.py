@@ -9,12 +9,20 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.db import get_db
 from app.her import life_stage as stages
-from app.models import ExerciseFeedback, TrainingProfile, User, WorkoutSet, WorkoutSetVersion
+from app.models import ExerciseFeedback, LightDay, TrainingProfile, User, WorkoutSet, WorkoutSetVersion
 from app.routers.dates import client_today
 from app.schemas import ExerciseFeedbackIn, SessionSetsIn, SwapIn, TrainingProfileIn, TrainingProfileOut
 from app.services.coach_service import reset_current_target
 from app.training.exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
-from app.training.service import DIET_FOR_GOAL, _sessions, program_view, strength_trend, workout_log
+from app.training.service import (
+    DIET_FOR_GOAL,
+    _sessions,
+    light_days,
+    program_view,
+    strength_trend,
+    without_light_days,
+    workout_log,
+)
 from app.versions import is_stale, recorded
 
 router = APIRouter(prefix="/api/training", tags=["training"])
@@ -239,8 +247,30 @@ def history(
         "exercise": exercise,
         "name": BY_KEY[exercise].name,
         "sessions": _sessions(rows),
-        "trend": strength_trend(rows) if BY_KEY[exercise].loaded else [],
+        "trend": strength_trend(without_light_days(rows, light_days(db, user))) if BY_KEY[exercise].loaded else [],
     }
+
+
+@router.put("/light-day")
+def mark_light_day(
+    today: date = Depends(client_today), user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Make today a lighter day: an eased plan, and today's sets kept out of progression. Anyone can choose one."""
+    _profile(db, user)
+    if db.get(LightDay, (user.id, today)) is None:
+        db.add(LightDay(user_id=user.id, day=today))
+        db.commit()
+    return {"day": today, "light": True}
+
+
+@router.delete("/light-day")
+def clear_light_day(
+    today: date = Depends(client_today), user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Back to the normal plan for today; today's sets count toward progression again."""
+    db.execute(delete(LightDay).where(LightDay.user_id == user.id, LightDay.day == today))
+    db.commit()
+    return {"day": today, "light": False}
 
 
 @router.get("/log")
@@ -258,6 +288,7 @@ def log(
 def delete_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Remove the training setup and every logged set."""
     db.execute(delete(WorkoutSet).where(WorkoutSet.user_id == user.id))
+    db.execute(delete(LightDay).where(LightDay.user_id == user.id))
     profile = db.get(TrainingProfile, user.id)
     if profile:
         db.delete(profile)

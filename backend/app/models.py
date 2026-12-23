@@ -281,6 +281,18 @@ class WorkoutSet(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class LightDay(Base):
+    """A day the user chose to train lighter. Its sets still count as training, but progression, strength trends and
+    forecasts leave them out, so an easy day never reads as lost strength or as room to add weight. Only the date is
+    stored, never the reason."""
+
+    __tablename__ = "light_days"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class WorkoutSetVersion(Base):
     """When the stored sets for one exercise on one day were recorded on the device that sent them. A queued save
     recorded earlier than this is stale and is refused, whatever order the saves arrive in (docs/RUNBOOK.md)."""

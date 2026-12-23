@@ -1,3 +1,4 @@
+import { IronFocusCard } from '@/components/IronFocus';
 import { ArrowRight, Dumbbell, Flame, Repeat2, Send, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -61,6 +62,7 @@ export function TodayPage() {
 
       {error && <InlineError message={`Couldn’t refresh, so this may be out of date. ${error}`} />}
       <QuickLog />
+      <IronFocusCard />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">

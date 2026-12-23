@@ -1,3 +1,4 @@
+import { IronFocusCard } from '@/components/IronFocus';
 import { Dumbbell, Moon } from 'lucide-react';
 import { Reveal } from '@/components/motion';
 import { PlateauCard } from '@/components/Plateau';
@@ -50,6 +51,7 @@ export function HomePage() {
       {error && <InlineError message={`Couldn’t refresh, so this may be out of date. ${error}`} />}
       {coach && <CheckInBanner coach={coach} today={today.date} />}
       <NextActionBanner today={today} program={program} />
+      <IronFocusCard />
 
       <Reveal variant="scale">
         {goal?.goal && goal.roadmap ? <RoadmapSummary goal={goal.goal} roadmap={goal.roadmap} /> : <PickLookCard />}
