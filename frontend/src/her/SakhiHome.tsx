@@ -1,10 +1,14 @@
-import { ArrowRight, Baby, CalendarHeart, Dumbbell, Leaf, Sprout } from 'lucide-react';
+import { ArrowRight, Baby, CalendarHeart, Dumbbell, Leaf, Lock, Sprout } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { cx } from '@/components/ui';
+import { CountUp } from '@/components/motion';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
+import { formatShort, localToday } from '@/lib/dates';
 import { useAsync } from '@/lib/useAsync';
+import { CycleRing } from './CycleRing';
+import { predictNextPeriod } from './cycle/predict';
+import { currentSession } from './cycle/vault';
 import { SakhiTitle, SoftCard } from './parts';
 
 export function SakhiHomePage() {
@@ -12,80 +16,101 @@ export function SakhiHomePage() {
   const week = useAsync(() => api.herNutrients(7));
   const first = user.name.split(' ')[0];
   const iron = week.data?.nutrients.find((n) => n.key === 'iron_mg');
+  // Cycle dates live only in the encrypted vault; they show here only while it is unlocked in this tab.
+  const session = currentSession(user.id);
+  const today = localToday();
+  const next = session ? predictNextPeriod(session.data.periods.map((p) => p.start)) : null;
 
   return (
     <div>
       <SakhiTitle
         title={`Namaste, ${first}`}
         mood="happy"
-        subtitle="A quieter corner of Smarty for what women's bodies need. It reads the meals you already log; there's nothing separate to keep up."
+        subtitle="Your cycle, iron and life stage, read from the meals and workouts you already log. Nothing separate to keep up."
       />
 
-      <Link to="/her/nourish" className="group block">
-        <SoftCard className="transition-transform group-hover:-translate-y-0.5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-md">
-              <Tag tone="live">Open now</Tag>
-              <h2 className="sakhi-display mt-3 flex items-center gap-2 text-3xl font-semibold">
-                <Leaf className="size-6 text-sage" aria-hidden />
-                Nourish
-              </h2>
-              <p className="mt-2 leading-relaxed text-plum-soft">
-                Iron, calcium and folate from your meals, against ICMR-NIN 2020 targets for adult women. ICMR-NIN puts
-                an adult woman's iron allowance at 29 mg a day.
-              </p>
-            </div>
-            {iron && iron.average !== null && (
-              <div className="rounded-2xl bg-petal px-5 py-4 text-right">
-                <p className="text-sm text-plum-soft">Iron, last 7 days</p>
-                <p className="text-3xl font-bold">
-                  {iron.average.toFixed(1)} <span className="text-base font-medium text-plum-soft">mg a day</span>
+      <div className="grid gap-5 md:grid-cols-5">
+        <Link to="/her/cycle" viewTransition className="group md:col-span-3">
+          <SoftCard tone="petal" className="press h-full group-hover:border-moon/40">
+            <p className="flex items-center gap-2 text-sm font-bold tracking-[0.14em] text-muted uppercase">
+              <CalendarHeart className="size-4 text-moon" aria-hidden /> Cycle
+            </p>
+            {next ? (
+              <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
+                <CycleRing next={next} today={today} size={150} />
+                <div>
+                  <p className="text-sm text-muted">Next period</p>
+                  <p className="font-display mt-1 text-4xl">Around {formatShort(next.likely)}</p>
+                  <p className="mt-2 text-sm text-muted">
+                    Likely {formatShort(next.p50.from)} – {formatShort(next.p50.to)}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 flex items-start gap-4">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-moon text-night">
+                  <Lock className="size-6" aria-hidden />
+                </span>
+                <p className="leading-relaxed text-muted">
+                  {session
+                    ? 'Log your last period start and Sakhi draws your cycle here, with an honest range for the next one.'
+                    : 'Unlock your cycle vault to see where you are in your cycle. Your dates are encrypted in this browser with a passphrase only you know.'}
                 </p>
-                <p className="text-sm text-plum-soft">Average requirement {iron.ear} mg</p>
               </div>
             )}
-          </div>
-          <p className="mt-4 flex items-center gap-1 font-semibold text-rose group-hover:gap-2">
-            See all three <ArrowRight className="size-4 transition-all" aria-hidden />
-          </p>
-        </SoftCard>
-      </Link>
+            <Go>{next ? 'Open Cycle' : session ? 'Log a period' : 'Open Cycle'}</Go>
+          </SoftCard>
+        </Link>
 
-      <Link to="/her/cycle" className="group mt-5 block">
-        <SoftCard className="transition-transform group-hover:-translate-y-0.5">
-          <Tag tone="live">Open now</Tag>
-          <h2 className="sakhi-display mt-3 flex items-center gap-2 text-3xl font-semibold">
-            <CalendarHeart className="size-6 text-rose" aria-hidden />
-            Cycle
-          </h2>
-          <p className="mt-2 max-w-xl leading-relaxed text-plum-soft">
-            Log your periods and see when the next one is likely, with a range that narrows as Sakhi learns your
-            pattern. Your dates are encrypted on this device with a passphrase only you know.
-          </p>
-          <p className="mt-4 flex items-center gap-1 font-semibold text-rose group-hover:gap-2">
-            Open Cycle <ArrowRight className="size-4 transition-all" aria-hidden />
-          </p>
-        </SoftCard>
-      </Link>
+        <Link to="/her/nourish" viewTransition className="group md:col-span-2">
+          <SoftCard className="press h-full group-hover:border-fg/25">
+            <p className="flex items-center gap-2 text-sm font-bold tracking-[0.14em] text-muted uppercase">
+              <Leaf className="size-4 text-sage" aria-hidden /> Iron, last 7 days
+            </p>
+            {iron && iron.average !== null ? (
+              <>
+                <p className="font-display mt-4 text-6xl">
+                  <CountUp value={iron.average} decimals={1} />
+                  <span className="ml-2 text-lg text-muted normal-case">mg a day</span>
+                </p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-fg/10">
+                  <div
+                    className={`bar-fill h-full rounded-full ${iron.average >= iron.ear ? 'bg-sage' : 'bg-marigold'}`}
+                    style={{ width: `${Math.min(iron.average / iron.rda, 1) * 100}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-sm text-muted">
+                  Average requirement {iron.ear} mg · allowance {iron.rda} mg (ICMR-NIN 2020)
+                </p>
+              </>
+            ) : (
+              <p className="mt-4 leading-relaxed text-muted">
+                Iron, calcium and folate from your meals, against ICMR-NIN 2020 needs for adult women.
+              </p>
+            )}
+            <Go>See iron, calcium and folate</Go>
+          </SoftCard>
+        </Link>
+      </div>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <Feature to="/her/patterns" icon={<Sprout className="size-5 text-sage" aria-hidden />} title="Meal patterns">
+      <div className="mt-5 grid gap-5 md:grid-cols-3">
+        <Feature to="/her/patterns" icon={<Sprout className="size-5" aria-hidden />} title="Meal patterns">
           How regularly you eat, with protein and fibre per meal. Useful with PCOS; information only, no prescribed
           diet.
         </Feature>
-        <Feature to="/her/baby" icon={<Baby className="size-5 text-rose" aria-hidden />} title="Pregnancy & baby">
+        <Feature to="/her/baby" icon={<Baby className="size-5" aria-hidden />} title="Pregnancy & feeding">
           Calorie and protein targets that follow ICMR-NIN 2020's additions for pregnancy and breastfeeding, with no
           weight-loss goals.
         </Feature>
-        <Feature to="/train" icon={<Dumbbell className="size-5 text-plum" aria-hidden />} title="Strength training">
-          A weekly plan for your aim, kit and time, with next loads from how many reps you had left. Your eating goal
-          can follow it (paused during pregnancy and breastfeeding).
+        <Feature to="/train" icon={<Dumbbell className="size-5" aria-hidden />} title="Strength training">
+          The same progressive plan as everyone: loads from how many reps you had left. Your eating goal can follow it
+          (paused during pregnancy and breastfeeding).
         </Feature>
       </div>
 
-      <SoftCard tone="petal" className="mt-12">
-        <h2 className="sakhi-display text-2xl font-semibold">What Sakhi keeps</h2>
-        <p className="mt-2 leading-relaxed text-plum-soft">
+      <SoftCard className="mt-8">
+        <h2 className="text-sm font-bold tracking-[0.14em] text-muted uppercase">What Sakhi keeps</h2>
+        <p className="mt-3 leading-relaxed text-muted">
           Nourish works out its numbers from the meals already in your Smarty log, each time you open it. Cycle keeps
           your period dates in an encrypted vault the server can't read; a pregnancy or breastfeeding stage is saved
           with your profile. Your data export and account deletion cover both.
@@ -95,29 +120,21 @@ export function SakhiHomePage() {
   );
 }
 
-function Tag({ tone, children }: { tone: 'live' | 'planned'; children: ReactNode }) {
+function Go({ children }: { children: ReactNode }) {
   return (
-    <span
-      className={cx(
-        'inline-block rounded-full px-3 py-0.5 text-xs font-semibold tracking-wide uppercase',
-        tone === 'live' ? 'bg-sage-soft text-sage' : 'bg-marigold-soft text-marigold',
-      )}
-    >
-      {children}
-    </span>
+    <p className="mt-5 flex items-center gap-1 font-bold text-moon">
+      {children} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
+    </p>
   );
 }
 
 function Feature({ to, icon, title, children }: { to: string; icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <Link to={to} className="group block">
-      <SoftCard className="h-full transition-transform group-hover:-translate-y-0.5">
-        <Tag tone="live">Open now</Tag>
-        <h3 className="sakhi-display mt-3 flex items-center gap-2 text-xl font-semibold">
-          {icon}
-          {title}
-        </h3>
-        <p className="mt-2 text-[15px] leading-relaxed text-plum-soft">{children}</p>
+    <Link to={to} viewTransition className="group block">
+      <SoftCard className="press h-full group-hover:border-fg/25">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-moon-soft text-moon">{icon}</span>
+        <h3 className="mt-4 text-lg font-extrabold">{title}</h3>
+        <p className="mt-2 text-[15px] leading-relaxed text-muted">{children}</p>
       </SoftCard>
     </Link>
   );

@@ -1,4 +1,4 @@
-// Sakhi's own building blocks. They share nothing visual with components/ui.tsx: no ink outlines, no hard shadows.
+// Sakhi's building blocks, in Smarty's dark style: hairline borders, raised surfaces and a moon-violet accent.
 import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cx } from '@/components/ui';
@@ -14,13 +14,17 @@ export function SoftCard({
   tone?: 'white' | 'faint' | 'petal' | 'sage' | 'marigold';
 }) {
   const tones = {
-    white: 'bg-white/85',
-    faint: 'bg-white/55',
-    petal: 'bg-petal',
+    white: 'card-sheen bg-surface',
+    faint: 'bg-surface/60',
+    petal: 'tone-moon bg-moon-soft',
     sage: 'bg-sage-soft',
-    marigold: 'bg-marigold-soft',
+    marigold: 'tone-sun bg-marigold-soft',
   };
-  return <section className={cx('rounded-[1.75rem] p-6 shadow-soft', tones[tone], className)}>{children}</section>;
+  return (
+    <section className={cx('rounded-3xl border border-line p-5 shadow-lift sm:p-6', tones[tone], className)}>
+      {children}
+    </section>
+  );
 }
 
 export function SakhiTitle({ title, subtitle, mood }: { title: string; subtitle?: ReactNode; mood?: ChandniMood }) {
@@ -28,8 +32,9 @@ export function SakhiTitle({ title, subtitle, mood }: { title: string; subtitle?
     <header className="mb-8 flex items-center gap-4">
       {mood && <Chandni mood={mood} size={72} className="shrink-0" />}
       <div>
-        <h1 className="sakhi-display text-4xl font-semibold sm:text-5xl">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-plum-soft">{subtitle}</p>}
+        <p className="mb-2 text-xs font-bold tracking-[0.2em] text-moon uppercase">Sakhi</p>
+        <h1 className="font-display text-5xl sm:text-6xl">{title}</h1>
+        {subtitle && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
       </div>
     </header>
   );
@@ -60,8 +65,10 @@ export function SakhiError({ message, onRetry }: { message: string; onRetry?: ()
 
 export function pillClass(variant: 'primary' | 'quiet' = 'primary', className?: string) {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-semibold transition-colors',
-    variant === 'primary' ? 'bg-rose text-white hover:bg-rose-deep' : 'bg-white/70 text-plum hover:bg-white',
+    'press inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-bold tracking-wide disabled:cursor-not-allowed disabled:opacity-40',
+    variant === 'primary'
+      ? 'shine bg-moon text-night hover:shadow-[0_10px_40px_-10px_rgb(182_156_255/0.55)]'
+      : 'border border-line bg-raised text-fg hover:border-fg/25',
     className,
   );
 }

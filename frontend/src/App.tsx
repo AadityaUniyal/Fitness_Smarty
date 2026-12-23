@@ -1,5 +1,4 @@
 import { AlertTriangle } from 'lucide-react';
-import { Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/Layout';
 import { Button, Spinner } from './components/ui';
@@ -20,7 +19,7 @@ const TrainPage = lazyRetry(() => import('./pages/Train').then((m) => ({ default
 const WorkoutPage = lazyRetry(() => import('./pages/Workout').then((m) => ({ default: m.WorkoutPage })));
 const GoalPage = lazyRetry(() => import('./pages/Goal').then((m) => ({ default: m.GoalPage })));
 const LabelPage = lazyRetry(() => import('./pages/Label').then((m) => ({ default: m.LabelPage })));
-// Sakhi, the women's section, has its own fonts and styles; none of it loads until someone opens it.
+// Sakhi, the women's section, loads only when someone opens it.
 const SakhiLayout = lazyRetry(() => import('./her/SakhiLayout').then((m) => ({ default: m.SakhiLayout })));
 const SakhiHomePage = lazyRetry(() => import('./her/SakhiHome').then((m) => ({ default: m.SakhiHomePage })));
 const NourishPage = lazyRetry(() => import('./her/Nourish').then((m) => ({ default: m.NourishPage })));
@@ -89,20 +88,13 @@ export function App() {
         <Route path="profile" element={<Navigate to="/me" replace />} />
         {/* Just finished onboarding: this renders before navigate('/goal') lands, so send it there too. */}
         <Route path="onboarding" element={<Navigate to="/goal" replace />} />
-      </Route>
-      <Route
-        path="her"
-        element={
-          <Suspense fallback={<Spinner label="Opening Sakhi" />}>
-            <SakhiLayout />
-          </Suspense>
-        }
-      >
-        <Route index element={<SakhiHomePage />} />
-        <Route path="nourish" element={<NourishPage />} />
-        <Route path="cycle" element={<CyclePage />} />
-        <Route path="baby" element={<MotherPage />} />
-        <Route path="patterns" element={<PatternsPage />} />
+        <Route path="her" element={<SakhiLayout />}>
+          <Route index element={<SakhiHomePage />} />
+          <Route path="nourish" element={<NourishPage />} />
+          <Route path="cycle" element={<CyclePage />} />
+          <Route path="baby" element={<MotherPage />} />
+          <Route path="patterns" element={<PatternsPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

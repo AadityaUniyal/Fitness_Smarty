@@ -8,6 +8,7 @@ import { formatShort, localToday } from '@/lib/dates';
 import type { HerVault, Weight } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 import { predictNextPeriod } from './cycle/predict';
+import { CycleRing } from './CycleRing';
 import { cycleAdjustedTrend } from './cycle/weightTrend';
 import {
   addPeriod,
@@ -139,7 +140,12 @@ function SetUp({ userId, onOpen }: { userId: number; onOpen: (s: VaultSession) =
           />
         </label>
         <label className="flex items-start gap-2 rounded-2xl bg-marigold-soft p-3 text-sm leading-relaxed">
-          <input type="checkbox" className="mt-1" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={understood}
+            onChange={(e) => setUnderstood(e.target.checked)}
+          />
           <span>
             I understand that if I forget this passphrase my cycle dates can't be recovered. I can only delete them and
             start again.
@@ -219,7 +225,11 @@ function Unlock({
           <button type="submit" className={pillClass('primary')} disabled={busy || !pass}>
             {busy ? 'Unlocking…' : 'Unlock'}
           </button>
-          <button type="button" className="text-sm font-semibold text-plum-soft underline" onClick={() => setForgot(true)}>
+          <button
+            type="button"
+            className="text-sm font-semibold text-plum-soft underline"
+            onClick={() => setForgot(true)}
+          >
             Forgot it?
           </button>
         </div>
@@ -227,8 +237,8 @@ function Unlock({
       {forgot && (
         <div className="mt-5 rounded-2xl bg-marigold-soft p-4 text-sm leading-relaxed">
           <p>
-            Nobody can recover a forgotten passphrase, because it was never sent anywhere. You can delete the locked dates
-            and start a new vault. This can't be undone.
+            Nobody can recover a forgotten passphrase, because it was never sent anywhere. You can delete the locked
+            dates and start a new vault. This can't be undone.
           </p>
           <button type="button" className={pillClass('quiet', 'mt-3')} disabled={busy} onClick={startOver}>
             <Trash2 className="size-4" aria-hidden /> Delete my cycle dates
@@ -319,18 +329,50 @@ function Open({
             {weightTrend.estimated_water_kg >= 0.2
               ? `Sakhi estimates about +${weightTrend.estimated_water_kg} kg of pre-period water weight in your logs; the adjusted line smooths that out.`
               : 'No strong pre-period water spike detected yet, so the adjusted line tracks your regular trend.'}{' '}
-            Computed in this browser only — your cycle dates never leave this device, and your server-side coach target stays unchanged.
+            Computed in this browser only — your cycle dates never leave this device, and your server-side coach target
+            stays unchanged.
           </p>
           <div className="mt-4 h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={weightTrend.points}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e9dde4" />
-                <XAxis dataKey="date" tickFormatter={formatShort} tick={{ fontSize: 12, fill: '#5f4654' }} />
-                <YAxis domain={['auto', 'auto']} tick={{ fontSize: 12, fill: '#5f4654' }} width={42} />
-                <Tooltip labelFormatter={(v) => formatShort(String(v))} />
-                <Line type="monotone" dataKey="weight_kg" name="Scale (kg)" stroke="#b8a3b0" dot={{ r: 2 }} strokeWidth={1} />
-                <Line type="monotone" dataKey="raw_trend_kg" name="Raw trend" stroke="#7d5a6e" dot={false} strokeWidth={2} strokeDasharray="4 4" />
-                <Line type="monotone" dataKey="adjusted_trend_kg" name="Cycle-adjusted" stroke="#b8326a" dot={false} strokeWidth={2.5} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgb(255 255 255 / 0.08)" />
+                <XAxis dataKey="date" tickFormatter={formatShort} tick={{ fontSize: 12, fill: '#a3a3aa' }} />
+                <YAxis domain={['auto', 'auto']} tick={{ fontSize: 12, fill: '#a3a3aa' }} width={42} />
+                <Tooltip
+                  labelFormatter={(v) => formatShort(String(v))}
+                  contentStyle={{
+                    borderRadius: 14,
+                    border: '1px solid rgb(255 255 255 / 0.1)',
+                    background: '#1c1c1f',
+                    color: '#f3f3ef',
+                    fontSize: 14,
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="weight_kg"
+                  name="Scale (kg)"
+                  stroke="#6b6b73"
+                  dot={{ r: 2 }}
+                  strokeWidth={1}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="raw_trend_kg"
+                  name="Raw trend"
+                  stroke="#a3a3aa"
+                  dot={false}
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="adjusted_trend_kg"
+                  name="Cycle-adjusted"
+                  stroke="#b69cff"
+                  dot={false}
+                  strokeWidth={2.5}
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -357,11 +399,23 @@ function Open({
         <form onSubmit={add} className="mt-4 flex flex-wrap items-end gap-3">
           <label className="block">
             <span className="text-sm font-semibold">First day</span>
-            <input type="date" max={today} className={cx(inputClass, 'mt-1')} value={start} onChange={(e) => setStart(e.target.value)} />
+            <input
+              type="date"
+              max={today}
+              className={cx(inputClass, 'mt-1')}
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
           </label>
           <label className="block">
             <span className="text-sm font-semibold">Last day (optional)</span>
-            <input type="date" max={today} className={cx(inputClass, 'mt-1')} value={end} onChange={(e) => setEnd(e.target.value)} />
+            <input
+              type="date"
+              max={today}
+              className={cx(inputClass, 'mt-1')}
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
           </label>
           <button type="submit" className={pillClass('primary')} disabled={busy || !start}>
             {busy ? 'Saving…' : 'Save'}
@@ -394,7 +448,9 @@ function Open({
 
       <SoftCard tone="faint">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-plum-soft">Unlocked in this tab only. Closing or reloading it locks the vault again.</p>
+          <p className="text-sm text-plum-soft">
+            Unlocked in this tab only. Closing or reloading it locks the vault again.
+          </p>
           <button type="button" className={pillClass('quiet')} onClick={onLock}>
             <Lock className="size-4" aria-hidden /> Lock now
           </button>
@@ -410,7 +466,11 @@ function Open({
               onChange={(e) => setNewPass(e.target.value)}
             />
           </label>
-          <button type="submit" className={pillClass('quiet')} disabled={busy || newPass.length < MIN_PASSPHRASE_LENGTH}>
+          <button
+            type="submit"
+            className={pillClass('quiet')}
+            disabled={busy || newPass.length < MIN_PASSPHRASE_LENGTH}
+          >
             Change passphrase
           </button>
         </form>
@@ -424,20 +484,25 @@ function Prediction({ next, today }: { next: NonNullable<ReturnType<typeof predi
   const late = today > next.p80.to;
   return (
     <SoftCard tone="petal">
-      <p className="text-sm font-semibold text-plum-soft">Next period</p>
-      <p className="sakhi-display mt-1 text-4xl font-semibold">Around {formatShort(next.likely)}</p>
-      <p className="mt-2 leading-relaxed">
-        Likely between <strong>{formatShort(next.p50.from)}</strong> and <strong>{formatShort(next.p50.to)}</strong> (about
-        half of cycles), and between <strong>{formatShort(next.p80.from)}</strong> and{' '}
-        <strong>{formatShort(next.p80.to)}</strong> for about 8 in 10.
-      </p>
-      <p className="mt-3 text-sm leading-relaxed text-plum-soft">
-        {next.basis === 'personal'
-          ? `Based on your last ${next.forecast.used} cycles, starting from typical cycle lengths.`
-          : 'A rough guess from typical cycle lengths; ranges this early are less reliable. Log two or more periods for an estimate based on you.'}
-        {next.forecast.excluded.length > 0 &&
-          ` ${next.forecast.excluded.length} cycle${next.forecast.excluded.length > 1 ? 's were' : ' was'} left out as unusually short or long (often a missed log).`}
-      </p>
+      <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
+        <CycleRing next={next} today={today} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold tracking-[0.14em] text-muted uppercase">Next period</p>
+          <p className="sakhi-display mt-2 text-4xl">Around {formatShort(next.likely)}</p>
+          <p className="mt-2 leading-relaxed">
+            Likely between <strong>{formatShort(next.p50.from)}</strong> and <strong>{formatShort(next.p50.to)}</strong>{' '}
+            (about half of cycles), and between <strong>{formatShort(next.p80.from)}</strong> and{' '}
+            <strong>{formatShort(next.p80.to)}</strong> for about 8 in 10.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-plum-soft">
+            {next.basis === 'personal'
+              ? `Based on your last ${next.forecast.used} cycles, starting from typical cycle lengths.`
+              : 'A rough guess from typical cycle lengths; ranges this early are less reliable. Log two or more periods for an estimate based on you.'}
+            {next.forecast.excluded.length > 0 &&
+              ` ${next.forecast.excluded.length} cycle${next.forecast.excluded.length > 1 ? 's were' : ' was'} left out as unusually short or long (often a missed log).`}
+          </p>
+        </div>
+      </div>
       {late && (
         <p className="mt-3 rounded-2xl bg-white/70 p-3 text-sm leading-relaxed">
           This period is later than your usual range. Cycles do vary; if you're worried, talk to a doctor.
@@ -454,11 +519,16 @@ function Privacy() {
         <ShieldCheck className="size-5 text-sage" aria-hidden /> What Smarty can and can't see
       </h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed">
-        <li>Your dates are encrypted in this browser (AES-256-GCM, key from your passphrase). The server stores ciphertext only.</li>
-        <li>The server can see that you have a vault, roughly how big it is (in 1 KB steps) and when it was last saved.</li>
         <li>
-          The predictions are worked out in your browser too. Like any web app, this one trusts the code Smarty serves to your
-          browser.
+          Your dates are encrypted in this browser (AES-256-GCM, key from your passphrase). The server stores ciphertext
+          only.
+        </li>
+        <li>
+          The server can see that you have a vault, roughly how big it is (in 1 KB steps) and when it was last saved.
+        </li>
+        <li>
+          The predictions are worked out in your browser too. Like any web app, this one trusts the code Smarty serves
+          to your browser.
         </li>
       </ul>
     </SoftCard>

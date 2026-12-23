@@ -197,13 +197,15 @@ export function AppLayout() {
               </NavLink>
             ))}
             {canOpenSakhi(user) && (
-              <Link
+              <NavLink
                 to="/her"
-                className="flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-bold tracking-wide text-muted uppercase transition-colors hover:text-fg"
+                viewTransition
+                data-tab
+                className={({ isActive }) => cx(navItem(isActive), isActive && 'text-moon')}
               >
                 <Moon className="size-4" aria-hidden />
                 Sakhi
-              </Link>
+              </NavLink>
             )}
             <NavLink
               to="/log"
@@ -220,19 +222,36 @@ export function AppLayout() {
               Log food
             </NavLink>
           </nav>
-          <NavLink
-            to="/me"
-            viewTransition
-            aria-label="Me: profile and settings"
-            className={({ isActive }) =>
-              cx(
-                'flex size-10 items-center justify-center rounded-full border text-sm font-extrabold uppercase md:hidden',
-                isActive ? 'border-lime bg-lime text-night' : 'border-line bg-raised text-fg',
-              )
-            }
-          >
-            {user.name.trim().charAt(0) || <CircleUserRound className="size-5" aria-hidden />}
-          </NavLink>
+          <div className="flex items-center gap-2 md:hidden">
+            {canOpenSakhi(user) && (
+              <NavLink
+                to="/her"
+                viewTransition
+                aria-label="Sakhi"
+                className={({ isActive }) =>
+                  cx(
+                    'flex size-10 items-center justify-center rounded-full border',
+                    isActive ? 'border-moon bg-moon text-night' : 'border-line bg-raised text-moon',
+                  )
+                }
+              >
+                <Moon className="size-5" aria-hidden />
+              </NavLink>
+            )}
+            <NavLink
+              to="/me"
+              viewTransition
+              aria-label="Me: profile and settings"
+              className={({ isActive }) =>
+                cx(
+                  'flex size-10 items-center justify-center rounded-full border text-sm font-extrabold uppercase',
+                  isActive ? 'border-lime bg-lime text-night' : 'border-line bg-raised text-fg',
+                )
+              }
+            >
+              {user.name.trim().charAt(0) || <CircleUserRound className="size-5" aria-hidden />}
+            </NavLink>
+          </div>
         </div>
         <SyncStatus />
       </header>

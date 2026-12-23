@@ -38,24 +38,23 @@
   --shadow-glow: 0 0 0 1px rgb(212 255 58 / 0.35), 0 10px 40px -10px rgb(212 255 58 / 0.45);
 
   /*
-   * Sakhi, the women's section, has its own look: soft serif headings, no ink outlines, plum on blush.
-   *   rose  actions   sage  met the target   marigold  below the target or uncertain
-   * Its fonts load only with the section (see her/sakhi.css). Text pairs pass WCAG AA: plum on blush 13.7:1,
-   * plum-soft on blush 7.2:1, white on rose 6.1:1, sage and marigold text on white, blush or their soft tints 4.8:1 or more.
+   * Sakhi, the women's section, uses Smarty's own dark look with one accent of its own: moon violet, for the
+   * cycle and anything Sakhi adds. Dark text on moon is 9:1, moon text on the surface 8:1.
    */
-  --font-sakhi: 'Figtree Variable', ui-sans-serif, system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-sakhi-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --color-plum: #3d1a35;
-  --color-plum-soft: #6b4560;
-  --color-blush: #fbf3f0;
-  --color-petal: #f5e1e3;
-  --color-rose: #a8395f;
-  --color-rose-deep: #862a4a;
-  --color-sage: #3f6545;
-  --color-sage-soft: #e1ecdf;
-  --color-marigold: #965800;
-  --color-marigold-soft: #fbecd0;
-  --shadow-soft: 0 1px 2px rgb(61 26 53 / 0.06), 0 8px 24px -12px rgb(61 26 53 / 0.18);
+  --color-moon: #b69cff;
+  --color-moon-soft: #1d1730;
+  /* Sakhi's older colour names, kept so its pages read well; sakhi.css points them at the dark palette. */
+  --color-plum: #f3f3ef;
+  --color-plum-soft: #a3a3aa;
+  --color-blush: #0b0b0c;
+  --color-petal: #1d1730;
+  --color-rose: #b69cff;
+  --color-rose-deep: #cbb8ff;
+  --color-sage: #8fe3a8;
+  --color-sage-soft: #122319;
+  --color-marigold: #ffc53d;
+  --color-marigold-soft: #29210c;
+  --shadow-soft: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -24px rgb(0 0 0 / 0.9);
 
 
   --animate-bob: bob 3.2s ease-in-out infinite;
@@ -243,6 +242,7 @@ body {
 .tone-lime { background-image: radial-gradient(28rem 14rem at 100% 0%, rgb(212 255 58 / 0.1), transparent 70%); }
 .tone-pink { background-image: radial-gradient(28rem 14rem at 100% 0%, rgb(255 79 154 / 0.14), transparent 70%); }
 .tone-blue { background-image: radial-gradient(28rem 14rem at 100% 0%, rgb(91 132 255 / 0.2), transparent 70%); }
+.tone-moon { background-image: radial-gradient(28rem 14rem at 100% 0%, rgb(182 156 255 / 0.16), transparent 70%); }
 .tone-sun { background-image: radial-gradient(28rem 14rem at 100% 0%, rgb(255 197 61 / 0.12), transparent 70%); }
 
 /* Main buttons: a band of light crosses them on hover. */

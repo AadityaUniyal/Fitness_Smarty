@@ -181,15 +181,15 @@ function SakhiTeaser() {
   return (
     <section className="border-b border-line px-4 py-24 sm:px-6">
       <Reveal variant="scale" className="mx-auto max-w-6xl">
-        <div className="relative overflow-hidden rounded-[2rem] bg-blush p-8 text-plum sm:p-12">
-          <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-rose/15 blur-3xl" aria-hidden />
-          <p className="flex items-center gap-2 text-xs font-bold tracking-[0.3em] text-rose uppercase">
+        <div className="relative overflow-hidden rounded-[2rem] border border-line bg-moon-soft p-8 sm:p-12">
+          <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-moon/20 blur-3xl" aria-hidden />
+          <p className="flex items-center gap-2 text-xs font-bold tracking-[0.3em] text-moon uppercase">
             <Moon className="size-4" aria-hidden /> For women · Sakhi
           </p>
-          <h2 className="mt-4 max-w-2xl text-4xl leading-tight font-bold sm:text-5xl">
-            Every feature, plus a calm space for your cycle.
+          <h2 className="font-display mt-4 max-w-3xl text-5xl sm:text-6xl">
+            Every feature, plus your cycle, iron and life stage built in.
           </h2>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-plum-soft">
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
             Iron, calcium and folate from your meals against ICMR-NIN needs, food suggestions that close the gaps, a
             next-period prediction encrypted in your browser, and pregnancy and breastfeeding rules for the coach.
           </p>
