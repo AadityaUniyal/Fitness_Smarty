@@ -1,3 +1,4 @@
+import { Moon } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { cx } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -23,7 +24,7 @@ export function SakhiLayout() {
     <div className="sakhi space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/her" viewTransition className="flex items-center gap-2" aria-label="Sakhi overview">
-          <Chandni size={40} title="" />
+          <Moon className="size-6 text-moon" aria-hidden />
           <span className="font-display text-3xl">
             Sakhi<span className="text-moon">.</span>
           </span>
@@ -41,7 +42,7 @@ export function SakhiLayout() {
                 viewTransition
                 className={({ isActive }) =>
                   cx(
-                    'flex-1 rounded-full px-3 py-1.5 text-center text-sm font-bold tracking-wide whitespace-nowrap uppercase transition-colors sm:flex-none sm:px-4',
+                    'flex-1 rounded-full px-2 py-1.5 text-center text-xs font-bold tracking-wide whitespace-nowrap uppercase transition-colors sm:flex-none sm:px-4 sm:text-sm',
                     isActive ? 'bg-moon text-night' : 'text-muted hover:text-fg',
                   )
                 }

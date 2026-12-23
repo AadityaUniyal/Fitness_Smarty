@@ -29,10 +29,9 @@ export function SoftCard({
 
 export function SakhiTitle({ title, subtitle, mood }: { title: string; subtitle?: ReactNode; mood?: ChandniMood }) {
   return (
-    <header className="mb-8 flex items-center gap-4">
-      {mood && <Chandni mood={mood} size={72} className="shrink-0" />}
+    <header className="mb-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
+      {mood && <Chandni mood={mood} size={64} className="shrink-0" />}
       <div>
-        <p className="mb-2 text-xs font-bold tracking-[0.2em] text-moon uppercase">Sakhi</p>
         <h1 className="font-display text-5xl sm:text-6xl">{title}</h1>
         {subtitle && <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{subtitle}</p>}
       </div>

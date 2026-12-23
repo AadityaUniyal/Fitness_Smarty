@@ -71,7 +71,12 @@ export function SakhiHomePage() {
               <>
                 <p className="font-display mt-4 text-6xl">
                   <CountUp value={iron.average} decimals={1} />
-                  <span className="ml-2 text-lg text-muted normal-case">mg a day</span>
+                  <span
+                    className="ml-2 text-lg font-semibold text-muted normal-case"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
+                    mg a day
+                  </span>
                 </p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-fg/10">
                   <div
