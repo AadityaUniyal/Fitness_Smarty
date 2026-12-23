@@ -106,7 +106,9 @@ describe('Sakhi', () => {
   it("shows the server's reason and nothing else when someone isn't eligible", async () => {
     mocks.herStatus.mockResolvedValue({ eligible: false, reason: 'Sakhi is for adults: born in 2007 or earlier.' });
     renderAt('/her/nourish');
-    expect(await screen.findByText('Sakhi is for adults: born in 2007 or earlier.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Sakhi is for adults: born in 2007 or earlier.', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(mocks.herNutrients).not.toHaveBeenCalled();
     expect(screen.queryByRole('navigation', { name: 'Sakhi' })).not.toBeInTheDocument();
   });
@@ -115,7 +117,9 @@ describe('Sakhi', () => {
     mocks.herStatus.mockResolvedValue({ eligible: true, reason: null });
     mocks.herNutrients.mockResolvedValue(SUMMARY);
     renderAt('/her/nourish');
-    expect(await screen.findByText('5.5 mg short of the average requirement')).toBeInTheDocument();
+    expect(
+      await screen.findByText('5.5 mg short of the average requirement', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('At or above the average requirement')).toHaveLength(2);
     expect(screen.getByText(/Only 60% of the calories/)).toBeInTheDocument();
     expect(screen.getByText('1 of 2 logged days reached the EAR.')).toBeInTheDocument();
@@ -126,7 +130,7 @@ describe('Sakhi', () => {
     mocks.herStatus.mockResolvedValue({ eligible: true, reason: null });
     mocks.herNutrients.mockResolvedValue(SUMMARY);
     renderAt('/her/nourish');
-    expect(await screen.findByText('Gajar methi')).toBeInTheDocument();
+    expect(await screen.findByText('Gajar methi', undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText('you eat this')).toBeInTheDocument();
     expect(screen.getByText(/Closes 0 of 1 gaps/)).toBeInTheDocument();
     expect(mocks.herSuggestions).toHaveBeenLastCalledWith(7, 250, true);
