@@ -19,7 +19,8 @@ export function SakhiHomePage() {
   // Cycle dates live only in the encrypted vault; they show here only while it is unlocked in this tab.
   const session = currentSession(user.id);
   const today = localToday();
-  const next = session ? predictNextPeriod(session.data.periods.map((p) => p.start)) : null;
+  const hormonal = Boolean(session?.data.settings.hormonal);
+  const next = session && !hormonal ? predictNextPeriod(session.data.periods.map((p) => p.start)) : null;
 
   return (
     <div>
@@ -52,13 +53,15 @@ export function SakhiHomePage() {
                   <Lock className="size-6" aria-hidden />
                 </span>
                 <p className="leading-relaxed text-muted">
-                  {session
-                    ? 'Log your last period start and Sakhi draws your cycle here, with an honest range for the next one.'
-                    : 'Unlock your cycle vault to see where you are in your cycle. Your dates are encrypted in this browser with a passphrase only you know.'}
+                  {hormonal
+                    ? 'Predictions are paused while you use hormonal contraception. Check-ins and period-day support still work.'
+                    : session
+                      ? 'Log your last period start and Sakhi draws your cycle here, with an honest range for the next one.'
+                      : 'Unlock your cycle vault to see where you are in your cycle. Your dates are encrypted in this browser with a passphrase only you know.'}
                 </p>
               </div>
             )}
-            <Go>{next ? 'Open Cycle' : session ? 'Log a period' : 'Open Cycle'}</Go>
+            <Go>{session && !next && !hormonal ? 'Log a period' : 'Open Cycle'}</Go>
           </SoftCard>
         </Link>
 

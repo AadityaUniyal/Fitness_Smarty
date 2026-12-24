@@ -6,6 +6,19 @@ import { SoftCard } from './parts';
 
 /** What your own check-ins show, and any note about cycle length. All worked out in this browser. */
 export function CyclePatterns({ data, today }: { data: VaultData; today: string }) {
+  if (data.settings.hormonal) {
+    return (
+      <SoftCard>
+        <h2 className="flex items-center gap-2 text-sm font-bold tracking-[0.14em] text-muted uppercase">
+          <Sparkles className="size-4 text-moon" aria-hidden /> Your patterns
+        </h2>
+        <p className="mt-3 leading-relaxed text-muted">
+          Paused while you use hormonal contraception. Your check-ins are still saved, and patterns pick up again if you
+          switch the setting off.
+        </p>
+      </SoftCard>
+    );
+  }
   const notes = regularityNotes(
     data.periods.map((p) => p.start),
     today,

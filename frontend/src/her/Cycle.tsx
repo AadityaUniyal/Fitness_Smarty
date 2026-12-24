@@ -22,6 +22,7 @@ import {
   openVault,
   rememberSession,
   removePeriod,
+  setHormonal,
   updateVault,
   type VaultEdit,
   type VaultSession,
@@ -303,7 +304,9 @@ function Open({
   };
 
   const periods = session.data.periods;
-  const next = predictNextPeriod(periods.map((p) => p.start));
+  const hormonal = Boolean(session.data.settings.hormonal);
+  // Bleeds on hormonal contraception are withdrawal bleeds, not a cycle to predict.
+  const next = hormonal ? null : predictNextPeriod(periods.map((p) => p.start));
   const weights = useAsync(() => api.weights(90).catch(() => [] as Weight[]));
   const phaseFlag = useAsync(() => api.phaseFlag().catch(() => ({ share_luteal_flag: false, late_luteal: false })));
   const weightTrend =
@@ -324,6 +327,7 @@ function Open({
   return (
     <div className="space-y-6">
       {next ? <Prediction next={next} today={today} /> : null}
+      <Contraception on={hormonal} busy={busy} onSet={(on) => void apply(setHormonal(on))} />
       <CheckIn session={session} onChange={onChange} />
       <CyclePatterns data={session.data} today={today} />
       {weightTrend && weightTrend.points.length >= 2 && (
@@ -535,6 +539,30 @@ function Privacy() {
           to your browser.
         </li>
       </ul>
+    </SoftCard>
+  );
+}
+
+function Contraception({ on, busy, onSet }: { on: boolean; busy: boolean; onSet: (on: boolean) => void }) {
+  return (
+    <SoftCard tone={on ? 'petal' : 'white'}>
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 accent-rose"
+          checked={on}
+          disabled={busy}
+          onChange={(e) => onSet(e.target.checked)}
+        />
+        <span>
+          <span className="font-bold">I use hormonal contraception</span>
+          <span className="mt-1 block text-sm leading-relaxed text-muted">
+            The pill, patch, ring, implant, injection or a hormonal IUD. Bleeds on these are withdrawal bleeds rather
+            than a natural cycle, so Sakhi pauses predictions, patterns and cycle-length notes while this is on. Logged
+            bleeding still brings the period-day support on Train, Home and Eat.
+          </span>
+        </span>
+      </label>
     </SoftCard>
   );
 }

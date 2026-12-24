@@ -34,4 +34,11 @@ describe('CyclePatterns', () => {
     expect(screen.getByText('Worth a look')).toBeInTheDocument();
     expect(screen.getByText(/usually 44 days/)).toBeInTheDocument();
   });
+
+  it('pauses patterns and notes on hormonal contraception', () => {
+    const data = { ...vault(['2026-06-01', '2026-07-15', '2026-08-28', '2026-10-12']), settings: { hormonal: true } };
+    render(<CyclePatterns data={data} today="2026-10-20" />);
+    expect(screen.getByText(/Paused while you use hormonal contraception/)).toBeInTheDocument();
+    expect(screen.queryByText('Worth a look')).not.toBeInTheDocument();
+  });
 });
