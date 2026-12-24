@@ -22,7 +22,7 @@ function person(overrides: Partial<User> = {}): User {
 }
 
 async function save(user: User, roadmap: RoadmapPace | null = null): Promise<ProfileIn> {
-  const onSave = vi.fn<[ProfileIn], Promise<void>>().mockResolvedValue(undefined);
+  const onSave = vi.fn<(profile: ProfileIn) => Promise<void>>().mockResolvedValue(undefined);
   render(
     <MemoryRouter>
       <ProfileForm user={user} currentWeight={62} submitLabel="Save changes" onSave={onSave} roadmap={roadmap} />
