@@ -796,12 +796,20 @@ EXERCISES: tuple[Exercise, ...] = (
 BY_KEY: dict[str, Exercise] = {e.key: e for e in EXERCISES}
 
 
-def candidates(pattern: Pattern, equipment: Equipment, level: int, avoid: set[str]) -> list[Exercise]:
-    """Exercises for a slot that the user's kit and experience allow, in library order (preferred first)."""
+def candidates(
+    pattern: Pattern, equipment: Equipment, level: int, avoid: set[str], pref: dict[str, float] | None = None
+) -> list[Exercise]:
+    """Exercises for a slot that the user's kit and experience allow, in library order (preferred first).
+
+    `pref` maps exercise keys to how likely the user is to keep them (app.training.prefs); when given, the options
+    are ordered by it, highest first, an unrated exercise counting as 0.5 and ties keeping the library order."""
     kit = EQUIPMENT_INCLUDES[equipment]
     eligible = [
         e for e in EXERCISES if e.pattern == pattern and e.equipment in kit and e.level <= level and e.key not in avoid
     ]
     # With more kit, prefer loaded versions (they can progress by load), then the most specific equipment.
     rank = {"gym": 0, "dumbbells": 1, "none": 2}
-    return sorted(eligible, key=lambda e: (not e.loaded, rank[e.equipment] if equipment != "none" else 0))
+    ordered = sorted(eligible, key=lambda e: (not e.loaded, rank[e.equipment] if equipment != "none" else 0))
+    if pref:
+        ordered.sort(key=lambda e: -pref.get(e.key, 0.5))  # stable: ties keep the library order
+    return ordered

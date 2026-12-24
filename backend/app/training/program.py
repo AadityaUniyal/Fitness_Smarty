@@ -189,9 +189,11 @@ def build_program(
     avoid: set[str] | None = None,
     swaps: dict[str, str] | None = None,
     split: str = "auto",
+    pref: dict[str, float] | None = None,
 ) -> Program:
     """`swaps` maps a slot ("full_a:squat", or "chest:2:h_push" for a pattern's second exercise in a session) to
-    an exercise key the user chose for it. `split` is a key of SPLIT_STYLES; it must support `days`."""
+    an exercise key the user chose for it. `split` is a key of SPLIT_STYLES; it must support `days`. `pref` orders
+    each unswapped slot's options by what the user keeps (see `candidates`)."""
     if days not in SPLITS:
         raise ValueError("days must be between 2 and 6")
     if days not in SPLIT_STYLES.get(split, {}):
@@ -213,7 +215,7 @@ def build_program(
         for pattern in TEMPLATES[template]:
             seen[pattern] += 1
             slot = f"{template}:{pattern}" if seen[pattern] == 1 else f"{template}:{seen[pattern]}:{pattern}"
-            options = [e for e in candidates(pattern, equipment, LEVEL[experience], avoid) if e.key not in used]
+            options = [e for e in candidates(pattern, equipment, LEVEL[experience], avoid, pref) if e.key not in used]
             if not options:
                 continue
             swap = swaps.get(slot)
