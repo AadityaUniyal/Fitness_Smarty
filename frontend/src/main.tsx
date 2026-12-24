@@ -15,7 +15,11 @@ installErrorReporting();
 
 if ('serviceWorker' in navigator) {
   if (import.meta.env.PROD) {
-    window.addEventListener('load', () => void navigator.serviceWorker.register(serviceWorkerUrl('/sw.js')));
+    // Registration can fail (private windows, some in-app and automated browsers); the app works the same without
+    // the worker, only without offline start, so a failure isn't reported as a crash.
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register(serviceWorkerUrl('/sw.js')).catch(() => {});
+    });
   } else {
     // A worker left over from a production preview would serve stale modules to the dev server.
     void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
