@@ -5,6 +5,7 @@ import { Reveal } from '@/components/Discreet';
 import { cx } from '@/components/ui';
 import { api, ApiError, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
+import { useDiscreet } from '@/lib/discreet';
 import { formatShort, localToday } from '@/lib/dates';
 import type { HerVault, Weight } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
@@ -43,6 +44,7 @@ const inputClass =
 
 export function CyclePage() {
   const user = useUser();
+  const discreet = useDiscreet();
   const [stage, setStage] = useState<Stage>(() => {
     const session = currentSession(user.id);
     return session ? { kind: 'open', session } : { kind: 'loading' };
@@ -80,7 +82,7 @@ export function CyclePage() {
   return (
     <div>
       <SakhiTitle
-        title="Cycle"
+        title={discreet ? 'Tracker' : 'Cycle'}
         mood={stage.kind === 'open' ? 'happy' : 'thinking'}
         subtitle="Log when each period starts and Sakhi estimates when the next one is likely, with an honest range. Your dates are encrypted in this browser before they are saved."
       />

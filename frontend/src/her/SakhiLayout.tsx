@@ -95,8 +95,8 @@ export function SakhiLayout() {
       )}
 
       <p className="border-t border-line pt-5 text-sm leading-relaxed text-muted">
-        Sakhi gives food and nutrition information, not medical advice. If you are pregnant, breastfeeding, or have a
-        health condition, check your targets with a doctor or dietitian.
+        {discreet ? 'This section gives' : 'Sakhi gives'} food and nutrition information, not medical advice. If you are
+        pregnant, breastfeeding, or have a health condition, check your targets with a doctor or dietitian.
       </p>
     </div>
   );
