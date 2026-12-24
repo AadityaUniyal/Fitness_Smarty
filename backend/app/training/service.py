@@ -371,7 +371,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
             dict(profile.swaps or {}),
             profile.split if profile.split in SPLIT_STYLES else "auto",
         )
-        program = build_program(*args, pref=keep_scores(db, user.id))
+        program = build_program(*args, pref=keep_scores(db, user.id, today))
         # Slots whose exercise differs from the fixed order because of the user's ratings, to say so on the card.
         fixed = {
             (s.day, slot): p.exercise.key

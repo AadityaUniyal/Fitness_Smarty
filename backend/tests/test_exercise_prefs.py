@@ -17,7 +17,7 @@ def _first(client, headers):
 
 
 def _rate(client, headers, key, slot, rating, day=None):
-    day = (day or date.today()).isoformat()
+    day = (day or date.today() - timedelta(days=1)).isoformat()
     body = {"exercise_key": key, "slot": slot, "rated_on": day, "rating": rating}
     assert client.post("/api/training/feedback", headers=headers, json=body).status_code == 200
 
@@ -60,10 +60,17 @@ def test_a_disliked_exercise_gives_way_and_the_card_says_why(client, onboarded):
     assert swapped["key"] == first["key"] and swapped["from_ratings"] is False
 
 
+def test_todays_rating_changes_the_plan_from_tomorrow(client, onboarded):
+    _setup(client, onboarded)
+    first = _first(client, onboarded)
+    _rate(client, onboarded, first["key"], first["slot"], "disliked", date.today())
+    assert _first(client, onboarded)["key"] == first["key"]
+
+
 def test_logging_keeps_an_exercise_and_a_turn_down_that_day_does_not_count_as_kept(client, onboarded):
     _setup(client, onboarded)
     first = _first(client, onboarded)
-    today = date.today()
+    today = date.today() - timedelta(days=1)  # "today" here is yesterday: only days before today count
     # Two logged days outweigh one later "skipped": (1 + 2) / (2 + 2 + 1) = 0.6 stays above an untried 0.5.
     for back in (3, 2):
         _log(client, onboarded, first["key"], today - timedelta(days=back))

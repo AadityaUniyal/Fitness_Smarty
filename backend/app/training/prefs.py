@@ -6,12 +6,14 @@ mean of a Beta(1, 1) prior) against the fixed library order; it kept 1.1 points 
 
 One "kept" per day an exercise was logged without a "disliked" or "skipped" rating that day; one "turned down" per
 such rating. "good" adds nothing beyond the logging it comes with, and "pain" leaves the exercise out altogether, as
-before (app.routers.training.feedback).
+before (app.routers.training.feedback). Only days before today count, so today's session stays as planned while the
+user logs and rates it, and a change shows from tomorrow.
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,20 +23,22 @@ from app.models import ExerciseFeedback, WorkoutSet
 TURNED_DOWN = {"disliked", "skipped"}
 
 
-def keep_scores(db: Session, user_id: int) -> dict[str, float]:
+def keep_scores(db: Session, user_id: int, today: date) -> dict[str, float]:
     """Exercise key -> posterior mean chance of keeping it, for exercises with any signal (others count as 0.5)."""
     negative = {
         (key, day)
         for key, day, rating in db.execute(
             select(ExerciseFeedback.exercise_key, ExerciseFeedback.rated_on, ExerciseFeedback.rating).where(
-                ExerciseFeedback.user_id == user_id
+                ExerciseFeedback.user_id == user_id, ExerciseFeedback.rated_on < today
             )
         )
         if rating in TURNED_DOWN
     }
     logged = set(
         db.execute(
-            select(WorkoutSet.exercise_key, WorkoutSet.performed_on).where(WorkoutSet.user_id == user_id).distinct()
+            select(WorkoutSet.exercise_key, WorkoutSet.performed_on)
+            .where(WorkoutSet.user_id == user_id, WorkoutSet.performed_on < today)
+            .distinct()
         ).tuples()
     )
     kept = Counter(key for key, day in logged if (key, day) not in negative)
