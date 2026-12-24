@@ -20,7 +20,10 @@ export function SakhiHomePage() {
   const session = currentSession(user.id);
   const today = localToday();
   const hormonal = Boolean(session?.data.settings.hormonal);
-  const next = session && !hormonal ? predictNextPeriod(session.data.periods.map((p) => p.start)) : null;
+  const status = useAsync(() => api.herStatus().catch(() => null));
+  const afterMenopause = status.data?.life_stage?.active && status.data.life_stage.kind === 'postmenopause';
+  const next =
+    session && !hormonal && !afterMenopause ? predictNextPeriod(session.data.periods.map((p) => p.start)) : null;
 
   return (
     <div>
@@ -53,15 +56,17 @@ export function SakhiHomePage() {
                   <Lock className="size-6" aria-hidden />
                 </span>
                 <p className="leading-relaxed text-muted">
-                  {hormonal
-                    ? 'Predictions are paused while you use hormonal contraception. Check-ins and period-day support still work.'
-                    : session
-                      ? 'Log your last period start and Sakhi draws your cycle here, with an honest range for the next one.'
-                      : 'Unlock your cycle vault to see where you are in your cycle. Your dates are encrypted in this browser with a passphrase only you know.'}
+                  {afterMenopause
+                    ? "After menopause Sakhi doesn't predict periods. Check-ins still track sleep, mood, hot flushes and energy."
+                    : hormonal
+                      ? 'Predictions are paused while you use hormonal contraception. Check-ins and period-day support still work.'
+                      : session
+                        ? 'Log your last period start and Sakhi draws your cycle here, with an honest range for the next one.'
+                        : 'Unlock your cycle vault to see where you are in your cycle. Your dates are encrypted in this browser with a passphrase only you know.'}
                 </p>
               </div>
             )}
-            <Go>{session && !next && !hormonal ? 'Log a period' : 'Open Cycle'}</Go>
+            <Go>{session && !next && !hormonal && !afterMenopause ? 'Log a period' : 'Open Cycle'}</Go>
           </SoftCard>
         </Link>
 

@@ -41,4 +41,18 @@ describe('CyclePatterns', () => {
     expect(screen.getByText(/Paused while you use hormonal contraception/)).toBeInTheDocument();
     expect(screen.queryByText('Worth a look')).not.toBeInTheDocument();
   });
+
+  it('swaps cycle-length notes for perimenopause ones and spots 12 months without a period', () => {
+    const data = vault(['2025-06-01', '2025-07-15', '2025-08-28', '2025-10-12']);
+    render(<CyclePatterns data={data} today="2026-10-20" stage="perimenopause" />);
+    expect(screen.queryByText('Worth a look')).not.toBeInTheDocument();
+    expect(screen.getByText(/bleeding more, not less, than before/)).toBeInTheDocument();
+    expect(screen.getByText(/No period logged for 12 months or more/)).toBeInTheDocument();
+  });
+
+  it('turns patterns off after menopause', () => {
+    render(<CyclePatterns data={vault(['2026-06-01'])} today="2026-10-20" stage="postmenopause" />);
+    expect(screen.getByText(/Period predictions and cycle patterns are off/)).toBeInTheDocument();
+    expect(screen.queryByText('Your patterns')).not.toBeInTheDocument();
+  });
 });

@@ -305,8 +305,11 @@ function Open({
 
   const periods = session.data.periods;
   const hormonal = Boolean(session.data.settings.hormonal);
-  // Bleeds on hormonal contraception are withdrawal bleeds, not a cycle to predict.
-  const next = hormonal ? null : predictNextPeriod(periods.map((p) => p.start));
+  const status = useAsync(() => api.herStatus().catch(() => null));
+  const stage = status.data?.life_stage?.active ? status.data.life_stage.kind : null;
+  const afterMenopause = stage === 'postmenopause';
+  // Bleeds on hormonal contraception are withdrawal bleeds, and after menopause there is no cycle to predict.
+  const next = hormonal || afterMenopause ? null : predictNextPeriod(periods.map((p) => p.start));
   const weights = useAsync(() => api.weights(90).catch(() => [] as Weight[]));
   const phaseFlag = useAsync(() => api.phaseFlag().catch(() => ({ share_luteal_flag: false, late_luteal: false })));
   const weightTrend =
@@ -327,9 +330,9 @@ function Open({
   return (
     <div className="space-y-6">
       {next ? <Prediction next={next} today={today} /> : null}
-      <Contraception on={hormonal} busy={busy} onSet={(on) => void apply(setHormonal(on))} />
-      <CheckIn session={session} onChange={onChange} />
-      <CyclePatterns data={session.data} today={today} />
+      {!afterMenopause && <Contraception on={hormonal} busy={busy} onSet={(on) => void apply(setHormonal(on))} />}
+      <CheckIn session={session} onChange={onChange} stage={stage} />
+      <CyclePatterns data={session.data} today={today} stage={stage} />
       {weightTrend && weightTrend.points.length >= 2 && (
         <SoftCard>
           <h2 className="sakhi-display text-2xl font-semibold">Cycle-adjusted weight trend</h2>

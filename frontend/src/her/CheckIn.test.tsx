@@ -33,4 +33,14 @@ describe('CheckIn', () => {
     });
     expect(screen.getByRole('status')).toHaveTextContent('Saved, encrypted on this device.');
   });
+
+  it('offers hot flushes around menopause and sends any bleeding after menopause to a doctor', () => {
+    const { unmount } = render(<CheckIn session={session} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Hot flushes' })).not.toBeInTheDocument();
+    unmount();
+    render(<CheckIn session={session} onChange={vi.fn()} stage="postmenopause" />);
+    expect(screen.getByRole('button', { name: 'Night sweats' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Spotting' }));
+    expect(screen.getByText(/Bleeding after menopause should be checked by a doctor/)).toBeInTheDocument();
+  });
 });

@@ -33,8 +33,12 @@ export const SYMPTOMS = {
   acne: 'Breakouts',
   low_mood: 'Low mood',
   poor_sleep: 'Poor sleep',
+  hot_flush: 'Hot flushes',
+  night_sweats: 'Night sweats',
 } as const;
 export type Symptom = keyof typeof SYMPTOMS;
+/** Offered in the check-in around menopause (or on a day that already has them). */
+export const MENOPAUSE_SYMPTOMS: readonly Symptom[] = ['hot_flush', 'night_sweats'];
 
 /** One day's check-in. Every field is optional: log as much or as little as you like. */
 export interface DayLog {

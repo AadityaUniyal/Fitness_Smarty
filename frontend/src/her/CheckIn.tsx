@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { cx } from '@/components/ui';
 import { messageOf } from '@/lib/api';
 import { addDays, formatShort, localToday } from '@/lib/dates';
+import type { LifeStageKind } from '@/lib/types';
 import {
   FLOWS,
+  MENOPAUSE_SYMPTOMS,
   setDayLog,
   SYMPTOMS,
   updateVault,
@@ -31,8 +33,17 @@ const chip = (on: boolean) =>
   );
 
 /** A ten-second check-in: energy, flow and symptoms for a day, saved encrypted in the vault. */
-export function CheckIn({ session, onChange }: { session: VaultSession; onChange: (s: VaultSession) => void }) {
+export function CheckIn({
+  session,
+  onChange,
+  stage = null,
+}: {
+  session: VaultSession;
+  onChange: (s: VaultSession) => void;
+  stage?: LifeStageKind | null;
+}) {
   const today = localToday();
+  const menopause = stage === 'perimenopause' || stage === 'postmenopause';
   const [day, setDay] = useState(today);
   const saved = session.data.days[day] ?? {};
   const [log, setLog] = useState<DayLog>(saved);
@@ -125,17 +136,19 @@ export function CheckIn({ session, onChange }: { session: VaultSession; onChange
       <fieldset className="mt-5">
         <legend className="text-sm font-bold">Anything else?</legend>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {(Object.keys(SYMPTOMS) as Symptom[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={Boolean(log.symptoms?.includes(s))}
-              onClick={() => toggleSymptom(s)}
-              className={chip(Boolean(log.symptoms?.includes(s)))}
-            >
-              {SYMPTOMS[s]}
-            </button>
-          ))}
+          {(Object.keys(SYMPTOMS) as Symptom[])
+            .filter((s) => menopause || !MENOPAUSE_SYMPTOMS.includes(s) || log.symptoms?.includes(s))
+            .map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={Boolean(log.symptoms?.includes(s))}
+                onClick={() => toggleSymptom(s)}
+                className={chip(Boolean(log.symptoms?.includes(s)))}
+              >
+                {SYMPTOMS[s]}
+              </button>
+            ))}
         </div>
       </fieldset>
 
@@ -150,11 +163,18 @@ export function CheckIn({ session, onChange }: { session: VaultSession; onChange
           </p>
         )}
       </div>
-      {log.flow === 'heavy' && (
+      {stage === 'postmenopause' && log.flow ? (
         <p className="mt-4 rounded-2xl bg-marigold-soft p-3 text-sm leading-relaxed">
-          Very heavy bleeding (soaking through a pad or tampon every hour for several hours in a row, or periods longer
-          than 7 days) can lower your iron. If that's you, it's worth seeing a doctor.
+          <strong>Bleeding after menopause should be checked by a doctor,</strong> even if it's only a small amount or
+          it's only happened once. Most causes aren't serious, but it always needs looking at.
         </p>
+      ) : (
+        log.flow === 'heavy' && (
+          <p className="mt-4 rounded-2xl bg-marigold-soft p-3 text-sm leading-relaxed">
+            Very heavy bleeding (soaking through a pad or tampon every hour for several hours in a row, or periods
+            longer than 7 days) can lower your iron. If that's you, it's worth seeing a doctor.
+          </p>
+        )
       )}
     </SoftCard>
   );
