@@ -20,6 +20,7 @@ import {
   changePassphrase,
   createVault,
   openVault,
+  parseVaultData,
   removePeriod,
   setPeriodEnd,
   updateVault,
@@ -127,7 +128,7 @@ describe('vault', { timeout: 30_000 }, () => {
 
 describe('period edits', () => {
   const today = '2026-12-16';
-  const base = { v: 1 as const, periods: [{ start: '2026-11-02', end: '2026-11-06' }] };
+  const base = { v: 2 as const, periods: [{ start: '2026-11-02', end: '2026-11-06' }], days: {}, settings: {} };
 
   it('keeps periods sorted and refuses overlaps, duplicates and the future', () => {
     const next = addPeriod('2026-10-05', '2026-10-09', today)(base);
@@ -142,5 +143,31 @@ describe('period edits', () => {
   it('sets an end day and removes a period', () => {
     expect(setPeriodEnd('2026-11-02', '2026-11-07', today)(base).periods[0].end).toBe('2026-11-07');
     expect(removePeriod('2026-11-02')(base).periods).toEqual([]);
+  });
+});
+
+describe('vault data versions', () => {
+  it('reads a version 1 vault and upgrades it to version 2', () => {
+    const data = parseVaultData({ v: 1, periods: [{ start: '2026-11-02', end: null }] });
+    expect(data).toEqual({ v: 2, periods: [{ start: '2026-11-02', end: null }], days: {}, settings: {} });
+  });
+
+  it('keeps well-formed day logs and drops anything malformed', () => {
+    const data = parseVaultData({
+      v: 2,
+      periods: [],
+      days: {
+        '2026-12-01': { energy: 2, flow: 'heavy', symptoms: ['cramps', 'cramps', 'made_up', 'bloating'] },
+        '2026-12-02': { energy: 9, flow: 'torrential' },
+        'not-a-date': { energy: 3 },
+      },
+      settings: { hormonal: true },
+    });
+    expect(data.days).toEqual({ '2026-12-01': { energy: 2, flow: 'heavy', symptoms: ['bloating', 'cramps'] } });
+    expect(data.settings.hormonal).toBe(true);
+  });
+
+  it('refuses a version it does not know rather than guessing', () => {
+    expect(() => parseVaultData({ v: 3, periods: [] })).toThrow(/different version/);
   });
 });

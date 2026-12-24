@@ -21,9 +21,38 @@ export interface Period {
   end: string | null; // last day, if logged
 }
 
+export const FLOWS = ['spotting', 'light', 'medium', 'heavy'] as const;
+export type Flow = (typeof FLOWS)[number];
+
+export const SYMPTOMS = {
+  cramps: 'Cramps',
+  headache: 'Headache',
+  bloating: 'Bloating',
+  tender: 'Tender breasts',
+  back: 'Back ache',
+  acne: 'Breakouts',
+  low_mood: 'Low mood',
+  poor_sleep: 'Poor sleep',
+} as const;
+export type Symptom = keyof typeof SYMPTOMS;
+
+/** One day's check-in. Every field is optional: log as much or as little as you like. */
+export interface DayLog {
+  energy?: 1 | 2 | 3 | 4 | 5; // 1 drained ... 5 great
+  flow?: Flow;
+  symptoms?: Symptom[];
+}
+
+export interface VaultSettings {
+  /** On hormonal contraception: bleeds are withdrawal bleeds, so predictions and patterns are paused. */
+  hormonal?: boolean;
+}
+
 export interface VaultData {
-  v: 1;
+  v: 2;
   periods: Period[]; // sorted by start, no overlaps
+  days: Record<string, DayLog>; // by date, YYYY-MM-DD
+  settings: VaultSettings;
 }
 
 export interface VaultSession {
@@ -52,19 +81,52 @@ export const MIN_PASSPHRASE_LENGTH = 10;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function emptyVault(): VaultData {
-  return { v: 1, periods: [] };
+  return { v: 2, periods: [], days: {}, settings: {} };
 }
 
-/** Check what came out of decryption: it was written by this code, but maybe an older or newer version of it. */
+/**
+ * Check what came out of decryption: it was written by this code, but maybe an older or newer version of it.
+ * Version 1 (periods only) is read and upgraded; version 2 added day logs and settings. The version moved so that
+ * an older copy of Sakhi refuses a v2 vault instead of saving over it without the day logs.
+ */
 export function parseVaultData(value: unknown): VaultData {
-  const data = value as Partial<VaultData> | null;
-  if (!data || data.v !== 1 || !Array.isArray(data.periods)) {
+  const data = value as { v?: unknown; periods?: unknown; days?: unknown; settings?: unknown } | null;
+  if (!data || (data.v !== 1 && data.v !== 2) || !Array.isArray(data.periods)) {
     throw new Error('This vault was saved by a different version of Sakhi. Reload the page and try again.');
   }
-  const periods = data.periods
+  const periods = (data.periods as Partial<Period>[])
     .filter((p): p is Period => !!p && typeof p.start === 'string' && DATE.test(p.start))
     .map((p) => ({ start: p.start, end: typeof p.end === 'string' && DATE.test(p.end) ? p.end : null }));
-  return { v: 1, periods: sortPeriods(periods) };
+  const days: Record<string, DayLog> = {};
+  if (data.v === 2 && data.days && typeof data.days === 'object') {
+    for (const [day, raw] of Object.entries(data.days as Record<string, unknown>)) {
+      const log = cleanDayLog(raw);
+      if (DATE.test(day) && log) days[day] = log;
+    }
+  }
+  const settings = data.v === 2 && data.settings && typeof data.settings === 'object' ? data.settings : {};
+  return {
+    v: 2,
+    periods: sortPeriods(periods),
+    days,
+    settings: { hormonal: (settings as VaultSettings).hormonal === true || undefined },
+  };
+}
+
+/** Keep only well-formed fields; null when nothing is left. */
+export function cleanDayLog(raw: unknown): DayLog | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const log: DayLog = {};
+  if (typeof r.energy === 'number' && Number.isInteger(r.energy) && r.energy >= 1 && r.energy <= 5) {
+    log.energy = r.energy as DayLog['energy'];
+  }
+  if (typeof r.flow === 'string' && (FLOWS as readonly string[]).includes(r.flow)) log.flow = r.flow as Flow;
+  if (Array.isArray(r.symptoms)) {
+    const known = [...new Set(r.symptoms.filter((x): x is Symptom => typeof x === 'string' && x in SYMPTOMS))];
+    if (known.length) log.symptoms = known.sort();
+  }
+  return Object.keys(log).length ? log : null;
 }
 
 function sortPeriods(periods: Period[]): Period[] {
@@ -130,7 +192,11 @@ function sessionFrom(base: Omit<VaultSession, 'version' | 'updatedAt'>, saved: H
   return { ...base, version: saved.version, updatedAt: saved.updated_at };
 }
 
-export async function createVault(userId: number, passphrase: string, api: VaultApi = defaultApi): Promise<VaultSession> {
+export async function createVault(
+  userId: number,
+  passphrase: string,
+  api: VaultApi = defaultApi,
+): Promise<VaultSession> {
   if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
     throw new VaultInputError(`Use at least ${MIN_PASSPHRASE_LENGTH} characters.`);
   }
