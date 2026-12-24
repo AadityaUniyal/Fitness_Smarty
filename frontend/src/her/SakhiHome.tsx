@@ -106,9 +106,9 @@ export function SakhiHomePage() {
           How regularly you eat, with protein and fibre per meal. Useful with PCOS; information only, no prescribed
           diet.
         </Feature>
-        <Feature to="/her/baby" icon={<Baby className="size-5" aria-hidden />} title="Pregnancy & feeding">
-          Calorie and protein targets that follow ICMR-NIN 2020's additions for pregnancy and breastfeeding, with no
-          weight-loss goals.
+        <Feature to="/her/stage" icon={<Baby className="size-5" aria-hidden />} title="Life stage">
+          Pregnancy and breastfeeding targets from ICMR-NIN 2020, easing back into training after birth, and a Cycle
+          page that adapts around menopause.
         </Feature>
         <Feature to="/train" icon={<Dumbbell className="size-5" aria-hidden />} title="Strength training">
           The same progressive plan as everyone: loads from how many reps you had left. Your eating goal can follow it
@@ -120,8 +120,8 @@ export function SakhiHomePage() {
         <h2 className="text-sm font-bold tracking-[0.14em] text-muted uppercase">What Sakhi keeps</h2>
         <p className="mt-3 leading-relaxed text-muted">
           Nourish works out its numbers from the meals already in your Smarty log, each time you open it. Cycle keeps
-          your period dates in an encrypted vault the server can't read; a pregnancy or breastfeeding stage is saved
-          with your profile. Your data export and account deletion cover both.
+          your period dates in an encrypted vault the server can't read; a life stage (such as pregnancy or after
+          menopause) is saved with your profile. Your data export and account deletion cover both.
         </p>
       </SoftCard>
     </div>

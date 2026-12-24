@@ -19,12 +19,12 @@ export function PrivacyPage() {
         <Card title="What the server stores" tone="cream">
           <List>
             <li>
-              <b>Your account:</b> name, email, and a bcrypt hash of your password. The password itself is never
-              stored.
+              <b>Your account:</b> name, email, and a bcrypt hash of your password. The password itself is never stored.
             </li>
             <li>
               <b>Your profile:</b> sex, birth year, height, activity level and goal. In Sakhi, your life stage (such as
-              pregnant or breastfeeding) and its date, if you set one.
+              pregnant, after birth or after menopause), its date and the day you were cleared for exercise after birth,
+              if you set them.
             </li>
             <li>
               <b>What you log:</b> meals (the words you typed, and the foods and amounts), weigh-ins, workouts, steps,
@@ -39,15 +39,15 @@ export function PrivacyPage() {
               The link itself is only in the email.
             </li>
             <li>
-              <b>Sign-up steps:</b> the day you finished setting up, the day you saved your first meal, whether you
-              came back a week after signing up (days 7 to 13) and four weeks after (days 28 to 34), and the last day
-              you used Smarty. Only the step and the date, to count how many people get started and keep going.
-              Nothing about what you log, and no time, IP address or device. Demo accounts record none of it.
+              <b>Sign-up steps:</b> the day you finished setting up, the day you saved your first meal, whether you came
+              back a week after signing up (days 7 to 13) and four weeks after (days 28 to 34), and the last day you
+              used Smarty. Only the step and the date, to count how many people get started and keep going. Nothing
+              about what you log, and no time, IP address or device. Demo accounts record none of it.
             </li>
             <li>
-              <b>Crash reports:</b> if the app crashes, it sends the error message, a few lines of code location and
-              the page&apos;s path (such as /plan) to the server log, not the database. Never your meals, the rest of
-              the address, or what you typed.
+              <b>Crash reports:</b> if the app crashes, it sends the error message, a few lines of code location and the
+              page&apos;s path (such as /plan) to the server log, not the database. Never your meals, the rest of the
+              address, or what you typed.
             </li>
           </List>
         </Card>
@@ -76,8 +76,8 @@ export function PrivacyPage() {
               sold or shared.
             </li>
             <li>
-              To slow down repeated sign-in attempts, the database keeps your IP address next to a counter. Entries
-              with no attempts for a day are deleted the next time the server starts.
+              To slow down repeated sign-in attempts, the database keeps your IP address next to a counter. Entries with
+              no attempts for a day are deleted the next time the server starts.
             </li>
           </List>
         </Card>
@@ -99,8 +99,8 @@ export function PrivacyPage() {
             </li>
             <li>
               Smarty uses Gemini’s free tier. Google’s terms for it say Google may use what is sent, photos included, to
-              improve its products, and that people at Google may review it after it is separated from Smarty’s
-              account. So photograph only your food: no faces, documents or anything private.
+              improve its products, and that people at Google may review it after it is separated from Smarty’s account.
+              So photograph only your food: no faces, documents or anything private.
             </li>
             <li>
               Google allows its free tier only outside the EU, EEA, UK and Switzerland, so Gemini is off there. Smarty

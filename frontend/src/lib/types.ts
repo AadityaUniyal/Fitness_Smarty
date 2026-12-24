@@ -266,11 +266,12 @@ export interface LabelledMeal {
 }
 
 // ── Sakhi, the women's section ─────────────────────────────────────────────
-export type LifeStageKind = 'pregnant' | 'breastfeeding';
+export type LifeStageKind = 'pregnant' | 'breastfeeding' | 'postpartum' | 'perimenopause' | 'postmenopause';
 
 export interface HerLifeStage {
   kind: LifeStageKind;
-  on: string;
+  /** Due date when pregnant, the baby's birth date after birth, null around menopause. */
+  on: string | null;
   active: boolean;
   label: string;
   energy_kcal: number;
@@ -279,6 +280,8 @@ export interface HerLifeStage {
   week: number | null;
   trimester: number | null;
   months: number | null;
+  /** After birth: the day a doctor or midwife cleared exercise. */
+  cleared_on?: string | null;
 }
 
 export interface HerStatus {
@@ -482,7 +485,7 @@ export interface Prescription {
   weight_kg: number | null;
   reps: number;
   rir: number;
-  basis: 'first_time' | 'rir_rule' | 'reps' | 'light_day';
+  basis: 'first_time' | 'rir_rule' | 'reps' | 'light_day' | 'after_birth';
   reason: string;
 }
 
@@ -534,6 +537,8 @@ export interface TrainingProgram {
   kcal_today?: number | null;
   /** Today is a lighter day: every exercise is eased and today's sets stay out of progression. */
   light_today?: boolean;
+  /** Getting back to training in the first year after birth; null otherwise. */
+  after_birth?: AfterBirth | null;
   split?: SplitStyle;
   split_label?: string;
   trained_days_total: number;
@@ -768,4 +773,14 @@ export interface PushConfig {
   public_key: string | null;
   devices: number;
   prefs: ReminderPrefs;
+}
+
+export interface AfterBirth {
+  /** recovery: waiting for the postnatal check; rebuild: the 6 weeks after it; done: back to the usual plan. */
+  phase: 'recovery' | 'rebuild' | 'done';
+  week: number | null;
+  weeks_since_birth: number;
+  cleared_on: string | null;
+  running_from: string;
+  running_ok: boolean;
 }

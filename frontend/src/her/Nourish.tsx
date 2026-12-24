@@ -18,7 +18,9 @@ export function NourishPage() {
   const summary = useAsync(() => api.herNutrients(days), [days]);
   const status = useAsync(api.herStatus);
   const stage = status.data?.life_stage;
-  const noTargets = !!stage?.active;
+  // Pregnancy and breastfeeding change these needs and ICMR-NIN's brief note gives no values for them.
+  const noTargets = !!stage?.active && (stage.kind === 'pregnant' || stage.kind === 'breastfeeding');
+  const afterMenopause = !!stage?.active && stage.kind === 'postmenopause';
 
   return (
     <div>
@@ -27,7 +29,11 @@ export function NourishPage() {
         mood="happy"
         subtitle="Iron, calcium and folate from the meals you log in Smarty, against ICMR-NIN 2020 targets for adult women."
       />
-      <div role="radiogroup" aria-label="Period" className="mb-6 inline-flex gap-1 rounded-full bg-white/60 p-1 shadow-soft">
+      <div
+        role="radiogroup"
+        aria-label="Period"
+        className="mb-6 inline-flex gap-1 rounded-full bg-white/60 p-1 shadow-soft"
+      >
         {RANGES.map((r) => (
           <button
             key={r}
@@ -54,6 +60,16 @@ export function NourishPage() {
           </p>
         </SoftCard>
       )}
+      {afterMenopause && (
+        <SoftCard tone="petal" className="mb-6">
+          <p className="leading-relaxed">
+            The iron target is ICMR-NIN's figure for adult women, which allows for blood lost in periods. Without
+            periods you likely need less (the US Institute of Medicine sets 8 mg a day for women over 50, against 18 mg
+            before). ICMR-NIN's brief note lists no separate value after menopause, so the bar still uses the adult
+            figure. Ask your doctor before taking iron or calcium supplements.
+          </p>
+        </SoftCard>
+      )}
       {summary.data ? (
         <Summary data={summary.data} noTargets={noTargets} />
       ) : summary.error ? (
@@ -71,7 +87,9 @@ function Summary({ data, noTargets }: { data: HerNutrients; noTargets: boolean }
       <SoftCard className="text-center">
         <Chandni mood="calm" size={80} className="mx-auto" />
         <p className="sakhi-display mt-3 text-2xl font-semibold">Nothing logged in the last {data.days} days</p>
-        <p className="mt-2 text-plum-soft">Meals you log in Smarty show up here. There's nothing separate to fill in.</p>
+        <p className="mt-2 text-plum-soft">
+          Meals you log in Smarty show up here. There's nothing separate to fill in.
+        </p>
         <Link to="/log" className={pillClass('primary', 'mt-5')}>
           Log a meal
         </Link>
@@ -105,9 +123,9 @@ function Coverage({ coverage }: { coverage: number | null }) {
   return (
     <SoftCard tone="marigold" className="py-4">
       <p className="text-[15px] leading-relaxed">
-        <strong className="font-semibold">These totals are low by an unknown amount.</strong> Only {pct}% of the calories
-        you logged came from foods whose iron, calcium and folate are known. Foods you typed in yourself, and iron and
-        calcium in white bread and Marie biscuit, count as zero.
+        <strong className="font-semibold">These totals are low by an unknown amount.</strong> Only {pct}% of the
+        calories you logged came from foods whose iron, calcium and folate are known. Foods you typed in yourself, and
+        iron and calcium in white bread and Marie biscuit, count as zero.
       </p>
     </SoftCard>
   );
@@ -133,7 +151,9 @@ export function NutrientCard({
           <span className="text-4xl font-bold tracking-tight">{fmt(avg)}</span>{' '}
           <span className="text-plum-soft">{n.unit} a day</span>
         </p>
-        <p className="mt-2 text-sm text-plum-soft">Average over {loggedDays} logged {loggedDays === 1 ? 'day' : 'days'}.</p>
+        <p className="mt-2 text-sm text-plum-soft">
+          Average over {loggedDays} logged {loggedDays === 1 ? 'day' : 'days'}.
+        </p>
       </SoftCard>
     );
   }
@@ -162,7 +182,11 @@ export function NutrientCard({
           { at: n.rda, label: 'RDA', above: true },
           { at: n.ear, label: 'EAR', above: false },
         ].map((m) => (
-          <div key={m.label} className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded bg-plum" style={{ left: pct(m.at) }}>
+          <div
+            key={m.label}
+            className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded bg-plum"
+            style={{ left: pct(m.at) }}
+          >
             <span
               className={cx(
                 'absolute left-1/2 -translate-x-1/2 text-[11px] font-semibold whitespace-nowrap text-plum-soft',

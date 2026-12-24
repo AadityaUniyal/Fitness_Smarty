@@ -92,7 +92,8 @@ export function App() {
           <Route index element={<SakhiHomePage />} />
           <Route path="nourish" element={<NourishPage />} />
           <Route path="cycle" element={<CyclePage />} />
-          <Route path="baby" element={<MotherPage />} />
+          <Route path="stage" element={<MotherPage />} />
+          <Route path="baby" element={<Navigate to="/her/stage" replace />} />
           <Route path="patterns" element={<PatternsPage />} />
         </Route>
       </Route>

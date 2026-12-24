@@ -12,7 +12,7 @@ const NAV = [
   { to: '/her/cycle', label: 'Cycle', end: false },
   { to: '/her/nourish', label: 'Nourish', end: false },
   { to: '/her/patterns', label: 'Meals', end: false },
-  { to: '/her/baby', label: 'Baby', end: false },
+  { to: '/her/stage', label: 'Stage', end: false },
 ];
 
 /** Sakhi, the women's section: a tab row and a gate inside Smarty's own layout, with a moon-violet accent. */
