@@ -199,10 +199,22 @@ export function currentSession(userId: number): VaultSession | null {
 
 export function rememberSession(session: VaultSession | null) {
   current = session;
+  listeners.forEach((fn) => fn());
 }
 
 export function lockVault() {
+  if (current === null) return;
   current = null;
+  listeners.forEach((fn) => fn());
+}
+
+// Pages and cards that show cycle details follow the session, so a lock (in discreet mode, whenever the tab is
+// hidden) clears them at once rather than on their next render.
+const listeners = new Set<() => void>();
+
+export function subscribeVault(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 async function seal(key: CryptoKey, userId: number, data: VaultData) {
