@@ -160,7 +160,17 @@ function useNavPill(pathname: string) {
     };
     measure();
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    // The web font usually arrives after the first layout and changes every tab's width, so measure again then and
+    // whenever the nav itself changes size; otherwise a fresh load leaves the pill where the fallback font put it.
+    let live = true;
+    void document.fonts?.ready.then(() => live && measure());
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (navRef.current) observer?.observe(navRef.current);
+    return () => {
+      live = false;
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
   }, [pathname]);
   return { navRef, pill };
 }
