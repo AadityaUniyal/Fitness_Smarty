@@ -326,12 +326,14 @@ function Composer({ date, today, meal, onDate, onMeal, initialText }: ComposerPr
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             onKeyDown={onKeyDown}
           />
+          {/* In the page flow, not floating: a floating list covered the meal, date and Find foods controls, so a
+              click meant for Find foods picked a suggestion instead. */}
           {showList && (
             <ul
               id={listId}
               role="listbox"
               aria-label="Matching foods"
-              className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lift"
+              className="mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lift"
             >
               {suggestions.map((food, i) => (
                 <li
