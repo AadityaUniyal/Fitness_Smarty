@@ -75,7 +75,13 @@ The previous version of this project (v1) is kept on the
   daily iron, calcium and folate from your meals against ICMR-NIN 2020 requirements for adult women, and
   suggests up to three everyday foods that would close the gaps within a calorie budget. Its Cycle page
   predicts the next period with a Bayesian model, and the period dates are encrypted in the browser
-  (AES-256-GCM, key derived from a passphrase the server never sees). In pregnancy or while breastfeeding, the
+  (AES-256-GCM, key derived from a passphrase the server never sees). A ten-second daily check-in (energy,
+  bleeding, symptoms) is saved in the same encrypted vault; after two cycles of check-ins the page shows your own
+  patterns (energy by part of the cycle, symptoms that recur), and cycles outside the usual FIGO 2018 ranges get a
+  "worth a look with a doctor" note rather than a diagnosis. A hormonal-contraception setting pauses predictions
+  and patterns. All of this runs in the browser. On a period day, or after a low-energy check-in, Train offers a
+  lighter day (about 10% less weight, one set fewer, 2 more reps in reserve); the server stores only the date, and
+  lighter-day sets don't change your next loads. In pregnancy or while breastfeeding, the
   coach switches to ICMR-NIN 2020's energy and protein additions with no weight-loss goal, and a meal-pattern view
   (useful with PCOS) shows regularity, protein and fibre without prescribing a diet.
 - **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
