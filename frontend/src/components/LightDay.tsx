@@ -8,6 +8,7 @@ import { api, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { localToday } from '@/lib/dates';
 import type { TrainingProgram } from '@/lib/types';
+import { useAsync } from '@/lib/useAsync';
 import { Button, cx, InlineError } from './ui';
 
 /**
@@ -22,7 +23,10 @@ export function LightDayCard({ program, onChanged }: { program: TrainingProgram;
   const light = Boolean(program.light_today);
   const sakhi = canOpenSakhi(user);
   const session = sakhi ? currentSession(user.id) : null;
-  const cycle = session ? cycleToday(session.data.periods, localToday()) : null;
+  // After menopause, logged bleeding isn't a period: no cycle day here (the Cycle page points it to a doctor).
+  const status = useAsync(() => (session ? api.herStatus().catch(() => null) : Promise.resolve(null)), [!!session]);
+  const afterMenopause = status.data?.life_stage?.active && status.data.life_stage.kind === 'postmenopause';
+  const cycle = session && !afterMenopause ? cycleToday(session.data.periods, localToday()) : null;
   // Today's check-in from the vault, if there is one: drained or low energy brings the offer forward.
   const energy = session?.data.days?.[localToday()]?.energy;
   const lowEnergy = energy !== undefined && energy <= 2;

@@ -9,13 +9,14 @@ const mocks = vi.hoisted(() => ({
     data: { periods: { start: string; end: string | null }[]; days?: Record<string, { energy?: number }> };
   },
   lightDay: vi.fn(),
+  herStatus: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ useUser: () => mocks.user }));
 vi.mock('@/her/cycle/vault', () => ({ currentSession: () => mocks.session }));
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
-  return { ...real, api: { ...real.api, lightDay: mocks.lightDay } };
+  return { ...real, api: { ...real.api, lightDay: mocks.lightDay, herStatus: mocks.herStatus } };
 });
 
 const { LightDayCard } = await import('./LightDay');
@@ -36,6 +37,7 @@ describe('LightDayCard', () => {
   beforeEach(() => {
     mocks.session = null;
     mocks.lightDay.mockReset().mockResolvedValue({ light: true });
+    mocks.herStatus.mockReset().mockResolvedValue({ eligible: true, reason: null, life_stage: null });
   });
 
   it('is hidden on a rest day unless today is already lighter', () => {
@@ -61,6 +63,18 @@ describe('LightDayCard', () => {
     show(program());
     expect(screen.getByText('Period · day 2')).toBeInTheDocument();
     expect(screen.getByText('Low on energy or crampy today?')).toBeInTheDocument();
+  });
+
+  it("after menopause, doesn't call logged bleeding a period day", async () => {
+    mocks.herStatus.mockResolvedValue({
+      eligible: true,
+      reason: null,
+      life_stage: { kind: 'postmenopause', on: null, active: true, label: 'After menopause' },
+    });
+    mocks.session = { data: { periods: [{ start: addDaysIso(localToday(), -1), end: null }] } };
+    show(program());
+    await waitFor(() => expect(screen.queryByText('Period · day 2')).not.toBeInTheDocument());
+    expect(screen.getByText('Short on sleep, sore or unwell?')).toBeInTheDocument();
   });
 
   it('when lighter, explains the easing and offers the full plan back', async () => {
