@@ -265,6 +265,12 @@ function Live({ initial }: { initial: LiveWorkout }) {
           <Button size="lg" className="mt-6 w-full" onClick={done} disabled={x.loaded && !s.weight_kg}>
             <Check className="size-5" aria-hidden /> Done set
           </Button>
+          {x.loaded && !s.weight_kg && (
+            <p className="mt-2 text-center text-sm text-muted">
+              Enter the weight you used to log this set. First time? Pick one you could lift {x.repsHigh} times with{' '}
+              {x.targetRir} to spare.
+            </p>
+          )}
         </Card>
       )}
 
