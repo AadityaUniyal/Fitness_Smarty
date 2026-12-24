@@ -17,6 +17,7 @@ from app.models import CardioSession, LightDay, TrainingProfile, User, WeightEnt
 
 from . import performance
 from .exercises import BY_KEY, EQUIPMENT_INCLUDES, EXERCISES
+from .prefs import keep_scores
 from .program import (
     LEVEL,
     SCHEMES,
@@ -358,8 +359,9 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
             set(profile.avoid or []),
             dict(profile.swaps or {}),
         )
+        moved: set[tuple[int, str]] = set()
     else:
-        program = build_program(
+        args = (
             profile.goal,
             profile.experience,
             profile.days_per_week,
@@ -369,6 +371,19 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
             dict(profile.swaps or {}),
             profile.split if profile.split in SPLIT_STYLES else "auto",
         )
+        program = build_program(*args, pref=keep_scores(db, user.id))
+        # Slots whose exercise differs from the fixed order because of the user's ratings, to say so on the card.
+        fixed = {
+            (s.day, slot): p.exercise.key
+            for s in build_program(*args).sessions
+            for slot, p in zip(s.slots, s.exercises, strict=True)
+        }
+        moved = {
+            (s.day, slot)
+            for s in program.sessions
+            for slot, p in zip(s.slots, s.exercises, strict=True)
+            if slot not in (profile.swaps or {}) and fixed.get((s.day, slot)) != p.exercise.key
+        }
     sets = _sets_by_exercise(db, user)
     light = light_days(db, user)
     # Progression, trends and forecasts read every set except those from lighter days.
@@ -419,6 +434,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                 "kcal_per_set": round(set_kcal(kg, p.rest_s), 1) if kg else None,
                 "e1rm": trend[-1] if trend else None,
                 "forecast": forecasts.get(ex.key),
+                "from_ratings": (s.day, slot) in moved,
                 "alternatives": [
                     {"key": e.key, "name": e.name}
                     for e in EXERCISES
