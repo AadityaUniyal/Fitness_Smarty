@@ -116,7 +116,7 @@ def target_for_week(db: Session, user: User, start: date) -> WeeklyTarget:
         .limit(1)
     )
     profile, estimate = _estimate(db, user, start - timedelta(days=1))
-    stage = stages.current(user, start)
+    stage = stages.diet_stage(user, start)
     planned = None
     if stage and stage.active:
         weight, weight_note = _stage_weight(db, user, stage, profile.weight_kg)
@@ -227,7 +227,7 @@ def weight_forecast(db: Session, user: User, today: date, target_calories: int, 
     Uses data up to yesterday, as the evaluation did: today's log is usually unfinished, and a half-logged day
     would look like eating under target.
     """
-    stage = stages.current(user, today)
+    stage = stages.diet_stage(user, today)
     if stage and stage.active:
         return None  # pregnancy and postpartum weight changes aren't energy balance
     as_of = today - timedelta(days=1)
@@ -289,7 +289,7 @@ def coach_summary(db: Session, user: User, today: date) -> dict:
 def plateau_status(db: Session, user: User, today: date) -> dict | None:
     """Has weight loss stalled? Only asked while the goal is to lose weight, outside pregnancy and breastfeeding.
     A notice, never a calorie change: the weekly re-plan already uses the same weigh-ins (app.coach.plateau)."""
-    stage = stages.current(user, today)
+    stage = stages.diet_stage(user, today)
     if user.goal_kind != "lose" or (stage and stage.active):
         return None
     fit = stall_probability(weights_between(db, user, today - timedelta(days=PLATEAU_DAYS), today), today)

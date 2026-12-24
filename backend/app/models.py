@@ -54,9 +54,12 @@ class User(Base):
     activity: Mapped[str | None] = mapped_column(String(20))
     goal_kind: Mapped[str | None] = mapped_column(String(10))
     goal_rate_kg_per_week: Mapped[float | None] = mapped_column(Float)
-    # Sakhi: "pregnant" (life_stage_date = due date) or "breastfeeding" (= baby's birth date); see app.her.life_stage.
+    # Sakhi: "pregnant" (life_stage_date = due date), "breastfeeding" or "postpartum" (= baby's birth date),
+    # "perimenopause" or "postmenopause" (no date); see app.her.life_stage.
     life_stage: Mapped[str | None] = mapped_column(String(15))
     life_stage_date: Mapped[date | None] = mapped_column(Date)
+    # After birth: the day a doctor or midwife cleared her for exercise (eases training for 6 weeks after).
+    life_stage_cleared_on: Mapped[date | None] = mapped_column(Date)
     # Opt-in coarse weekly flag for water retention; never stores period dates.
     share_luteal_flag: Mapped[bool] = mapped_column(Boolean, default=False)
     # Which push reminders to send (app.services.reminders); each is only sent for a habit the person already has.

@@ -71,7 +71,7 @@ def put_profile(
             # Swaps on a custom split point at day and position; after an edit those may be other exercises.
             profile.swaps = {k: v for k, v in (profile.swaps or {}).items() if not k.startswith("custom")}
     if body.sync_diet and user.onboarded:
-        stage = stages.current(user, today)
+        stage = stages.diet_stage(user, today)
         if not (stage and stage.active):
             user.goal_kind, user.goal_rate_kg_per_week = DIET_FOR_GOAL[body.goal]
     db.commit()

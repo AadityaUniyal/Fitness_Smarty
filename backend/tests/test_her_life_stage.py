@@ -1,9 +1,10 @@
-"""Pregnancy and breastfeeding: ICMR-NIN 2020 additions, date checks and what they change in the coach."""
+"""Life stages: ICMR-NIN 2020 additions, date checks, what they change in the coach, and the stages that don't."""
 
 import math
 from datetime import date, timedelta
+from types import SimpleNamespace
 
-from app.her.life_stage import describe, validate
+from app.her.life_stage import describe, return_to_training, validate
 
 TODAY = date(2026, 12, 16)
 
@@ -111,3 +112,71 @@ def test_meal_patterns_describe_without_targets(client, onboarded):
     assert meal["meal"] == "breakfast" and meal["protein_g"] == 6.5
     assert out["fibre_coverage"] == 0  # a custom food: fibre unknown, and said so
     assert "target" not in str(out).lower()
+
+
+def test_stages_without_diet_changes():
+    after = describe("postpartum", TODAY - timedelta(days=50), TODAY)
+    assert (after.active, after.energy_kcal, after.protein_g, after.months) == (True, 0, 0.0, 1)
+    assert describe("postpartum", TODAY - timedelta(days=400), TODAY).active is False
+    for kind in ("perimenopause", "postmenopause"):
+        stage = describe(kind, None, TODAY)
+        assert stage.active and stage.on is None and stage.energy_kcal == 0
+        assert validate(kind, None, TODAY) is None
+    assert validate("postpartum", None, TODAY) == "Pick your baby's birth date."
+    assert validate("postpartum", TODAY - timedelta(days=400), TODAY)
+
+
+def _user(kind, on, cleared=None):
+    return SimpleNamespace(sex="female", life_stage=kind, life_stage_date=on, life_stage_cleared_on=cleared)
+
+
+def test_return_to_training_phases():
+    birth = TODAY - timedelta(days=40)
+    waiting = return_to_training(_user("postpartum", birth), TODAY)
+    assert waiting.phase == "recovery" and waiting.easing and waiting.weeks_since_birth == 5
+    assert waiting.running_from == birth + timedelta(days=84)
+    week2 = return_to_training(_user("breastfeeding", birth, TODAY - timedelta(days=9)), TODAY)
+    assert (week2.phase, week2.week) == ("rebuild", 2)
+    done = return_to_training(_user("postpartum", TODAY - timedelta(days=100), TODAY - timedelta(days=50)), TODAY)
+    assert done.phase == "done" and not done.easing
+    assert return_to_training(_user("pregnant", TODAY + timedelta(days=100)), TODAY) is None
+    assert return_to_training(_user("postmenopause", None), TODAY) is None
+    assert return_to_training(_user("postpartum", TODAY - timedelta(days=400)), TODAY) is None
+
+
+def test_menopause_and_after_birth_leave_the_diet_alone(client, onboarded):
+    before = _coach(client, onboarded)["target"]["calories"]
+    for body in (
+        {"stage": "perimenopause"},
+        {"stage": "postmenopause", "on": "2020-01-01"},  # a date is ignored for these
+        {"stage": "postpartum", "on": (date.today() - timedelta(days=30)).isoformat()},
+    ):
+        r = client.put("/api/her/life-stage", headers=onboarded, json=body)
+        assert r.status_code == 200, r.text
+        stage = r.json()["life_stage"]
+        assert stage["kind"] == body["stage"] and stage["energy_kcal"] == 0
+        if body["stage"] != "postpartum":
+            assert stage["on"] is None
+        coach = _coach(client, onboarded)
+        assert coach["target"]["calories"] == before  # still the weight-loss target
+        assert client.get("/api/her/suggestions", headers=onboarded).json()["status"] != "life_stage"
+
+
+def test_clearance_after_birth(client, onboarded):
+    today = date.today()
+    assert (
+        client.put("/api/her/life-stage/cleared", headers=onboarded, json={"on": today.isoformat()}).status_code == 409
+    )
+    birth = (today - timedelta(days=45)).isoformat()
+    client.put("/api/her/life-stage", headers=onboarded, json={"stage": "breastfeeding", "on": birth})
+    early = (today - timedelta(days=50)).isoformat()
+    assert client.put("/api/her/life-stage/cleared", headers=onboarded, json={"on": early}).status_code == 422
+    r = client.put("/api/her/life-stage/cleared", headers=onboarded, json={"on": today.isoformat()})
+    assert r.status_code == 200 and r.json()["life_stage"]["cleared_on"] == today.isoformat()
+    # Switching between breastfeeding and not keeps it (same birth); a different stage drops it.
+    r = client.put("/api/her/life-stage", headers=onboarded, json={"stage": "postpartum", "on": birth})
+    assert r.json()["life_stage"]["cleared_on"] == today.isoformat()
+    assert client.get("/api/me/export", headers=onboarded).json()["profile"]["life_stage_cleared_on"]
+    client.put("/api/her/life-stage", headers=onboarded, json={"stage": "perimenopause"})
+    r = client.put("/api/her/life-stage", headers=onboarded, json={"stage": "postpartum", "on": birth})
+    assert r.json()["life_stage"]["cleared_on"] is None

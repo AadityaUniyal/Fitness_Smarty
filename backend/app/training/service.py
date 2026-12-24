@@ -126,6 +126,46 @@ def lighter(item: dict) -> dict:
     return item
 
 
+def after_birth(item: dict, rows: list[WorkoutSet], back: stages.Return) -> dict:
+    """The same exercise while getting back to training after birth (see app.her.life_stage).
+
+    While easing: one set fewer, with the reserve already raised in the prescription. An exercise last done before
+    the birth starts at about 70% of that weight; once there is a session after the birth, the load rule works
+    from it, so the easing doesn't compound."""
+    item = dict(item)
+    p = dict(item["prescription"])
+    notes = []
+    last = max((r.performed_on for r in rows if r.weight_kg), default=None)
+    if p.get("weight_kg") and last is not None and last < back.birth:
+        p["weight_kg"] = round_to(p["weight_kg"] * stages.FIRST_LOAD_AFTER_BIRTH, item["increment_kg"] or 1.0)
+        notes.append("Your last session was before your baby was born, so start at about 70% of that weight.")
+    if back.easing:
+        item["sets"] = max(1, item["sets"] - 1)
+        item["rir"] = p["rir"]
+        notes.append(
+            f"Easing back in after birth: one set fewer and {LIGHT_EXTRA_RIR} more reps in reserve"
+            + (f" (week {back.week} of 6)." if back.week else " until your postnatal check, then for 6 weeks.")
+        )
+    if notes:
+        p["basis"] = "after_birth"
+        p["reason"] = " ".join([*notes, p["reason"]])
+    item["prescription"] = p
+    return item
+
+
+def _after_birth_out(back: stages.Return | None, today: date) -> dict | None:
+    if back is None:
+        return None
+    return {
+        "phase": back.phase,
+        "week": back.week,
+        "weeks_since_birth": back.weeks_since_birth,
+        "cleared_on": back.cleared_on,
+        "running_from": back.running_from,
+        "running_ok": today >= back.running_from,
+    }
+
+
 def _sessions(rows: list[WorkoutSet]) -> list[dict]:
     by_day: dict[date, list[WorkoutSet]] = defaultdict(list)
     for r in rows:
@@ -259,7 +299,7 @@ def day_target(db: Session, user: User, weekly, day: date) -> dict | None:
     profile = db.get(TrainingProfile, user.id)
     if profile is None or not profile.day_carbs or not user.sex:
         return None
-    stage = stages.current(user, day)
+    stage = stages.diet_stage(user, day)
     if stage and stage.active:
         return None
     training = set(weekdays_for(profile.days_per_week, profile.weekdays))
@@ -285,7 +325,7 @@ def day_target(db: Session, user: User, weekly, day: date) -> dict | None:
 
 def diet_link(user: User, profile: TrainingProfile, today: date) -> dict:
     kind, rate = DIET_FOR_GOAL[profile.goal]
-    stage = stages.current(user, today)
+    stage = stages.diet_stage(user, today)
     paused = bool(stage and stage.active)
     matches = user.goal_kind == kind
     if paused:
@@ -334,6 +374,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
     # Progression, trends and forecasts read every set except those from lighter days.
     progress_sets = {k: without_light_days(rows, light) for k, rows in sets.items()}
     light_today = today in light
+    back = stages.return_to_training(user, today)
     kg = body_weight(db, user, today)
     weekdays = weekdays_for(profile.days_per_week, profile.weekdays)
     logged_days = sorted({r.performed_on for rows in sets.values() for r in rows})
@@ -354,6 +395,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
             ex = p.exercise
             rows = sets.get(ex.key, [])
             progress_rows = progress_sets.get(ex.key, [])
+            target_rir = min(p.rir + LIGHT_EXTRA_RIR, MAX_RIR) if back and back.easing else p.rir
             history = _sessions(rows)
             trend = strength_trend(progress_rows) if ex.loaded else []
             item = {
@@ -371,7 +413,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                 "reps_high": p.reps_high,
                 "rir": p.rir,
                 "rest_s": p.rest_s,
-                "prescription": prescription(ex.key, progress_rows, profile.goal, today, p.rir),
+                "prescription": prescription(ex.key, progress_rows, profile.goal, today, target_rir),
                 "last": history[-1] if history else None,
                 "logged_today": next((h for h in history if h["date"] == today), None),
                 "kcal_per_set": round(set_kcal(kg, p.rest_s), 1) if kg else None,
@@ -387,6 +429,8 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
                     and e.key not in (profile.avoid or [])
                 ],
             }
+            if back:
+                item = after_birth(item, progress_rows, back)
             items.append(lighter(item) if light_today else item)
         kcal = round(sum(p.sets * set_kcal(kg, p.rest_s) for p in s.exercises)) if kg else None
         sessions.append(
@@ -429,6 +473,7 @@ def program_view(db: Session, user: User, profile: TrainingProfile, today: date)
         "today_day": next((s["day"] for s in sessions if s["weekday"] == today.weekday()), None),
         "kcal_today": training_kcal_on(db, user, today),
         "light_today": light_today,
+        "after_birth": _after_birth_out(back, today),
     }
 
 

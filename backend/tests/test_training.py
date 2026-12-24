@@ -284,3 +284,50 @@ def test_light_day_eases_today_and_stays_out_of_progression(client, onboarded):
 
 def test_light_day_needs_a_training_setup(client, onboarded):
     assert client.put("/api/training/light-day", headers=onboarded).status_code == 404
+
+
+def test_after_birth_eases_and_restarts_from_70_percent(client, onboarded):
+    _setup(client, onboarded)
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert program["after_birth"] is None
+    first = next(x for x in program["sessions"][0]["exercises"] if x["loaded"])
+    increment = BY_KEY[first["key"]].increment_kg
+    today = date.today()
+    before_birth = (today - timedelta(days=40)).isoformat()
+    sets = [{"weight_kg": 60, "reps": 10, "rir": first["rir"]}]
+    r = client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": before_birth, "exercise_key": first["key"], "sets": sets},
+    )
+    assert r.status_code in (200, 201), r.text
+    normal = next(
+        x
+        for x in client.get("/api/training/program", headers=onboarded).json()["sessions"][0]["exercises"]
+        if x["key"] == first["key"]
+    )
+    birth = (today - timedelta(days=30)).isoformat()
+    client.put("/api/her/life-stage", headers=onboarded, json={"stage": "postpartum", "on": birth})
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert program["after_birth"]["phase"] == "recovery" and program["after_birth"]["running_ok"] is False
+    eased = next(x for x in program["sessions"][0]["exercises"] if x["key"] == first["key"])
+    assert eased["sets"] == max(1, normal["sets"] - 1)
+    assert eased["rir"] == min(normal["rir"] + 2, 5)
+    assert eased["prescription"]["basis"] == "after_birth"
+    assert "before your baby was born" in eased["prescription"]["reason"]
+    assert eased["prescription"]["weight_kg"] <= round_to(60 * 0.7, increment) + 1e-9
+
+    # A session after the birth: the load rule works from it, with no further 70% cut.
+    after = (today - timedelta(days=1)).isoformat()
+    client.put(
+        "/api/training/sets",
+        headers=onboarded,
+        json={"performed_on": after, "exercise_key": first["key"], "sets": [{"weight_kg": 40, "reps": 10, "rir": 4}]},
+    )
+    client.put("/api/her/life-stage/cleared", headers=onboarded, json={"on": today.isoformat()})
+    program = client.get("/api/training/program", headers=onboarded).json()
+    assert (program["after_birth"]["phase"], program["after_birth"]["week"]) == ("rebuild", 1)
+    item = next(x for x in program["sessions"][0]["exercises"] if x["key"] == first["key"])
+    assert "before your baby was born" not in item["prescription"]["reason"]
+    assert "week 1 of 6" in item["prescription"]["reason"]
+    assert item["prescription"]["weight_kg"] >= 40 - increment

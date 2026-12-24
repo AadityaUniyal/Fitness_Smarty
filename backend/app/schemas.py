@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_serializer, f
 from app.training.program import CUSTOM_MAX_EXERCISES, CUSTOM_NAME_MAX, SPLIT_LABELS, split_days
 
 Sex = Literal["male", "female"]
+LifeStageKind = Literal["pregnant", "breastfeeding", "postpartum", "perimenopause", "postmenopause"]
 Activity = Literal["sedentary", "light", "moderate", "active", "very_active"]
 GoalKind = Literal["lose", "maintain", "gain"]
 Meal = Literal["breakfast", "lunch", "dinner", "snack"]
@@ -131,8 +132,9 @@ class UserOut(BaseModel):
     activity: Activity | None
     goal_kind: GoalKind | None
     goal_rate_kg_per_week: float | None
-    life_stage: Literal["pregnant", "breastfeeding"] | None = None
+    life_stage: LifeStageKind | None = None
     life_stage_date: date | None = None
+    life_stage_cleared_on: date | None = None
 
 
 # ── Foods ──────────────────────────────────────────────────────────────────
@@ -338,8 +340,8 @@ class CoachOut(BaseModel):
 
 
 class HerLifeStageOut(BaseModel):
-    kind: Literal["pregnant", "breastfeeding"]
-    on: date
+    kind: LifeStageKind
+    on: date | None
     active: bool
     label: str
     energy_kcal: int
@@ -348,11 +350,18 @@ class HerLifeStageOut(BaseModel):
     week: int | None = None
     trimester: int | None = None
     months: int | None = None
+    cleared_on: date | None = None  # after birth: the day exercise was cleared
 
 
 class HerLifeStageIn(BaseModel):
-    stage: Literal["pregnant", "breastfeeding"] | None
-    on: date | None = Field(None, description="Due date when pregnant; the baby's birth date when breastfeeding")
+    stage: LifeStageKind | None
+    on: date | None = Field(
+        None, description="Due date when pregnant; the baby's birth date after birth; not used around menopause"
+    )
+
+
+class HerClearedIn(BaseModel):
+    on: date | None = Field(None, description="The day a doctor or midwife cleared exercise after birth; null clears")
 
 
 class HerMealOut(BaseModel):

@@ -11,6 +11,7 @@ from app.her.suggest import suggestions
 from app.models import HerVault, User
 from app.routers.dates import client_today
 from app.schemas import (
+    HerClearedIn,
     HerLifeStageIn,
     HerLifeStageOut,
     HerMealPatternsOut,
@@ -30,10 +31,10 @@ def her_status(today: date = Depends(client_today), user: User = Depends(get_cur
     """Whether this user can open the women's section, and why not if she can't."""
     ok, reason = eligibility(user, today)
     stage = stages.current(user, today) if ok else None
-    return HerStatusOut(eligible=ok, reason=reason, life_stage=_stage_out(stage))
+    return HerStatusOut(eligible=ok, reason=reason, life_stage=_stage_out(stage, user))
 
 
-def _stage_out(stage: stages.LifeStage | None) -> HerLifeStageOut | None:
+def _stage_out(stage: stages.LifeStage | None, user: User) -> HerLifeStageOut | None:
     if stage is None:
         return None
     return HerLifeStageOut(
@@ -47,6 +48,7 @@ def _stage_out(stage: stages.LifeStage | None) -> HerLifeStageOut | None:
         week=stage.week,
         trimester=stage.trimester,
         months=stage.months,
+        cleared_on=user.life_stage_cleared_on if stage.kind in stages.BIRTH_KINDS else None,
     )
 
 
@@ -57,24 +59,45 @@ def set_life_stage(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Set or clear pregnancy (due date) or breastfeeding (birth date). Recomputes this week's calorie target."""
+    """Set or clear the life stage: pregnancy (due date), after birth with or without breastfeeding (birth date),
+    perimenopause or after menopause (no date). Recomputes this week's calorie target."""
     ok, reason = eligibility(user, today)
     if not ok:
         raise HTTPException(403, reason)
     if body.stage is None:
-        user.life_stage, user.life_stage_date = None, None
+        kind, on = None, None
     else:
-        if body.on is None:
-            raise HTTPException(
-                422, "Pick the due date." if body.stage == "pregnant" else "Pick your baby's birth date."
-            )
         error = stages.validate(body.stage, body.on, today)
         if error:
             raise HTTPException(422, error)
-        user.life_stage, user.life_stage_date = body.stage, body.on
+        kind, on = body.stage, None if body.stage in stages.DATELESS_KINDS else body.on
+    # Clearance after birth belongs to that birth: keep it when only breastfeeding changes, drop it otherwise.
+    same_birth = kind in stages.BIRTH_KINDS and user.life_stage in stages.BIRTH_KINDS and on == user.life_stage_date
+    if not same_birth:
+        user.life_stage_cleared_on = None
+    user.life_stage, user.life_stage_date = kind, on
     db.commit()
     reset_current_target(db, user, today)
-    return HerStatusOut(eligible=True, reason=None, life_stage=_stage_out(stages.current(user, today)))
+    return HerStatusOut(eligible=True, reason=None, life_stage=_stage_out(stages.current(user, today), user))
+
+
+@router.put("/life-stage/cleared", response_model=HerStatusOut)
+def set_cleared(
+    body: HerClearedIn,
+    today: date = Depends(client_today),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """After birth: the day a doctor or midwife cleared exercise (null to undo). Training eases for 6 weeks after."""
+    _eligible(user, today)
+    stage = stages.current(user, today)
+    if not (stage and stage.kind in stages.BIRTH_KINDS and stage.on):
+        raise HTTPException(409, "Set your baby's birth date first.")
+    if body.on is not None and not (stage.on <= body.on <= today):
+        raise HTTPException(422, "Pick a day between the birth and today.")
+    user.life_stage_cleared_on = body.on
+    db.commit()
+    return HerStatusOut(eligible=True, reason=None, life_stage=_stage_out(stage, user))
 
 
 @router.get("/nutrients", response_model=HerNutrientsOut)
@@ -103,7 +126,7 @@ def suggest(
     ok, reason = eligibility(user, today)
     if not ok:
         raise HTTPException(403, reason)
-    stage = stages.current(user, today)
+    stage = stages.diet_stage(user, today)
     if stage and stage.active:
         # The gaps are measured against requirements for women who are not pregnant or breastfeeding.
         return HerSuggestionsOut(

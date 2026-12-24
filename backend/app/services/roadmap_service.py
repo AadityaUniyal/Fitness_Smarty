@@ -183,7 +183,7 @@ def body_estimate(db: Session, user: User, goal: Goal, as_of: date) -> tuple[Bod
 
 
 def no_deficit(user: User, on: date) -> bool:
-    stage = stages.current(user, on)
+    stage = stages.diet_stage(user, on)
     return bool(stage and stage.active)
 
 
