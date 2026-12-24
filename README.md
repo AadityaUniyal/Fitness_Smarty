@@ -83,7 +83,13 @@ The previous version of this project (v1) is kept on the
   lighter day (about 10% less weight, one set fewer, 2 more reps in reserve); the server stores only the date, and
   lighter-day sets don't change your next loads. In pregnancy or while breastfeeding, the
   coach switches to ICMR-NIN 2020's energy and protein additions with no weight-loss goal, and a meal-pattern view
-  (useful with PCOS) shows regularity, protein and fibre without prescribing a diet.
+  (useful with PCOS) shows regularity, protein and fibre without prescribing a diet. In the year after birth, Train
+  eases you back in: until your postnatal check and for 6 weeks after you mark it, 2 more reps in reserve and a set
+  fewer, with lifts last done before the birth restarting at about 70% (Smarty's own cautious rule), and running not
+  before 12 weeks (Goom, Donnelly & Brockwell 2019). In perimenopause the Cycle page drops its FIGO cycle-length flags
+  and check-ins log hot flushes and night sweats. After menopause, predictions stop, any logged bleeding brings a
+  "see a doctor" note (NHS), and Train explains strength work for bone health. These stages leave eating targets
+  alone, because ICMR-NIN's brief note has no separate values for them.
 - **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
   later, along with experience, days a week, session length and kit, and Smarty builds a week of workouts
   from a 67-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Choose the split
