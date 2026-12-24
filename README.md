@@ -90,6 +90,8 @@ The previous version of this project (v1) is kept on the
   and check-ins log hot flushes and night sweats. After menopause, predictions stop, any logged bleeding brings a
   "see a doctor" note (NHS), and Train explains strength work for bone health. These stages leave eating targets
   alone, because ICMR-NIN's brief note has no separate values for them.
+  A discreet mode (a per-device switch, for a shared phone) shows Sakhi under a neutral name, keeps cycle details off
+  Train, Home and Today, blurs predictions until tapped, and locks the cycle vault whenever the tab is hidden.
 - **A trainer for everyone:** pick an aim (muscle, strength, fat loss or general fitness) during onboarding or
   later, along with experience, days a week, session length and kit, and Smarty builds a week of workouts
   from a 67-exercise library, trimmed to fit the time and reporting weekly sets per muscle. Choose the split
