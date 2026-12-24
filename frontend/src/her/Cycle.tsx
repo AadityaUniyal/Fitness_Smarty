@@ -9,6 +9,7 @@ import type { HerVault, Weight } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 import { predictNextPeriod } from './cycle/predict';
 import { CheckIn } from './CheckIn';
+import { CyclePatterns } from './CyclePatterns';
 import { CycleRing } from './CycleRing';
 import { cycleAdjustedTrend } from './cycle/weightTrend';
 import {
@@ -324,6 +325,7 @@ function Open({
     <div className="space-y-6">
       {next ? <Prediction next={next} today={today} /> : null}
       <CheckIn session={session} onChange={onChange} />
+      <CyclePatterns data={session.data} today={today} />
       {weightTrend && weightTrend.points.length >= 2 && (
         <SoftCard>
           <h2 className="sakhi-display text-2xl font-semibold">Cycle-adjusted weight trend</h2>
