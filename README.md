@@ -103,7 +103,8 @@ The previous version of this project (v1) is kept on the
   weight, reps and reps in reserve; the next load follows from how hard the last session was, a Kalman
   filter charts estimated strength, and after five sessions a personal performance model forecasts today's
   one-rep max on each lift with an 80% range. Rate exercises after a session; marking `"pain"` immediately adds the
-  exercise to your `avoid` list. The aim can set the eating goal too (slow gain for muscle, about 0.5 kg a
+  exercise to your `avoid` list, and from the next day exercises you mark "didn't like" or "skipped" move down
+  their slot's list while ones you keep logging stay (the card says when your ratings picked it). The aim can set the eating goal too (slow gain for muscle, about 0.5 kg a
   week loss for fat loss), except during pregnancy or breastfeeding.
 - **Activity, cardio, sleep & water:** quick daily check-ins (offline-queued via outbox + `Idempotency-Key`)
   and cardio sessions shown alongside weekly strength volume, plus an activity-aware TDEE covariate that
@@ -137,6 +138,7 @@ weights, activity, Sakhi status, data export; 0.3 to 1.2 s per request once the 
 | Weight forecast | 80% band held 83% in simulation, where everyone keeps their target | Real coverage will be lower |
 | Meal planner | Version 2: 100% of simulated plans meet the targets, vegetarian up from 52% after adding tofu, soya chunks, hung curd and low-fat milk | Works in simulation; real adherence is measured in the app; p95 time 487 ms is close to the 500 ms limit |
 | Learning from swaps | Greedy kept 74.4% of planned dishes in weeks 5–8 vs 65.5% with no learning (CI of the gap +8.3 to +9.4) and beat Thompson sampling, with no loss of days on target | Ships for daily and weekly plans; the simulated likes are invented, so the real gain is unknown |
+| Learning from exercise ratings | Greedy kept 76.0% of planned exercises in weeks 5–8 vs 74.8% with the fixed order (CI of the gap +0.9 to +1.4) and changed the plan no more often; Thompson sampling changed 19% more slots a week and failed the guard | Ships; a small gain, because swaps already fix most dislikes in the simulation. The likes and rating rates are invented |
 | Weekly plan | Planning the 7 days together gave 54% "good weeks" (on target, within budget, varied) vs 0% day by day, but 0.24 fewer days on target (CI lower end −0.32, past the pre-registered −0.3 margin) | Did not ship: This week shows seven daily plans with estimated costs and no budget |
 | Mess mode | 52% of simulated students meet the targets from their mess menu plus sensible add-ons, vs 2% for a scaled thali; most misses are protein | Useful portion guidance; mess food often can't reach 1.6 g/kg protein. Menus are assumed: needs real students and menus |
 | Sakhi nutrients, suggestions, cycle prediction | All pass their pre-registered rules in simulation | Not checked on real logs or real cycles |
@@ -499,6 +501,32 @@ any run: part B of [WEEK_PLAN_PROTOCOL.md](backend/eval/WEEK_PLAN_PROTOCOL.md), 
 
 Full reports: [swap_eval_heldout.md](backend/eval/results/swap_eval_heldout.md),
 [swap_eval_dev.md](backend/eval/results/swap_eval_dev.md).
+
+### Learning from exercise ratings (simulation, 400 fresh held-out people over 8 weeks)
+
+The trainer used to fill each slot with the first exercise in a fixed library order; "didn't like" and "skipped"
+ratings were stored but never read. Now each exercise gets a Beta(1 + kept, 1 + turned down) score (kept = a day
+it was logged without a negative rating, turned down = a "didn't like" or "skipped" rating) and each unswapped
+slot puts its options in score order. Simulated people have hidden likes unrelated to the library order. Each week
+they keep or turn down each planned exercise; a turn-down is a swap to their favourite option 30% of the time
+(generous to today's app) or otherwise a rating half the time. Rules, written before the run:
+[EXERCISE_PREF_PROTOCOL.md](backend/eval/EXERCISE_PREF_PROTOCOL.md).
+
+| Method | Kept, weeks 5–8 | Slots changed per week, weeks 5–8 |
+|---|---|---|
+| Fixed order (before) | 74.8% | 8.3% |
+| Thompson sampling | 74.5% | 26.9% |
+| **Greedy (ships)** | **76.0%** | **8.4%** |
+
+- Greedy minus fixed: +1.1 points kept (95% CI +0.9 to +1.4) and +0.2 points of slots changed (−0.0 to +0.3), so
+  it meets both pre-registered conditions. Thompson changed 18.7 points more slots a week (17.6 to 19.8), which
+  would keep restarting load progression, and kept no more.
+- The gain is small. Swaps already let these simulated people fix a disliked slot, and bodyweight programs have
+  one option in most slots (+0.5 points there, +1.5 at a gym). With every turn-down rated, the gain is +1.6; with
+  one in five rated, +0.7. How often real users rate exercises is unknown.
+
+Full reports: [exercise_pref_heldout.md](backend/eval/results/exercise_pref_heldout.md),
+[exercise_pref_dev.md](backend/eval/results/exercise_pref_dev.md).
 
 ### Sakhi food suggestions: exact optimiser vs greedy (simulation, 600 fresh people)
 
