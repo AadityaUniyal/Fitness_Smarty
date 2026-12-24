@@ -1,3 +1,4 @@
+import { LifeStageTrainCard } from '@/components/LifeStageTrain';
 import { LightDayCard } from '@/components/LightDay';
 import { Check, ChevronDown, Dumbbell, Flame, LineChart, Moon, Play, Repeat2, Settings2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -503,6 +504,7 @@ function Plan({
         </p>
       ) : null}
 
+      <LifeStageTrainCard program={p} />
       <LightDayCard program={p} onChanged={program.reload} />
 
       <nav aria-label="This week" className="grid grid-cols-7 gap-1.5 sm:gap-2">
