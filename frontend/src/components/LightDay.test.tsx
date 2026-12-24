@@ -5,7 +5,9 @@ import type { TrainingProgram, User } from '@/lib/types';
 
 const mocks = vi.hoisted(() => ({
   user: { id: 7, onboarded: true, sex: 'female', birth_year: 1998, name: 'Asha' } as User,
-  session: null as null | { data: { periods: { start: string; end: string | null }[] } },
+  session: null as null | {
+    data: { periods: { start: string; end: string | null }[]; days?: Record<string, { energy?: number }> };
+  },
   lightDay: vi.fn(),
 }));
 
@@ -72,5 +74,11 @@ describe('LightDayCard', () => {
   it('points a woman without an unlocked vault to Sakhi', () => {
     show(program());
     expect(screen.getByRole('link', { name: 'Sakhi' })).toHaveAttribute('href', '/her/cycle');
+  });
+
+  it('brings the offer forward after a low-energy check-in today', () => {
+    mocks.session = { data: { periods: [], days: { [localToday()]: { energy: 2 } } } };
+    show(program());
+    expect(screen.getByText('You checked in low on energy today')).toBeInTheDocument();
   });
 });

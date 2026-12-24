@@ -23,6 +23,9 @@ export function LightDayCard({ program, onChanged }: { program: TrainingProgram;
   const sakhi = canOpenSakhi(user);
   const session = sakhi ? currentSession(user.id) : null;
   const cycle = session ? cycleToday(session.data.periods, localToday()) : null;
+  // Today's check-in from the vault, if there is one: drained or low energy brings the offer forward.
+  const energy = session?.data.days?.[localToday()]?.energy;
+  const lowEnergy = energy !== undefined && energy <= 2;
   if (!program.today_day && !light) return null;
 
   const toggle = async () => {
@@ -39,19 +42,20 @@ export function LightDayCard({ program, onChanged }: { program: TrainingProgram;
   };
 
   const onPeriod = !light && cycle?.onPeriod;
+  const nudge = !light && (onPeriod || lowEnergy);
   return (
     <section
       aria-label="Lighter day"
       className={cx(
         'rounded-3xl border border-line p-5 shadow-lift',
-        light ? 'tone-lime bg-lime-soft' : onPeriod ? 'tone-moon bg-moon-soft' : 'card-sheen bg-surface',
+        light ? 'tone-lime bg-lime-soft' : nudge ? 'tone-moon bg-moon-soft' : 'card-sheen bg-surface',
       )}
     >
       <div className="flex flex-wrap items-center gap-4">
         <span
           className={cx(
             'flex size-11 shrink-0 items-center justify-center rounded-2xl text-night',
-            light ? 'bg-lime' : onPeriod ? 'bg-moon' : 'bg-fg/80',
+            light ? 'bg-lime' : nudge ? 'bg-moon' : 'bg-fg/80',
           )}
         >
           {onPeriod ? <Moon className="size-5" aria-hidden /> : <BatteryLow className="size-5" aria-hidden />}
@@ -63,7 +67,13 @@ export function LightDayCard({ program, onChanged }: { program: TrainingProgram;
             </p>
           )}
           <p className="mt-0.5 font-extrabold">
-            {light ? 'Lighter day on' : onPeriod ? 'Low on energy or crampy today?' : 'Short on sleep, sore or unwell?'}
+            {light
+              ? 'Lighter day on'
+              : lowEnergy
+                ? 'You checked in low on energy today'
+                : onPeriod
+                  ? 'Low on energy or crampy today?'
+                  : 'Short on sleep, sore or unwell?'}
           </p>
           <p className="mt-1 text-sm text-muted">
             {light
