@@ -1,9 +1,10 @@
-import { Baby, Bone } from 'lucide-react';
+import { Baby, Bone, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { formatLong } from '@/lib/dates';
+import { DISCREET_NAME, useDiscreet } from '@/lib/discreet';
 import type { TrainingProgram } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
 
@@ -15,10 +16,26 @@ export function LifeStageTrainCard({ program }: { program: TrainingProgram }) {
   const user = useUser();
   const sakhi = canOpenSakhi(user);
   const status = useAsync(() => (sakhi ? api.herStatus() : Promise.resolve(null)), [sakhi]);
+  const discreet = useDiscreet();
   const back = program.after_birth;
-  if (back && !(back.phase === 'done' && back.running_ok)) return <AfterBirth program={program} />;
+  if (back && !(back.phase === 'done' && back.running_ok)) {
+    // Discreet mode: say the plan is eased, not why; the reason is a tap away in the women's section.
+    if (discreet && back.phase !== 'done') {
+      return (
+        <Shell icon={<Sparkles className="size-5" aria-hidden />} eyebrow="Your plan" title="Eased for now">
+          <p>
+            More reps in reserve and a set fewer for a while.{' '}
+            <Link to="/her/stage" className="font-bold text-moon underline underline-offset-2">
+              Details in {DISCREET_NAME}
+            </Link>
+          </p>
+        </Shell>
+      );
+    }
+    if (!discreet) return <AfterBirth program={program} />;
+  }
   const kind = status.data?.life_stage?.active ? status.data.life_stage.kind : null;
-  if (kind === 'perimenopause' || kind === 'postmenopause') return <Bones program={program} />;
+  if (kind === 'perimenopause' || kind === 'postmenopause') return <Bones program={program} discreet={discreet} />;
   return null;
 }
 
@@ -99,7 +116,7 @@ function AfterBirth({ program }: { program: TrainingProgram }) {
   );
 }
 
-function Bones({ program }: { program: TrainingProgram }) {
+function Bones({ program, discreet }: { program: TrainingProgram; discreet: boolean }) {
   const days = program.sessions.length;
   return (
     <Shell
@@ -108,8 +125,10 @@ function Bones({ program }: { program: TrainingProgram }) {
       title="Lifting helps protect your bones now"
     >
       <p>
-        The NHS lists menopause as a risk factor for osteoporosis, and advises weight-bearing, strengthening and balance
-        exercise to help prevent it. The WHO recommends muscle-strengthening on 2 or more days a week for adults.
+        {discreet
+          ? 'The NHS advises weight-bearing, strengthening and balance exercise to help prevent osteoporosis.'
+          : 'The NHS lists menopause as a risk factor for osteoporosis, and advises weight-bearing, strengthening and balance exercise to help prevent it.'}{' '}
+        The WHO recommends muscle-strengthening on 2 or more days a week for adults.
       </p>
       <p>
         {days >= 2

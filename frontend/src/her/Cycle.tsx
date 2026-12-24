@@ -1,6 +1,7 @@
 import { KeyRound, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Reveal } from '@/components/Discreet';
 import { cx } from '@/components/ui';
 import { api, ApiError, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
@@ -23,6 +24,7 @@ import {
   rememberSession,
   removePeriod,
   setHormonal,
+  subscribeVault,
   updateVault,
   type VaultEdit,
   type VaultSession,
@@ -59,7 +61,16 @@ export function CyclePage() {
   useEffect(() => {
     if (stage.kind === 'loading') void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [stage.kind]);
+
+  // Locked elsewhere (the Lock button, or discreet mode when the tab was hidden): back to the unlock screen.
+  useEffect(
+    () =>
+      subscribeVault(() => {
+        if (!currentSession(user.id)) setStage((s) => (s.kind === 'open' ? { kind: 'loading' } : s));
+      }),
+    [user.id],
+  );
 
   const opened = (session: VaultSession) => {
     rememberSession(session);
@@ -77,16 +88,7 @@ export function CyclePage() {
       {stage.kind === 'error' && <SakhiError message={stage.message} onRetry={load} />}
       {stage.kind === 'absent' && <SetUp userId={user.id} onOpen={opened} />}
       {stage.kind === 'locked' && <Unlock userId={user.id} stored={stage.stored} onOpen={opened} onReset={load} />}
-      {stage.kind === 'open' && (
-        <Open
-          session={stage.session}
-          onChange={opened}
-          onLock={() => {
-            lockVault();
-            void load();
-          }}
-        />
-      )}
+      {stage.kind === 'open' && <Open session={stage.session} onChange={opened} onLock={lockVault} />}
       <Privacy />
     </div>
   );
@@ -329,7 +331,11 @@ function Open({
 
   return (
     <div className="space-y-6">
-      {next ? <Prediction next={next} today={today} /> : null}
+      {next ? (
+        <Reveal label="Show prediction">
+          <Prediction next={next} today={today} />
+        </Reveal>
+      ) : null}
       {!afterMenopause && <Contraception on={hormonal} busy={busy} onSet={(on) => void apply(setHormonal(on))} />}
       <CheckIn session={session} onChange={onChange} stage={stage} />
       <CyclePatterns data={session.data} today={today} stage={stage} />

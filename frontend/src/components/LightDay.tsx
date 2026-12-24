@@ -2,13 +2,14 @@ import { BatteryLow, Moon } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
-import { currentSession } from '@/her/cycle/vault';
 import { cycleToday } from '@/her/cycle/today';
 import { api, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { localToday } from '@/lib/dates';
 import type { TrainingProgram } from '@/lib/types';
 import { useAsync } from '@/lib/useAsync';
+import { useDiscreet } from '@/lib/discreet';
+import { useVaultSession } from '@/her/cycle/useVaultSession';
 import { Button, cx, InlineError } from './ui';
 
 /**
@@ -22,11 +23,14 @@ export function LightDayCard({ program, onChanged }: { program: TrainingProgram;
   const [error, setError] = useState<string | null>(null);
   const light = Boolean(program.light_today);
   const sakhi = canOpenSakhi(user);
-  const session = sakhi ? currentSession(user.id) : null;
+  const discreet = useDiscreet();
+  const vault = useVaultSession(user.id);
+  const session = sakhi ? vault : null;
   // After menopause, logged bleeding isn't a period: no cycle day here (the Cycle page points it to a doctor).
   const status = useAsync(() => (session ? api.herStatus().catch(() => null) : Promise.resolve(null)), [!!session]);
   const afterMenopause = status.data?.life_stage?.active && status.data.life_stage.kind === 'postmenopause';
-  const cycle = session && !afterMenopause ? cycleToday(session.data.periods, localToday()) : null;
+  // Discreet mode: no cycle day or period wording on this shared page; the check-in energy nudge stays neutral.
+  const cycle = session && !afterMenopause && !discreet ? cycleToday(session.data.periods, localToday()) : null;
   // Today's check-in from the vault, if there is one: drained or low energy brings the offer forward.
   const energy = session?.data.days?.[localToday()]?.energy;
   const lowEnergy = energy !== undefined && energy <= 2;
@@ -92,7 +96,7 @@ export function LightDayCard({ program, onChanged }: { program: TrainingProgram;
         </Button>
       </div>
       <InlineError message={error} />
-      {sakhi && !session && (
+      {sakhi && !session && !discreet && (
         <p className="mt-3 text-xs text-muted">
           Track your cycle in{' '}
           <Link to="/her/cycle" className="font-bold text-moon underline underline-offset-2">

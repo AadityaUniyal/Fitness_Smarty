@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ useUser: () => mocks.user }));
-vi.mock('@/her/cycle/vault', () => ({ currentSession: () => mocks.session }));
+vi.mock('@/her/cycle/vault', () => ({ currentSession: () => mocks.session, subscribeVault: () => () => {} }));
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
   return { ...real, api: { ...real.api, herNutrients: mocks.herNutrients } };

@@ -1,6 +1,7 @@
 import { ArrowRight, Baby, CalendarHeart, Dumbbell, Leaf, Lock, Sprout } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { Reveal } from '@/components/Discreet';
 import { CountUp } from '@/components/motion';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
@@ -8,7 +9,7 @@ import { formatShort, localToday } from '@/lib/dates';
 import { useAsync } from '@/lib/useAsync';
 import { CycleRing } from './CycleRing';
 import { predictNextPeriod } from './cycle/predict';
-import { currentSession } from './cycle/vault';
+import { useVaultSession } from './cycle/useVaultSession';
 import { SakhiTitle, SoftCard } from './parts';
 
 export function SakhiHomePage() {
@@ -17,7 +18,7 @@ export function SakhiHomePage() {
   const first = user.name.split(' ')[0];
   const iron = week.data?.nutrients.find((n) => n.key === 'iron_mg');
   // Cycle dates live only in the encrypted vault; they show here only while it is unlocked in this tab.
-  const session = currentSession(user.id);
+  const session = useVaultSession(user.id);
   const today = localToday();
   const hormonal = Boolean(session?.data.settings.hormonal);
   const status = useAsync(() => api.herStatus().catch(() => null));
@@ -40,16 +41,18 @@ export function SakhiHomePage() {
               <CalendarHeart className="size-4 text-moon" aria-hidden /> Cycle
             </p>
             {next ? (
-              <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
-                <CycleRing next={next} today={today} size={150} />
-                <div>
-                  <p className="text-sm text-muted">Next period</p>
-                  <p className="font-display mt-1 text-4xl">Around {formatShort(next.likely)}</p>
-                  <p className="mt-2 text-sm text-muted">
-                    Likely {formatShort(next.p50.from)} – {formatShort(next.p50.to)}
-                  </p>
+              <Reveal label="Hidden in discreet mode" tappable={false}>
+                <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
+                  <CycleRing next={next} today={today} size={150} />
+                  <div>
+                    <p className="text-sm text-muted">Next period</p>
+                    <p className="font-display mt-1 text-4xl">Around {formatShort(next.likely)}</p>
+                    <p className="mt-2 text-sm text-muted">
+                      Likely {formatShort(next.p50.from)} – {formatShort(next.p50.to)}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              </Reveal>
             ) : (
               <div className="mt-4 flex items-start gap-4">
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-moon text-night">

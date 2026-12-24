@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ useUser: () => mocks.user }));
-vi.mock('@/her/cycle/vault', () => ({ currentSession: () => mocks.session }));
+vi.mock('@/her/cycle/vault', () => ({ currentSession: () => mocks.session, subscribeVault: () => () => {} }));
 vi.mock('@/lib/api', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/api')>();
   return { ...real, api: { ...real.api, lightDay: mocks.lightDay, herStatus: mocks.herStatus } };
@@ -63,6 +63,15 @@ describe('LightDayCard', () => {
     show(program());
     expect(screen.getByText('Period · day 2')).toBeInTheDocument();
     expect(screen.getByText('Low on energy or crampy today?')).toBeInTheDocument();
+  });
+
+  it('in discreet mode, shows no cycle day or period wording', () => {
+    localStorage.setItem('smarty.discreet', '1');
+    mocks.session = { data: { periods: [{ start: addDaysIso(localToday(), -1), end: null }] } };
+    show(program());
+    expect(screen.queryByText('Period · day 2')).not.toBeInTheDocument();
+    expect(screen.getByText('Short on sleep, sore or unwell?')).toBeInTheDocument();
+    localStorage.removeItem('smarty.discreet');
   });
 
   it("after menopause, doesn't call logged bleeding a period day", async () => {

@@ -60,6 +60,15 @@ describe('LifeStageTrainCard', () => {
     expect(screen.getByText(/not before .*1 February/)).toBeInTheDocument();
   });
 
+  it('in discreet mode, says the plan is eased without saying why', () => {
+    localStorage.setItem('smarty.discreet', '1');
+    show(program(back({})));
+    expect(screen.getByText('Eased for now')).toBeInTheDocument();
+    expect(screen.queryByText(/birth/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Details in Wellness' })).toHaveAttribute('href', '/her/stage');
+    localStorage.removeItem('smarty.discreet');
+  });
+
   it('counts the weeks of easing in, and goes quiet once running is fine too', () => {
     const { unmount } = show(program(back({ phase: 'rebuild', week: 3, weeks_since_birth: 12, running_ok: true })));
     expect(screen.getByText('Week 3 of 6: easing back in')).toBeInTheDocument();

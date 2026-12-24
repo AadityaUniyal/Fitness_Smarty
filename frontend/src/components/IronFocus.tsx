@@ -2,10 +2,11 @@ import { ArrowRight, Droplet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { canOpenSakhi } from '@/her/eligibility';
 import { cycleToday } from '@/her/cycle/today';
-import { currentSession } from '@/her/cycle/vault';
+import { useVaultSession } from '@/her/cycle/useVaultSession';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { localToday } from '@/lib/dates';
+import { useDiscreet } from '@/lib/discreet';
 import { useAsync } from '@/lib/useAsync';
 
 /**
@@ -14,13 +15,16 @@ import { useAsync } from '@/lib/useAsync';
  */
 export function IronFocusCard() {
   const user = useUser();
-  const session = canOpenSakhi(user) ? currentSession(user.id) : null;
+  const vault = useVaultSession(user.id);
+  const discreet = useDiscreet();
+  const session = canOpenSakhi(user) ? vault : null;
   const cycle = session ? cycleToday(session.data.periods, localToday()) : null;
   if (!cycle?.onPeriod) return null;
-  return <IronFocus periodDay={cycle.periodDay ?? cycle.day} />;
+  // Discreet mode keeps the iron advice but drops the period day from the label.
+  return <IronFocus periodDay={discreet ? null : (cycle.periodDay ?? cycle.day)} />;
 }
 
-function IronFocus({ periodDay }: { periodDay: number }) {
+function IronFocus({ periodDay }: { periodDay: number | null }) {
   const today = useAsync(() => api.herNutrients(1));
   const iron = today.data?.nutrients.find((n) => n.key === 'iron_mg');
   const eaten = today.data?.daily.at(-1)?.iron_mg ?? 0;
@@ -32,7 +36,9 @@ function IronFocus({ periodDay }: { periodDay: number }) {
           <Droplet className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold tracking-[0.14em] text-moon uppercase">Period · day {periodDay}</p>
+          <p className="text-xs font-bold tracking-[0.14em] text-moon uppercase">
+            {periodDay === null ? 'Iron' : `Period · day ${periodDay}`}
+          </p>
           <p className="mt-0.5 font-extrabold">Iron focus today</p>
           {iron && (
             <>
