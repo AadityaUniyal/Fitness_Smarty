@@ -7,12 +7,15 @@ import {
   Moon,
   Plus,
   RefreshCw,
+  Sparkles,
   UtensilsCrossed,
 } from 'lucide-react';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { lockVault } from '@/her/cycle/vault';
 import { canOpenSakhi } from '@/her/eligibility';
 import { useUser } from '@/lib/auth';
+import { DISCREET_NAME, useDiscreet } from '@/lib/discreet';
 import { outbox } from '@/lib/outbox';
 import { useOnline, usePendingMeals } from '@/lib/sync';
 import { useSignOut } from './SignOut';
@@ -162,10 +165,24 @@ function useNavPill(pathname: string) {
   return { navRef, pill };
 }
 
+/** Discreet mode locks the cycle vault whenever the tab is hidden (switching apps, locking the phone). */
+function useLockWhenHidden(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const onHide = () => document.visibilityState === 'hidden' && lockVault();
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [on]);
+}
+
 export function AppLayout() {
   const user = useUser();
   const { pathname } = useLocation();
   const { navRef, pill } = useNavPill(pathname);
+  const discreet = useDiscreet();
+  const SakhiIcon = discreet ? Sparkles : Moon;
+  const sakhiName = discreet ? DISCREET_NAME : 'Sakhi';
+  useLockWhenHidden(discreet);
   return (
     <div className="app-glow min-h-dvh">
       {user.is_demo && <DemoBanner />}
@@ -203,8 +220,8 @@ export function AppLayout() {
                 data-tab
                 className={({ isActive }) => cx(navItem(isActive), isActive && 'text-moon')}
               >
-                <Moon className="size-4" aria-hidden />
-                Sakhi
+                <SakhiIcon className="size-4" aria-hidden />
+                {sakhiName}
               </NavLink>
             )}
             <NavLink
@@ -227,7 +244,7 @@ export function AppLayout() {
               <NavLink
                 to="/her"
                 viewTransition
-                aria-label="Sakhi"
+                aria-label={sakhiName}
                 className={({ isActive }) =>
                   cx(
                     'flex size-10 items-center justify-center rounded-full border',
@@ -235,7 +252,7 @@ export function AppLayout() {
                   )
                 }
               >
-                <Moon className="size-5" aria-hidden />
+                <SakhiIcon className="size-5" aria-hidden />
               </NavLink>
             )}
             <NavLink

@@ -1,7 +1,9 @@
-import { Moon } from 'lucide-react';
+import { Moon, Sparkles } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { DiscreetToggle } from '@/components/Discreet';
 import { cx } from '@/components/ui';
 import { api } from '@/lib/api';
+import { DISCREET_NAME, useDiscreet } from '@/lib/discreet';
 import { useAsync } from '@/lib/useAsync';
 import { Chandni } from './Chandni';
 import { pillClass, SakhiError, SakhiLoading, SoftCard } from './parts';
@@ -19,14 +21,25 @@ const NAV = [
 export function SakhiLayout() {
   // The server decides who may open Sakhi; this asks once per visit and every Sakhi request checks again.
   const status = useAsync(api.herStatus);
+  const discreet = useDiscreet();
 
   return (
     <div className="sakhi space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/her" viewTransition className="flex items-center gap-2" aria-label="Sakhi overview">
-          <Moon className="size-6 text-moon" aria-hidden />
+        <Link
+          to="/her"
+          viewTransition
+          className="flex items-center gap-2"
+          aria-label={`${discreet ? DISCREET_NAME : 'Sakhi'} overview`}
+        >
+          {discreet ? (
+            <Sparkles className="size-6 text-moon" aria-hidden />
+          ) : (
+            <Moon className="size-6 text-moon" aria-hidden />
+          )}
           <span className="font-display text-3xl">
-            Sakhi<span className="text-moon">.</span>
+            {discreet ? DISCREET_NAME : 'Sakhi'}
+            <span className="text-moon">.</span>
           </span>
         </Link>
         {status.data?.eligible && (
@@ -34,7 +47,11 @@ export function SakhiLayout() {
             aria-label="Sakhi"
             className="-mx-1 flex w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 sm:mx-0 sm:w-auto"
           >
-            {NAV.map(({ to, label, end }) => (
+            {NAV.map(({ to, label, end }) => ({
+              to,
+              end,
+              label: discreet && to === '/her/cycle' ? 'Tracker' : label,
+            })).map(({ to, label, end }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -65,6 +82,17 @@ export function SakhiLayout() {
           <Outlet />
         )}
       </div>
+
+      {status.data?.eligible && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+          <DiscreetToggle />
+          <p className="min-w-0 flex-1 text-sm text-muted">
+            {discreet
+              ? 'On for this device: a neutral name in the menu, no cycle details outside this section, predictions blurred until you tap, and the vault locks whenever you leave the tab.'
+              : 'For a shared phone or a screen others can see. Saved on this device only.'}
+          </p>
+        </div>
+      )}
 
       <p className="border-t border-line pt-5 text-sm leading-relaxed text-muted">
         Sakhi gives food and nutrition information, not medical advice. If you are pregnant, breastfeeding, or have a

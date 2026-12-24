@@ -117,6 +117,10 @@ export function PrivacyPage() {
               when you are offline.
             </li>
             <li>Signing out removes the token and the saved pages, and ends the session on the server.</li>
+            <li>
+              Sakhi's discreet mode is a setting on this device only. While it is on, the unlocked cycle vault is
+              cleared from memory whenever you switch away from the tab.
+            </li>
           </List>
         </Card>
 
