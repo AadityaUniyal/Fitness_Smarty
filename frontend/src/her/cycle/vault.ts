@@ -166,6 +166,24 @@ export function removePeriod(start: string): VaultEdit {
   return (data) => ({ ...data, periods: data.periods.filter((p) => p.start !== start) });
 }
 
+/** Set one day's check-in, replacing what was there; an empty check-in removes the day. */
+export function setDayLog(day: string, log: DayLog, today: string): VaultEdit {
+  return (data) => {
+    if (!DATE.test(day)) throw new VaultInputError('Pick a day.');
+    if (day > today) throw new VaultInputError("You can't check in for a day that hasn't happened yet.");
+    const clean = cleanDayLog(log);
+    const days = { ...data.days };
+    if (clean) days[day] = clean;
+    else delete days[day];
+    return { ...data, days };
+  };
+}
+
+/** Hormonal contraception on or off: while on, predictions and cycle patterns are paused. */
+export function setHormonal(on: boolean): VaultEdit {
+  return (data) => ({ ...data, settings: { ...data.settings, hormonal: on || undefined } });
+}
+
 // ── The unlocked session, kept in memory only ─────────────────────────────────────────────────────
 let current: VaultSession | null = null;
 

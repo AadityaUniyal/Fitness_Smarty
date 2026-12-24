@@ -22,6 +22,8 @@ import {
   openVault,
   parseVaultData,
   removePeriod,
+  setDayLog,
+  setHormonal,
   setPeriodEnd,
   updateVault,
   VaultInputError,
@@ -169,5 +171,28 @@ describe('vault data versions', () => {
 
   it('refuses a version it does not know rather than guessing', () => {
     expect(() => parseVaultData({ v: 3, periods: [] })).toThrow(/different version/);
+  });
+});
+
+describe('day check-ins', () => {
+  const empty = parseVaultData({ v: 2, periods: [], days: {}, settings: {} });
+
+  it('saves, replaces and clears a day', () => {
+    let data = setDayLog('2026-12-20', { energy: 2, symptoms: ['cramps'] }, '2026-12-24')(empty);
+    expect(data.days['2026-12-20']).toEqual({ energy: 2, symptoms: ['cramps'] });
+    data = setDayLog('2026-12-20', { energy: 4 }, '2026-12-24')(data);
+    expect(data.days['2026-12-20']).toEqual({ energy: 4 });
+    data = setDayLog('2026-12-20', {}, '2026-12-24')(data);
+    expect(data.days).toEqual({});
+  });
+
+  it('refuses days in the future', () => {
+    expect(() => setDayLog('2026-12-25', { energy: 3 }, '2026-12-24')(empty)).toThrow(VaultInputError);
+  });
+
+  it('turns the contraception setting on and off', () => {
+    const on = setHormonal(true)(empty);
+    expect(on.settings.hormonal).toBe(true);
+    expect(setHormonal(false)(on).settings.hormonal).toBeUndefined();
   });
 });
