@@ -511,6 +511,8 @@ export interface PlannedExercise {
   e1rm: StrengthPoint | null;
   /** Performance model: today's one-rep max, median and 80% range (null before 5 sessions). */
   forecast?: StrengthPoint | null;
+  /** True when the user's past ratings put this exercise here instead of the library's first choice. */
+  from_ratings?: boolean;
   alternatives: { key: string; name: string }[];
   /** About how many calories one set and its rest burn (null without a weigh-in). */
   kcal_per_set?: number | null;

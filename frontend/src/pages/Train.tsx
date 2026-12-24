@@ -675,7 +675,7 @@ function initialRows(x: PlannedExercise): WorkoutSetIn[] {
   }));
 }
 
-function ExerciseCard({
+export function ExerciseCard({
   exercise: x,
   onSaved,
   onChart,
@@ -734,6 +734,10 @@ function ExerciseCard({
       const res = await api.sendExerciseFeedback(x.key, x.slot, value);
       setRating(value);
       if (res.message) setFeedbackNote(res.message);
+      else if (value === 'disliked' || value === 'skipped')
+        setFeedbackNote(
+          'Noted. Exercises you turn down move down the list for this slot from tomorrow. To change it now, swap it.',
+        );
       if (res.avoided) onSaved();
     } catch (e) {
       setError(messageOf(e));
@@ -778,6 +782,11 @@ function ExerciseCard({
         </strong>
         {x.prescription.reason}
       </p>
+      {x.from_ratings && (
+        <p className="mt-2 text-sm text-muted">
+          Picked from your ratings and what you have logged, instead of the usual first choice.
+        </p>
+      )}
       {x.last && !done && (
         <p className="mt-2 text-sm text-muted">
           Last time ({formatShort(x.last.date)}):{' '}
