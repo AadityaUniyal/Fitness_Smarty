@@ -14,11 +14,12 @@ import math
 import random
 import secrets
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 
 from sqlalchemy.orm import Session
 
-from app.auth import hash_password
 from app.coach import demo_history
+from app.config import get_settings
 from app.models import Goal, LogEntry, TrainingProfile, User, WeightEntry, WorkoutSet
 from app.nutrition.catalog import FoodRecord, get_catalog
 from app.services.coach_service import target_for_week, week_start
@@ -70,6 +71,12 @@ def remove_expired_demo_users(db: Session) -> None:
 
 def _template_foods() -> dict[str, FoodRecord]:
     """Resolve each template food name once; fuzzy matching every item of every day took seconds."""
+    return _template_foods_from(str(get_settings().foods_path))
+
+
+@lru_cache(maxsize=4)
+def _template_foods_from(foods_path: str) -> dict[str, FoodRecord]:
+    """Per process and food file: the matches never change while the server runs."""
     catalog = get_catalog()
     names = {name for template in DAY_TEMPLATES for _, items in template for name, _ in items}
     return {name: catalog.match(name, limit=1)[0].food for name in names}
@@ -189,7 +196,9 @@ def create_demo_user(db: Session, today: date) -> User:
     profile, goal = history["profile"], history["goal"]
     user = User(
         email=f"demo-{secrets.token_hex(6)}@demo.invalid",
-        password_hash=hash_password(secrets.token_urlsafe(24)),
+        # No password, like a Google-only account: sign-in, password change and reset all refuse demo accounts,
+        # and hashing a random one that nobody could use cost about a third of the demo's start-up time.
+        password_hash=None,
         name="Demo user",
         is_demo=True,
         sex=profile.sex,

@@ -154,6 +154,18 @@ def test_demo_account_has_history_and_adaptive_estimate(client):
     assert len(forecast["explanation"]) == 3
 
 
+def test_demo_account_has_no_password_to_sign_in_with(client):
+    from app.db import SessionLocal
+    from app.models import User
+
+    token = client.post("/api/auth/demo").json()["access_token"]
+    email = client.get("/api/me", headers={"Authorization": f"Bearer {token}"}).json()["email"]
+    with SessionLocal() as db:
+        assert db.scalar(select(User.password_hash).where(User.email == email)) is None
+    for password in ("", "x" * 12, "correct horse"):
+        assert client.post("/api/auth/login", json={"email": email, "password": password}).status_code in (401, 422)
+
+
 def test_new_user_has_no_forecast(client, onboarded):
     assert client.get("/api/coach", headers=onboarded).json()["forecast"] is None
 
