@@ -34,13 +34,14 @@ def keep_scores(db: Session, user_id: int, today: date) -> dict[str, float]:
         )
         if rating in TURNED_DOWN
     }
-    logged = set(
-        db.execute(
+    logged = {
+        (key, day)
+        for key, day in db.execute(
             select(WorkoutSet.exercise_key, WorkoutSet.performed_on)
             .where(WorkoutSet.user_id == user_id, WorkoutSet.performed_on < today)
             .distinct()
-        ).tuples()
-    )
+        )
+    }
     kept = Counter(key for key, day in logged if (key, day) not in negative)
     turned_down = Counter(key for key, _ in negative)
     return {key: (1 + kept[key]) / (2 + kept[key] + turned_down[key]) for key in kept.keys() | turned_down.keys()}
