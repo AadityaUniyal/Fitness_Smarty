@@ -1,8 +1,8 @@
 name: Uptime check
 
 # Checks the live API (/health says ok and has foods) and the live site (HTTP 200), and fails the run when either
-# is down, so GitHub can email whoever last changed this schedule (if their Actions notifications are on; see
-# docs/RUNBOOK.md). No secrets needed. Switch it off from the Actions tab: Uptime check > ... > Disable workflow.
+# is down, so GitHub can email whoever last changed this schedule (if their Actions notifications are on).
+# No secrets needed. Switch it off from the Actions tab: Uptime check > ... > Disable workflow.
 #
 # Cadence: every 3 hours, at minute 17 (GitHub delays runs most at the top of the hour).
 #   A check that finds the free Render instance asleep wakes it for its 15-minute idle window plus up to a minute

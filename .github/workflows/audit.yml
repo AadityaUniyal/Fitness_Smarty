@@ -1,6 +1,6 @@
 name: Dependency audit
 
-# Known vulnerabilities in what ships (docs/TOKEN_STORAGE.md, H5). A compromised or vulnerable package is the
+# Known vulnerabilities in what ships. A compromised or vulnerable package is the
 # likeliest way script gets into the app, since the code has no HTML sinks.
 #
 # - Frontend: `npm audit` over production dependencies in package-lock.json; high or critical fails the run.

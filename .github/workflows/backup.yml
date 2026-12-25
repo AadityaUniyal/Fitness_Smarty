@@ -7,7 +7,8 @@ name: Database backup
 # Off until both secrets exist (Settings > Secrets and variables > Actions):
 #   BACKUP_DATABASE_URL  the Neon connection string (a read-only role is best)
 #   BACKUP_PASSPHRASE    a long random passphrase, also kept somewhere safe outside GitHub
-# Restore steps: docs/RUNBOOK.md.
+# Restore: download the artifact, `gpg --decrypt` it with the passphrase, unzip, and load it into a new Neon
+# branch with `psql -f`. Check it with a local backend before pointing the app at it.
 
 on:
   schedule:
