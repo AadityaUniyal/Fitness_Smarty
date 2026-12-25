@@ -16,6 +16,7 @@ import secrets
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.coach import demo_history
@@ -60,12 +61,17 @@ DAY_TEMPLATES = [
 
 
 def remove_expired_demo_users(db: Session) -> None:
-    """Delete demo accounts older than DEMO_TTL. Runs when a demo starts and when the server starts."""
+    """Delete demo accounts older than DEMO_TTL. Runs when a demo starts, when the server starts and from the cron job.
+
+    One DELETE, with the database cascading to every table that points at the user. Deleting each user through the
+    ORM loaded hundreds of rows per account, and two runs at once (a demo start and the cron job) raced on the same
+    rows: "expected to delete 482 row(s); 480 were matched"."""
     cutoff = datetime.now(UTC) - DEMO_TTL
-    for user in db.query(User).filter(User.is_demo.is_(True)).all():
-        created = user.created_at if user.created_at.tzinfo else user.created_at.replace(tzinfo=UTC)
-        if created < cutoff:
-            db.delete(user)
+    db.execute(
+        delete(User)
+        .where(User.is_demo.is_(True), User.created_at < cutoff)
+        .execution_options(synchronize_session=False)
+    )
     db.commit()
 
 

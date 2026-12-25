@@ -232,3 +232,27 @@ def test_expired_demo_accounts_are_removed(client):
         remove_expired_demo_users(db)
         emails = set(db.scalars(select(User.email).where(User.email.like("%-demo@demo.local"))))
     assert emails == {"fresh-demo@demo.local"}
+
+
+def test_expired_demo_cleanup_takes_the_accounts_data_and_spares_real_accounts(client, auth):
+    from datetime import UTC, datetime
+
+    from sqlalchemy import func, update
+
+    from app.db import SessionLocal
+    from app.models import Goal, LogEntry, User, WorkoutSet
+    from app.services.demo_service import DEMO_TTL, remove_expired_demo_users
+
+    token = client.post("/api/auth/demo").json()["access_token"]
+    demo_id = client.get("/api/me", headers={"Authorization": f"Bearer {token}"}).json()["id"]
+    real_id = client.get("/api/me", headers=auth).json()["id"]
+    old = datetime.now(UTC) - DEMO_TTL - timedelta(minutes=1)
+    with SessionLocal() as db:
+        db.execute(update(User).where(User.id.in_([demo_id, real_id])).values(created_at=old))
+        db.commit()
+        assert db.scalar(select(func.count()).select_from(LogEntry).where(LogEntry.user_id == demo_id)) > 0
+        remove_expired_demo_users(db)
+        assert db.get(User, demo_id) is None
+        assert db.get(User, real_id) is not None
+        for model in (LogEntry, WorkoutSet, Goal):
+            assert db.scalar(select(func.count()).select_from(model).where(model.user_id == demo_id)) == 0
