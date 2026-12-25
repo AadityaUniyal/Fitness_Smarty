@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LOOKS, PhaseStrip, RoadmapChart, statusLine } from '@/components/Roadmap';
+import { LOOKS, PhaseStrip, statusLine } from '@/components/Roadmap';
+import { RoadmapChart } from '@/components/RoadmapChart';
 import { Button, Card, cx, Field, InlineError, Input, PageHeader, PageSkeleton, Segmented } from '@/components/ui';
 import { api, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';

@@ -1,21 +1,11 @@
 import { ArrowRight, Ruler, Target } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceArea,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Suspense, useState, type FormEvent } from 'react';
 import { api, messageOf } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { formatShort, localToday } from '@/lib/dates';
 import { num } from '@/lib/format';
 import type { GoalInfo, Look, Measurement, RoadmapData, RoadmapPhase } from '@/lib/types';
+import { lazyRetry } from '@/lib/lazyRetry';
 import { useAsync } from '@/lib/useAsync';
 import { Badge, Button, ButtonLink, Card, cx, EmptyState, Field, InlineError, Input } from './ui';
 
@@ -58,12 +48,9 @@ export const PHASE_COLORS: Record<RoadmapPhase['kind'], string> = {
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-const tooltipStyle = {
-  borderRadius: 14,
-  border: '1px solid rgb(255 255 255 / 0.1)',
-  background: '#1c1c1f',
-  color: '#f3f3ef',
-};
+// The chart pulls in recharts (~110 kB gzipped). Home imports the cards in this file, so a static import here put
+// recharts on the landing page and every other first load; it now loads only when the roadmap panel shows.
+const RoadmapChart = lazyRetry(() => import('./RoadmapChart').then((m) => ({ default: m.RoadmapChart })));
 
 /** Coloured bar of the phases, each as wide as its share of the timeline. */
 export function PhaseStrip({ phases, weeks }: { phases: RoadmapPhase[]; weeks: number }) {
@@ -96,72 +83,6 @@ export function PhaseStrip({ phases, weeks }: { phases: RoadmapPhase[]; weeks: n
           </li>
         ))}
       </ol>
-    </div>
-  );
-}
-
-/** Body fat over the plan: the likely range (80%), the expected path, and the look's band. */
-export function RoadmapChart({ roadmap, height = 240 }: { roadmap: RoadmapData; height?: number }) {
-  const data = roadmap.path.map((p) => ({
-    week: p.week,
-    mid: +(p.body_fat * 100).toFixed(1),
-    range: [+(p.body_fat_lo * 100).toFixed(1), +(p.body_fat_hi * 100).toFixed(1)] as [number, number],
-    weight: p.weight,
-  }));
-  const lows = data.map((d) => d.range[0]);
-  const highs = data.map((d) => d.range[1]);
-  const band = roadmap.band ? roadmap.band.map((v) => v * 100) : null;
-  const min = Math.floor(Math.min(...lows, band ? band[0] : 100) - 1);
-  const max = Math.ceil(Math.max(...highs, band ? band[1] : 0) + 1);
-  return (
-    <div
-      style={{ height }}
-      role="img"
-      aria-label={`Body fat from about ${pct(roadmap.path[0].body_fat)} now to about ${pct(roadmap.path[roadmap.path.length - 1].body_fat)} at week ${roadmap.weeks}.`}
-    >
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.06)" />
-          {band && (
-            <ReferenceArea
-              y1={band[0]}
-              y2={band[1]}
-              fill="#d4ff3a"
-              fillOpacity={0.12}
-              stroke="#d4ff3a"
-              strokeOpacity={0.4}
-              strokeDasharray="4 4"
-            />
-          )}
-          <XAxis
-            dataKey="week"
-            tick={{ fill: '#9aa0a6', fontSize: 12 }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={(w) => (w === 0 ? 'now' : `wk ${w}`)}
-          />
-          <YAxis
-            domain={[min, max]}
-            tick={{ fill: '#9aa0a6', fontSize: 12 }}
-            tickLine={false}
-            axisLine={false}
-            unit="%"
-            width={48}
-          />
-          <Tooltip
-            contentStyle={tooltipStyle}
-            itemStyle={{ color: '#f3f3ef', fontWeight: 700 }}
-            labelFormatter={(w) => (w === 0 ? 'Now' : `Week ${w}`)}
-            formatter={(value, name) =>
-              name === 'range'
-                ? [`${(value as number[])[0]}–${(value as number[])[1]}%`, 'Likely range']
-                : [`${value}%`, 'Expected body fat']
-            }
-          />
-          <Area dataKey="range" stroke="none" fill="#5b84ff" fillOpacity={0.25} isAnimationActive={false} />
-          <Line dataKey="mid" stroke="#f3f3ef" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-        </ComposedChart>
-      </ResponsiveContainer>
     </div>
   );
 }
@@ -273,7 +194,9 @@ export function RoadmapPanel() {
             </ButtonLink>
           }
         >
-          <RoadmapChart roadmap={roadmap} />
+          <Suspense fallback={<div style={{ height: 240 }} aria-hidden />}>
+            <RoadmapChart roadmap={roadmap} />
+          </Suspense>
           <p className="mt-2 text-xs text-muted">
             White line: expected body fat. Blue: the likely range (8 in 10). Green band: the{' '}
             {roadmap.look_label.toLowerCase()} range.
