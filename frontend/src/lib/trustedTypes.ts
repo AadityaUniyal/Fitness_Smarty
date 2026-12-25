@@ -1,5 +1,5 @@
 /**
- * Trusted Types (docs/TOKEN_STORAGE.md, H4). With `require-trusted-types-for 'script'` in the CSP, the browser only
+ * Trusted Types. With `require-trusted-types-for 'script'` in the CSP, the browser only
  * accepts typed values at script and HTML sinks. The app's one such sink is registering the service worker, so a
  * single policy, allowed by name in vercel.json (`trusted-types smarty-sw`), turns exactly `/sw.js` into a
  * TrustedScriptURL and refuses anything else. Browsers without Trusted Types get the plain string.

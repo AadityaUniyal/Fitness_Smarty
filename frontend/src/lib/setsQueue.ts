@@ -4,7 +4,7 @@
 // per person, day and exercise: a newer save of the same exercise replaces an older one still waiting. Every save
 // carries the day it belongs to and the moment it was recorded, so a save that goes out after midnight still
 // lands on the workout's day, and the server can refuse a save older than the one it has (409), whatever order
-// saves from two phones arrive in. Rules: docs/RUNBOOK.md, "Offline saves and two devices".
+// saves from two phones arrive in.
 import { api, ApiError } from './api';
 import { indexedDbStore, isRetryable, memoryStore, needsSignIn, type OutboxStore } from './outbox';
 import type { WorkoutSetIn } from './types';
