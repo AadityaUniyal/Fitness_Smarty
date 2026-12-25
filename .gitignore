@@ -130,3 +130,6 @@ backend/eval/data/
 
 # Local AI-assistant settings
 .claude/
+
+# Owner-only notes (operations, security design, study plans): kept on this machine, not published.
+docs/internal/
