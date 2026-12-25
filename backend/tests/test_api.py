@@ -180,6 +180,42 @@ def test_export_and_delete_account(client):
     assert client.get("/api/me", headers=headers).status_code == 401
 
 
+def test_deleting_an_account_cascades_to_tables_without_an_orm_relationship(client):
+    """SQLite enforces foreign keys here as Postgres does, so ON DELETE CASCADE clears goals and plan decisions."""
+    from sqlalchemy import func, text
+
+    from app.db import SessionLocal
+    from app.models import Goal, PlanDecision
+
+    token = client.post("/api/auth/demo").json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    user_id = client.get("/api/me", headers=headers).json()["id"]
+    with SessionLocal() as db:
+        assert db.execute(text("PRAGMA foreign_keys")).scalar() == 1
+        assert db.scalar(select(func.count()).select_from(Goal).where(Goal.user_id == user_id)) == 1
+        assert db.scalar(select(func.count()).select_from(PlanDecision).where(PlanDecision.user_id == user_id)) > 0
+    assert client.delete("/api/me?confirm=DELETE", headers=headers).status_code == 204
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(Goal).where(Goal.user_id == user_id)) == 0
+        assert db.scalar(select(func.count()).select_from(PlanDecision).where(PlanDecision.user_id == user_id)) == 0
+
+
+def test_every_new_sqlite_connection_enforces_foreign_keys():
+    """A fresh engine, so no pooled connection that migrations already touched can make this pass."""
+    import os
+
+    from sqlalchemy import text
+
+    from app.db import _make_engine
+
+    engine = _make_engine(os.environ["DATABASE_URL"])
+    try:
+        with engine.connect() as connection:
+            assert connection.execute(text("PRAGMA foreign_keys")).scalar() == 1
+    finally:
+        engine.dispose()
+
+
 def test_expired_demo_accounts_are_removed(client):
     from datetime import UTC, datetime
 
