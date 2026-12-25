@@ -11,7 +11,7 @@ A token is an HS256 JWT with five claims, all required on decode:
   "sign out everywhere" or a password change ended the session (``users.sessions_valid_from``).
 
 Tokens made before sessions existed have no ``sid`` and are refused: everyone signs in once after this change,
-so every token the server accepts can be ended on its own (docs/TOKEN_STORAGE.md, H2).
+so every token the server accepts can be ended on its own.
 """
 
 import secrets

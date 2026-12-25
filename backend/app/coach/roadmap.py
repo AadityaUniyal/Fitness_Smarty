@@ -1,6 +1,6 @@
 """The roadmap: from a chosen look and today's body estimate to phases, weekly rates and a path to the deadline.
 
-Design: docs/ROADMAP_DESIGN.md, sections 3 and 5. Evaluation: eval/ROADMAP_PROTOCOL.md.
+Overview: docs/ARCHITECTURE.md. Evaluation: eval/ROADMAP_PROTOCOL.md.
 
 Model predictive control, the receding-horizon way (Rawlings, Mayne and Diehl 2017):
 

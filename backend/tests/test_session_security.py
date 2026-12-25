@@ -1,4 +1,4 @@
-"""What a copied sign-in token can no longer do (docs/TOKEN_STORAGE.md, H1 to H3).
+"""What a copied sign-in token can no longer do (H1 to H3).
 
 H1: deleting the account, setting a first password on a Google-only account and "sign out everywhere" need a recent
 sign-in. H2: signing out ends the session on the server. H3: tokens last 3 days, are renewed while in use, and a

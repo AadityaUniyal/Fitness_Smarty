@@ -1,6 +1,6 @@
 """Body model: track fat mass, lean mass and the real energy balance from a person's own logs.
 
-Design: docs/ROADMAP_DESIGN.md, section 4. Evaluation: eval/ROADMAP_PROTOCOL.md.
+Overview: docs/ARCHITECTURE.md. Evaluation: eval/ROADMAP_PROTOCOL.md.
 
 State, per day::
 

@@ -1,4 +1,4 @@
-"""Scheduled jobs, triggered from outside because the free server sleeps (docs/ROADMAP_DESIGN.md, section 6.3).
+"""Scheduled jobs, triggered from outside because the free server sleeps.
 
 GitHub Actions calls ``POST /api/jobs/<name>`` with the shared secret in ``X-Job-Token``. Each (job, period) runs to
 completion once: a finished period is a no-op, a failed or abandoned one is retried. Nothing here is needed for the

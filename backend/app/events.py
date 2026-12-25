@@ -1,4 +1,4 @@
-"""Privacy-respecting product events for the sign-up funnel (docs/ROADMAP_DESIGN.md, Phase 5).
+"""Privacy-respecting product events for the sign-up funnel.
 
 Each person has at most one row per event, holding only their user id, the event name and the day: no time of
 day, IP address, user agent, device, or anything about what they logged. Demo accounts never record events.

@@ -298,7 +298,7 @@ class LightDay(Base):
 
 class WorkoutSetVersion(Base):
     """When the stored sets for one exercise on one day were recorded on the device that sent them. A queued save
-    recorded earlier than this is stale and is refused, whatever order the saves arrive in (docs/RUNBOOK.md)."""
+    recorded earlier than this is stale and is refused, whatever order the saves arrive in."""
 
     __tablename__ = "workout_set_versions"
     __table_args__ = (UniqueConstraint("user_id", "exercise_key", "performed_on", name="uq_set_versions_user_ex_day"),)
@@ -440,7 +440,7 @@ class BodyMeasurement(Base):
 
 
 class PlanDecision(Base):
-    """What the roadmap decided for one week and why, with enough inputs to replay it (docs/ROADMAP_DESIGN.md 6.4)."""
+    """What the roadmap decided for one week and why, with enough inputs to replay it."""
 
     __tablename__ = "plan_decisions"
     __table_args__ = (UniqueConstraint("user_id", "week_start"),)
